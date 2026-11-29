@@ -125,6 +125,7 @@ namespace OpenCodeCheats
             string notes = "";
             if (!string.IsNullOrEmpty(text))
             {
+                if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
                 string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -199,7 +200,7 @@ namespace OpenCodeCheats
 
         public static string SampleUrl()
         {
-            return "https://raw.githubusercontent.com/" + Owner + "/" + Repo + "/" + Branch + "/" + DllName;
+            return "https://raw.githubusercontent.com/" + Owner + "/" + Repo + "/" + Branch + "/Build/" + DllName;
         }
 
         private static void ResetResult()

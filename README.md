@@ -1,4 +1,4 @@
-﻿# OpenCode Cheat Menu 2.3.0 — Baldi's Basics Plus 0.14+
+# OpenCode Cheat Menu 2.3.0 — Baldi's Basics Plus 0.14+
 
 OpenCode Cheat Menu 2.3.0 — Baldi's Basics Plus 0.14+
 ====================================================
@@ -196,4 +196,3 @@ Source\build_cheat.ps1 — csc.exe .NET Framework 4.0, C# 5,
 тестами игнорируется.
 
 Исходники: Source.
-

@@ -1,3 +1,3 @@
-﻿version=2.3.0
+version=2.3.0
 url=https://raw.githubusercontent.com/s49712165-hash/BaldiCheatMenu/main/Build/BaldiCheatMenu.dll
 notes=Автообновление через GitHub; применяется после перезапуска игры.

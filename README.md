@@ -65,6 +65,8 @@ Noclip  WASD, Space — вверх, Ctrl — вниз, Shift — быстрее
 • Плагин читает текстовый manifest `update.txt` из публичного репозитория
   `s49712165-hash/BaldiCheatMenu` по HTTPS (raw.githubusercontent.com), показывает
   текущую и доступную версию, статус и примечание к обновлению.
+• Manifest хранит URL DLL, зафиксированный на конкретном коммите (SHA), чтобы
+  исключить получение устаревшей версии из кэша RAW-сервера.
 • Скачивание разрешено только с URL вида
   `https://raw.githubusercontent.com/s49712165-hash/BaldiCheatMenu/...`; ссылки
   на другие домены отклоняются. Токены GitHub в плагине не хранятся.

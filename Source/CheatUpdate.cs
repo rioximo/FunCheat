@@ -291,6 +291,10 @@ namespace OpenCodeCheats
 
         private static byte[] Download(string url)
         {
+            if (!string.IsNullOrEmpty(url) && url.StartsWith("https://raw.githubusercontent.com/", StringComparison.OrdinalIgnoreCase))
+            {
+                url += (url.IndexOf('?') >= 0 ? "&" : "?") + "oc=" + DateTime.UtcNow.Ticks;
+            }
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
             request.Timeout = TimeoutMs;
             request.ReadWriteTimeout = TimeoutMs;

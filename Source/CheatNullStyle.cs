@@ -45,9 +45,11 @@ namespace OpenCodeCheats
         private static GameObject nullObject;
         private static AudioSource voiceSource;
         private static AudioClip voiceClip;
+        private static SoundObject voiceSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
         private static bool voicePaused;
+        private static bool voiceStarted;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -201,21 +203,21 @@ namespace OpenCodeCheats
             catchFlash = 0f;
             nullBob = 0f;
             voicePaused = false;
+            voiceStarted = false;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
             baldiAnimatorSpeeds = null;
             nullObject = null;
             voiceSource = null;
+            voiceSoundObject = null;
 
             SnapshotWorld();
             StopActiveEvents();
             blockSnapshot = CheatState.BlockRandomEvents;
             CheatState.BlockRandomEvents = true;
 
-            ShowBaldiTv();
-            PlayVoice();
-            CheatUI.Notify("Null Style: Балди говорит...", CheatUI.Warning);
+            CheatUI.Notify("Null Style: эфир Baldi TV...", CheatUI.Warning);
         }
 
         public static void Stop()
@@ -272,15 +274,39 @@ namespace OpenCodeCheats
             {
                 case Phase.Voice:
                 {
+                    if (!voiceStarted)
+                    {
+                        // Даём ТВ выехать/проиграть анонс, потом запускаем речь.
+                        if (timer >= 1.2f)
+                        {
+                            StartVoiceOnTv();
+                        }
+                        break;
+                    }
+
                     bool done = false;
+                    AudioManager tvAudio = GetTvAudioManager();
                     if (voiceSource != null)
                     {
                         done = !voiceSource.isPlaying;
+                    }
+                    else if (voiceClip != null)
+                    {
+                        // Надёжно ждём длину клипа; TV Speak синхронизирует рот.
+                        done = timer >= (voiceClip.length + 0.15f);
+                    }
+                    else if (tvAudio != null)
+                    {
+                        if (timer >= 0.2f)
+                        {
+                            done = !tvAudio.QueuedAudioIsPlaying;
+                        }
                     }
                     else
                     {
                         done = timer >= NoVoiceFreezeTime;
                     }
+
                     if (done)
                     {
                         StopVoice();
@@ -438,15 +464,94 @@ namespace OpenCodeCheats
 
         // ------------------------------------------------------------ voice
 
-        private static void PlayVoice()
+        private static void StartVoiceOnTv()
         {
+            if (voiceStarted)
+            {
+                return;
+            }
+
             AudioClip clip = LoadVoiceClip();
             if (clip == null)
             {
+                voiceStarted = true;
+                timer = 0f;
                 CheatUI.Notify("Голос Null Style не загружен", CheatUI.Warning);
                 return;
             }
 
+            BaldiTV tv = GetBaldiTv();
+            if (tv != null)
+            {
+                try
+                {
+                    // Если ТВ ещё занят анонсом/звонком — подождём немного.
+                    if (IsTvBusy(tv) && timer < 2.5f)
+                    {
+                        return;
+                    }
+
+                    voiceStarted = true;
+                    timer = 0f;
+                    voiceSoundObject = ScriptableObject.CreateInstance<SoundObject>();
+                    voiceSoundObject.soundClip = clip;
+                    voiceSoundObject.soundKey = "Vfx_NULL";
+                    voiceSoundObject.subtitle = false;
+
+                    AudioManager audio = GetTvAudioManager();
+                    if (audio != null)
+                    {
+                        try { audio.FlushQueue(true); } catch (Exception) { }
+                    }
+
+                    // Делаем звук ТВ сухим до проигрывания, чтобы не было эха.
+                    MakeTvAudioDry(tv);
+                    tv.Speak(voiceSoundObject);
+                    MakeTvAudioDry(tv);
+
+                    // Если TV-аудио не пошло, fallback на сухой 2D.
+                    AudioManager audioAfter = GetTvAudioManager();
+                    if (audioAfter == null || audioAfter.audioDevice == null || !audioAfter.audioDevice.isPlaying)
+                    {
+                        // небольшой шанс что стартанёт чуть позже; не фоллбэчим мгновенно
+                    }
+                    return;
+                }
+                catch (Exception)
+                {
+                    voiceSoundObject = null;
+                }
+            }
+
+            voiceStarted = true;
+            timer = 0f;
+            // Fallback: сухой 2D звук без ТВ-синхронизации.
+            PlayVoiceFallback(clip);
+        }
+
+        private static bool IsTvBusy(BaldiTV tv)
+        {
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(BaldiTV), "busy",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (field != null)
+                {
+                    object value = field.GetValue(tv);
+                    if (value is bool)
+                    {
+                        return (bool)value;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return false;
+        }
+
+        private static void PlayVoiceFallback(AudioClip clip)
+        {
             GameObject go = new GameObject("OpenCodeCheats_NullVoice");
             go.hideFlags = HideFlags.HideAndDontSave;
             voiceSource = go.AddComponent<AudioSource>();
@@ -466,22 +571,34 @@ namespace OpenCodeCheats
 
         private static void PauseVoice(bool pause)
         {
-            if (voiceSource == null)
+            if (voiceSource != null)
             {
+                if (pause)
+                {
+                    if (!voicePaused)
+                    {
+                        voiceSource.Pause();
+                        voicePaused = true;
+                    }
+                }
+                else if (voicePaused)
+                {
+                    voiceSource.UnPause();
+                    voicePaused = false;
+                }
                 return;
             }
-            if (pause)
+
+            AudioManager tvAudio = GetTvAudioManager();
+            if (tvAudio != null)
             {
-                if (!voicePaused)
+                try
                 {
-                    voiceSource.Pause();
-                    voicePaused = true;
+                    tvAudio.Pause(pause);
                 }
-            }
-            else if (voicePaused)
-            {
-                voiceSource.UnPause();
-                voicePaused = false;
+                catch (Exception)
+                {
+                }
             }
         }
 
@@ -499,6 +616,31 @@ namespace OpenCodeCheats
                 UnityEngine.Object.Destroy(voiceSource.gameObject);
                 voiceSource = null;
             }
+
+            AudioManager tvAudio = GetTvAudioManager();
+            if (tvAudio != null)
+            {
+                try
+                {
+                    tvAudio.FlushQueue(true);
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            if (voiceSoundObject != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(voiceSoundObject);
+                }
+                catch (Exception)
+                {
+                }
+                voiceSoundObject = null;
+            }
+
             voicePaused = false;
         }
 
@@ -931,30 +1073,84 @@ namespace OpenCodeCheats
             }
         }
 
-        private static void ShowBaldiTv()
+        private static BaldiTV GetBaldiTv()
         {
             try
             {
                 CoreGameManager core = Singleton<CoreGameManager>.Instance;
                 if (core == null)
                 {
-                    return;
+                    return null;
                 }
                 HudManager hud = core.GetHud(0);
                 if (hud == null)
                 {
+                    return null;
+                }
+                return hud.BaldiTv;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static AudioManager GetTvAudioManager()
+        {
+            BaldiTV tv = GetBaldiTv();
+            if (tv == null)
+            {
+                return null;
+            }
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(BaldiTV), "baldiTvAudioManager",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return field == null ? null : field.GetValue(tv) as AudioManager;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void MakeTvAudioDry(BaldiTV tv)
+        {
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(BaldiTV), "baldiTvAudioManager",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                AudioManager audio = field == null ? null : field.GetValue(tv) as AudioManager;
+                if (audio == null || audio.audioDevice == null)
+                {
                     return;
                 }
-                BaldiTV tv = hud.BaldiTv;
+                audio.audioDevice.spatialBlend = 0f;
+                audio.audioDevice.bypassEffects = true;
+                audio.audioDevice.bypassListenerEffects = true;
+                audio.audioDevice.bypassReverbZones = true;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void ShowBaldiTvAnnounce()
+        {
+            try
+            {
+                BaldiTV tv = GetBaldiTv();
                 if (tv == null)
                 {
                     return;
                 }
 
+                // Пустой SoundObject: ТВ выезжает/анонсирует как ивент, но без лишней речи.
                 SoundObject dummy = null;
                 try
                 {
                     dummy = ScriptableObject.CreateInstance<SoundObject>();
+                    dummy.subtitle = false;
                 }
                 catch (Exception)
                 {
@@ -963,17 +1159,18 @@ namespace OpenCodeCheats
                 try
                 {
                     tv.AnnounceEvent(dummy);
-                    return;
+                    MakeTvAudioDry(tv);
                 }
                 catch (Exception)
                 {
-                }
-                try
-                {
-                    tv.Speak(dummy);
-                }
-                catch (Exception)
-                {
+                    try
+                    {
+                        tv.Speak(dummy);
+                        MakeTvAudioDry(tv);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
             catch (Exception)

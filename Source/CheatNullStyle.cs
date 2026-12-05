@@ -74,6 +74,8 @@ namespace OpenCodeCheats
         private static Baldi baldi;
 
         private static GameObject nullObject;
+        private static SpriteRenderer nullHalo;
+        private static Sprite haloSprite;
         private static AudioSource baldiSource;
         private static AudioSource nullSource;
         private static AudioSource musicSource;
@@ -294,6 +296,7 @@ namespace OpenCodeCheats
             baldiAnimators = null;
             baldiAnimatorSpeeds = null;
             nullObject = null;
+            nullHalo = null;
             baldiSource = null;
             nullSource = null;
             musicSource = null;
@@ -1793,9 +1796,21 @@ namespace OpenCodeCheats
             nullObject.hideFlags = HideFlags.HideAndDontSave;
             SpriteRenderer renderer = nullObject.AddComponent<SpriteRenderer>();
             renderer.sprite = nullSprite;
-            renderer.color = new Color(1f, 1f, 1f, 0.97f);
+            renderer.color = Color.white;
             renderer.sortingOrder = 2000;
             nullObject.transform.localScale = new Vector3(1f, 1f, 1f);
+
+            // Мягкий тёплый ореол позади Null, чтобы его было видно в темноте.
+            GameObject halo = new GameObject("OpenCodeCheats_NullHalo");
+            halo.hideFlags = HideFlags.HideAndDontSave;
+            halo.transform.SetParent(nullObject.transform, false);
+            halo.transform.localPosition = new Vector3(0f, 2.4f, 0.1f);
+            halo.transform.localScale = new Vector3(5f, 5f, 1f);
+            nullHalo = halo.AddComponent<SpriteRenderer>();
+            nullHalo.sprite = GetHaloSprite();
+            nullHalo.color = new Color(1f, 0.86f, 0.5f, 0.34f);
+            nullHalo.sortingOrder = 1999;
+
             nullObject.transform.position = FindSpawnPosition();
 
             catchCooldown = 1.5f;
@@ -1872,6 +1887,13 @@ namespace OpenCodeCheats
             nullBob += dt * 4.5f;
             pos.y = feetY + Mathf.Abs(Mathf.Sin(nullBob)) * 0.18f;
             nullObject.transform.position = pos;
+
+            if (nullHalo != null)
+            {
+                Color hc = nullHalo.color;
+                hc.a = 0.3f + 0.1f * Mathf.Abs(Mathf.Sin(nullBob * 0.5f));
+                nullHalo.color = hc;
+            }
 
             Camera camera = GetCamera();
             if (camera != null)
@@ -2095,6 +2117,37 @@ namespace OpenCodeCheats
                 UnityEngine.Object.Destroy(nullObject);
                 nullObject = null;
             }
+            nullHalo = null;
+        }
+
+        private static Sprite GetHaloSprite()
+        {
+            if (haloSprite != null)
+            {
+                return haloSprite;
+            }
+            const int size = 128;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color32[] px = new Color32[size * size];
+            float cx = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - cx) / cx;
+                    float dy = (y - cx) / cx;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - d);
+                    a = a * a;
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            haloSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+            return haloSprite;
         }
 
         private static Sprite GetNullSprite()
@@ -2147,8 +2200,8 @@ namespace OpenCodeCheats
                 }
                 texture.filterMode = FilterMode.Bilinear;
                 texture.wrapMode = TextureWrapMode.Clamp;
-                // Высота Null ~3.4 юнита, чтобы он не возвышался над игроком.
-                float ppu = Mathf.Max(1f, texture.height / 3.4f);
+                // Высота Null ~5 юнитов — как у обычных NPC, чтобы не был крошечным.
+                float ppu = Mathf.Max(1f, texture.height / 5f);
                 return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
                     new Vector2(0.5f, 0f), ppu);
             }

@@ -22,6 +22,9 @@ namespace OpenCodeCheats
         private const float CatchCooldownTime = 2f;
         private const float CatchFlashTime = 0.35f;
 
+        private const string BaldiVoiceResource = "OpenCodeCheats.BaldiVoice.wav";
+        private const string NullVoiceResource = "OpenCodeCheats.NullVoice.wav";
+
         private enum Phase
         {
             Idle,
@@ -43,14 +46,19 @@ namespace OpenCodeCheats
         private static Baldi baldi;
 
         private static GameObject nullObject;
-        private static AudioSource voiceSource;
-        private static AudioClip voiceClip;
-        private static SoundObject voiceSoundObject;
+        private static AudioSource baldiSource;
+        private static AudioSource nullSource;
+        private static AudioClip baldiClip;
+        private static AudioClip nullClip;
+        private static SoundObject baldiSoundObject;
+        private static SoundObject nullSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
         private static bool voicePaused;
-        private static bool voiceStarted;
-        private static bool voiceAudioStarted;
+        private static bool baldiStarted;
+        private static bool baldiAudioStarted;
+        private static bool nullStarted;
+        private static bool nullAudioStarted;
         private static bool tvSpeakStarted;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
@@ -82,7 +90,7 @@ namespace OpenCodeCheats
 
         public static bool HasVoice
         {
-            get { return voiceClip != null; }
+            get { return baldiClip != null && nullClip != null; }
         }
 
         public static bool NullExists
@@ -92,26 +100,51 @@ namespace OpenCodeCheats
 
         public static bool VoicePlaying
         {
-            get { return voiceSource != null && voiceSource.isPlaying; }
+            get { return (baldiSource != null && baldiSource.isPlaying) || (nullSource != null && nullSource.isPlaying); }
         }
 
         public static float VoiceTime
         {
-            get { return voiceSource == null ? -1f : voiceSource.time; }
+            get
+            {
+                if (baldiSource != null && baldiSource.isPlaying)
+                {
+                    return baldiSource.time;
+                }
+                if (nullSource != null && nullSource.isPlaying)
+                {
+                    return nullSource.time;
+                }
+                return -1f;
+            }
         }
 
         public static float VoiceLength
         {
-            get { return voiceClip == null ? -1f : voiceClip.length; }
+            get
+            {
+                if (baldiClip != null)
+                {
+                    return baldiClip.length;
+                }
+                if (nullClip != null)
+                {
+                    return nullClip.length;
+                }
+                return -1f;
+            }
         }
 
         public static bool VoiceDry
         {
             get
             {
-                return voiceSource != null && voiceSource.spatialBlend <= 0.001f &&
-                       voiceSource.bypassEffects && voiceSource.bypassListenerEffects &&
-                       voiceSource.bypassReverbZones;
+                return (baldiSource != null && baldiSource.spatialBlend <= 0.001f &&
+                       baldiSource.bypassEffects && baldiSource.bypassListenerEffects &&
+                       baldiSource.bypassReverbZones) ||
+                       (nullSource != null && nullSource.spatialBlend <= 0.001f &&
+                       nullSource.bypassEffects && nullSource.bypassListenerEffects &&
+                       nullSource.bypassReverbZones);
             }
         }
 
@@ -205,16 +238,20 @@ namespace OpenCodeCheats
             catchFlash = 0f;
             nullBob = 0f;
             voicePaused = false;
-            voiceStarted = false;
-            voiceAudioStarted = false;
+            baldiStarted = false;
+            baldiAudioStarted = false;
+            nullStarted = false;
+            nullAudioStarted = false;
             tvSpeakStarted = false;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
             baldiAnimatorSpeeds = null;
             nullObject = null;
-            voiceSource = null;
-            voiceSoundObject = null;
+            baldiSource = null;
+            nullSource = null;
+            baldiSoundObject = null;
+            nullSoundObject = null;
 
             SnapshotWorld();
             StopActiveEvents();
@@ -280,9 +317,9 @@ namespace OpenCodeCheats
                 {
                     AudioManager tvAudio = GetTvAudioManager();
 
-                    if (!tvSpeakStarted)
+                    if (!baldiStarted)
                     {
-                        // Даём ТВ выехать/проиграть анонс, потом запускаем речь.
+                        // Даём ТВ выехать/проиграть анонс, потом запускаем речь Балди.
                         if (timer >= 1.2f)
                         {
                             StartVoiceOnTv();
@@ -290,32 +327,35 @@ namespace OpenCodeCheats
                         break;
                     }
 
-                    if (!voiceAudioStarted)
+                    if (!nullStarted)
                     {
-                        // BaldiTV.Speak: Delay(1s)→Static(0.25s)→BaldiSpeaks — рот стартует через 1.25с.
-                        // Пускаем один сухой звук с незначительным опозданием, чтобы ТВ точно уже был виден.
+                        // Нулл подключается почти сразу после Балди — звуки накладываются друг на друга.
                         if (timer >= 1.5f)
                         {
-                            if (voiceClip != null)
-                            {
-                                PlayVoiceFallback(voiceClip);
-                            }
-                            voiceAudioStarted = true;
+                            StartNullVoice();
                         }
+                        break;
+                    }
+
+                    if (!baldiAudioStarted || !nullAudioStarted)
+                    {
+                        // Подождём запуска обоих источников.
+                        StartBaldiAudioIfNeeded();
+                        StartNullAudioIfNeeded();
                         break;
                     }
 
                     MuteTvAudio();
 
                     bool done = false;
-                    if (voiceSource != null)
+                    if (baldiSource != null && baldiSource.isPlaying)
                     {
-                        done = !voiceSource.isPlaying;
+                        // Ждём окончания Балди (длиннее, чем Нулл).
+                        done = false;
                     }
-                    else if (voiceClip != null)
+                    else if (baldiClip != null)
                     {
-                        // Надёжно ждём длину клипа; TV Speak синхронизирует рот.
-                        done = timer >= (voiceClip.length + 0.15f);
+                        done = timer >= (baldiClip.length + 0.15f);
                     }
                     else if (tvAudio != null)
                     {
@@ -483,8 +523,10 @@ namespace OpenCodeCheats
             blockSnapshot = false;
             lightsOff = false;
             voicePaused = false;
-            voiceStarted = false;
-            voiceAudioStarted = false;
+            baldiStarted = false;
+            baldiAudioStarted = false;
+            nullStarted = false;
+            nullAudioStarted = false;
             tvSpeakStarted = false;
         }
 
@@ -492,27 +534,30 @@ namespace OpenCodeCheats
 
         private static void StartVoiceOnTv()
         {
-            if (voiceStarted)
+            if (baldiStarted)
             {
                 return;
             }
 
-            AudioClip clip = LoadVoiceClip();
+            AudioClip clip = LoadBaldiClip();
             if (clip == null)
             {
-                voiceStarted = true;
+                baldiStarted = true;
+                baldiAudioStarted = true;
                 timer = 0f;
                 CheatUI.Notify("Голос Null Style не загружен", CheatUI.Warning);
                 return;
             }
 
-            voiceStarted = true;
+            baldiStarted = true;
             tvSpeakStarted = true;
-            voiceAudioStarted = false;
+            baldiAudioStarted = false;
+            nullStarted = false;
+            nullAudioStarted = false;
             timer = 0f;
 
             // Запускаем ТВ (мuted). BaldiTV.Speak внутри_delay(1s)→static(0.25s)→BaldiSpeaks,
-            // рот начнёт анимироваться через 1.25с. Звук пустим тогда же — см. Voice фазу ниже.
+            // рот начнёт анимироваться через 1.25с. Звук пустим в Voice фазе — см. ниже.
             TryStartTvLipSync(clip);
         }
 
@@ -547,22 +592,20 @@ namespace OpenCodeCheats
 
             try
             {
-                if (voiceSoundObject != null)
+                if (baldiSoundObject != null)
                 {
-                    UnityEngine.Object.Destroy(voiceSoundObject);
+                    UnityEngine.Object.Destroy(baldiSoundObject);
                 }
-                voiceSoundObject = ScriptableObject.CreateInstance<SoundObject>();
-                voiceSoundObject.soundClip = clip;
-                voiceSoundObject.soundKey = "Vfx_NULL";
-                voiceSoundObject.subtitle = false;
+                baldiSoundObject = ScriptableObject.CreateInstance<SoundObject>();
+                baldiSoundObject.soundClip = clip;
+                baldiSoundObject.soundKey = "Vfx_NULL";
+                baldiSoundObject.subtitle = false;
 
                 AudioManager audio = GetTvAudioManager();
                 if (audio != null)
                 {
                     try { audio.FlushQueue(true); } catch (Exception) { }
 
-                    // Полностью глушим звук ТВ (чтобы не было дубля), но Speak всё равно вызываем
-                    // для анимации/появления ТВ.
                     try { audio.volumeModifier = 0f; } catch (Exception) { }
                     try
                     {
@@ -587,15 +630,54 @@ namespace OpenCodeCheats
                     catch (Exception) { }
                 }
 
-                tv.Speak(voiceSoundObject);
+                tv.Speak(baldiSoundObject);
 
-                // На случай если Speak/AudioManager создал/переключил источник.
                 MuteTvAudio();
             }
             catch (Exception)
             {
-                // Не страшно: слышимый звук уже играет.
             }
+        }
+
+        private static void StartBaldiAudioIfNeeded()
+        {
+            if (baldiAudioStarted)
+            {
+                return;
+            }
+            if (baldiClip == null)
+            {
+                baldiAudioStarted = true;
+                return;
+            }
+            PlayBaldiFallback(baldiClip);
+            baldiAudioStarted = true;
+        }
+
+        private static void StartNullVoice()
+        {
+            if (nullStarted)
+            {
+                return;
+            }
+            nullStarted = true;
+            nullAudioStarted = false;
+            LoadNullClip();
+        }
+
+        private static void StartNullAudioIfNeeded()
+        {
+            if (nullAudioStarted)
+            {
+                return;
+            }
+            if (nullClip == null)
+            {
+                nullAudioStarted = true;
+                return;
+            }
+            PlayNullFallback(nullClip);
+            nullAudioStarted = true;
         }
 
         private static void MuteTvAudio()
@@ -650,40 +732,76 @@ namespace OpenCodeCheats
             catch (Exception) { }
         }
 
-        private static void PlayVoiceFallback(AudioClip clip)
+        private static void PlayBaldiFallback(AudioClip clip)
+        {
+            GameObject go = new GameObject("OpenCodeCheats_BaldiVoice");
+            go.hideFlags = HideFlags.HideAndDontSave;
+            baldiSource = go.AddComponent<AudioSource>();
+            baldiSource.clip = clip;
+            baldiSource.playOnAwake = false;
+            baldiSource.loop = false;
+            baldiSource.spatialBlend = 0f;
+            baldiSource.volume = 1f;
+            baldiSource.pitch = 1f;
+            baldiSource.priority = 0;
+            baldiSource.bypassEffects = true;
+            baldiSource.bypassListenerEffects = true;
+            baldiSource.bypassReverbZones = true;
+            baldiSource.ignoreListenerPause = true;
+            baldiSource.Play();
+        }
+
+        private static void PlayNullFallback(AudioClip clip)
         {
             GameObject go = new GameObject("OpenCodeCheats_NullVoice");
             go.hideFlags = HideFlags.HideAndDontSave;
-            voiceSource = go.AddComponent<AudioSource>();
-            voiceSource.clip = clip;
-            voiceSource.playOnAwake = false;
-            voiceSource.loop = false;
-            voiceSource.spatialBlend = 0f;
-            voiceSource.volume = 1f;
-            voiceSource.pitch = 1f;
-            voiceSource.priority = 0;
-            voiceSource.bypassEffects = true;
-            voiceSource.bypassListenerEffects = true;
-            voiceSource.bypassReverbZones = true;
-            voiceSource.ignoreListenerPause = true;
-            voiceSource.Play();
+            nullSource = go.AddComponent<AudioSource>();
+            nullSource.clip = clip;
+            nullSource.playOnAwake = false;
+            nullSource.loop = false;
+            nullSource.spatialBlend = 0f;
+            nullSource.volume = 1f;
+            nullSource.pitch = 1f;
+            nullSource.priority = 0;
+            nullSource.bypassEffects = true;
+            nullSource.bypassListenerEffects = true;
+            nullSource.bypassReverbZones = true;
+            nullSource.ignoreListenerPause = true;
+            nullSource.Play();
         }
 
         private static void PauseVoice(bool pause)
         {
-            if (voiceSource != null)
+            if (baldiSource != null)
             {
                 if (pause)
                 {
                     if (!voicePaused)
                     {
-                        voiceSource.Pause();
+                        baldiSource.Pause();
                         voicePaused = true;
                     }
                 }
                 else if (voicePaused)
                 {
-                    voiceSource.UnPause();
+                    baldiSource.UnPause();
+                    voicePaused = false;
+                }
+                return;
+            }
+            if (nullSource != null)
+            {
+                if (pause)
+                {
+                    if (!voicePaused)
+                    {
+                        nullSource.Pause();
+                        voicePaused = true;
+                    }
+                }
+                else if (voicePaused)
+                {
+                    nullSource.UnPause();
                     voicePaused = false;
                 }
                 return;
@@ -704,17 +822,29 @@ namespace OpenCodeCheats
 
         private static void StopVoice()
         {
-            if (voiceSource != null)
+            if (baldiSource != null)
             {
                 try
                 {
-                    voiceSource.Stop();
+                    baldiSource.Stop();
                 }
                 catch (Exception)
                 {
                 }
-                UnityEngine.Object.Destroy(voiceSource.gameObject);
-                voiceSource = null;
+                UnityEngine.Object.Destroy(baldiSource.gameObject);
+                baldiSource = null;
+            }
+            if (nullSource != null)
+            {
+                try
+                {
+                    nullSource.Stop();
+                }
+                catch (Exception)
+                {
+                }
+                UnityEngine.Object.Destroy(nullSource.gameObject);
+                nullSource = null;
             }
 
             AudioManager tvAudio = GetTvAudioManager();
@@ -730,38 +860,62 @@ namespace OpenCodeCheats
             }
             RestoreTvAudio();
 
-            if (voiceSoundObject != null)
+            if (baldiSoundObject != null)
             {
                 try
                 {
-                    UnityEngine.Object.Destroy(voiceSoundObject);
+                    UnityEngine.Object.Destroy(baldiSoundObject);
                 }
                 catch (Exception)
                 {
                 }
-                voiceSoundObject = null;
+                baldiSoundObject = null;
+            }
+            if (nullSoundObject != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(nullSoundObject);
+                }
+                catch (Exception)
+                {
+                }
+                nullSoundObject = null;
             }
 
             voicePaused = false;
         }
 
-        private static AudioClip LoadVoiceClip()
+        private static AudioClip LoadBaldiClip()
         {
-            if (voiceClip != null)
+            if (baldiClip != null)
             {
-                return voiceClip;
+                return baldiClip;
             }
+            return LoadVoiceResource(BaldiVoiceResource, ref baldiClip, "OpenCodeCheats_BaldiVoice");
+        }
 
+        private static AudioClip LoadNullClip()
+        {
+            if (nullClip != null)
+            {
+                return nullClip;
+            }
+            return LoadVoiceResource(NullVoiceResource, ref nullClip, "OpenCodeCheats_NullVoice");
+        }
+
+        private static AudioClip LoadVoiceResource(string resourceName, ref AudioClip clipOut, string clipName)
+        {
             try
             {
                 Assembly asm = Assembly.GetExecutingAssembly();
-                Stream stream = asm.GetManifestResourceStream(VoiceResource);
+                Stream stream = asm.GetManifestResourceStream(resourceName);
                 if (stream == null)
                 {
                     string[] names = asm.GetManifestResourceNames();
                     for (int i = 0; i < names.Length; i++)
                     {
-                        if (names[i].EndsWith("NullVoice.wav", StringComparison.OrdinalIgnoreCase))
+                        if (names[i].EndsWith(resourceName.Substring(resourceName.LastIndexOf('.') + 1), StringComparison.OrdinalIgnoreCase))
                         {
                             stream = asm.GetManifestResourceStream(names[i]);
                             break;
@@ -845,9 +999,9 @@ namespace OpenCodeCheats
                     samples[i] = (sum / (float)channels) / 32768f;
                 }
 
-                AudioClip clip = AudioClip.Create("OpenCodeCheats_NullVoice", frameCount, 1, sampleRate, false);
+                AudioClip clip = AudioClip.Create(clipName, frameCount, 1, sampleRate, false);
                 clip.SetData(samples, 0);
-                voiceClip = clip;
+                clipOut = clip;
                 return clip;
             }
             catch (Exception)

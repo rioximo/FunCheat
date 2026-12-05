@@ -36,6 +36,12 @@ if (-not (Test-Path $voice)) { throw "Missing voice resource: $voice" }
 $baldiVoice = Join-Path $Src 'BaldiVoice.wav'
 if (-not (Test-Path $baldiVoice)) { throw "Missing voice resource: $baldiVoice" }
 
+$music = Join-Path $Src 'NullStyleMusic.wav'
+if (-not (Test-Path $music)) { throw "Missing music resource: $music" }
+
+$sprite = Join-Path $Src 'NullSprite.png'
+if (-not (Test-Path $sprite)) { throw "Missing sprite resource: $sprite" }
+
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
@@ -44,6 +50,8 @@ $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
 foreach ($r in $refs) { $argList += ('/r:' + $r) }
 $argList += ('/resource:' + $voice + ',OpenCodeCheats.NullVoice.wav')
 $argList += ('/resource:' + $baldiVoice + ',OpenCodeCheats.BaldiVoice.wav')
+$argList += ('/resource:' + $music + ',OpenCodeCheats.NullStyleMusic.wav')
+$argList += ('/resource:' + $sprite + ',OpenCodeCheats.NullSprite.png')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

@@ -14,6 +14,8 @@ namespace OpenCodeCheats
     internal static class CheatNullStyle
     {
         private const string VoiceResource = "OpenCodeCheats.NullVoice.wav";
+        private const string NullStyleMusicResource = "OpenCodeCheats.NullStyleMusic.wav";
+        private const string NullSpriteResource = "OpenCodeCheats.NullSprite.png";
         private const float NoVoiceFreezeTime = 1.2f;
         private const float FreezeHoldTime = 0.9f;
         private const float NullBaseSpeed = 8.5f;
@@ -48,10 +50,11 @@ namespace OpenCodeCheats
         private static GameObject nullObject;
         private static AudioSource baldiSource;
         private static AudioSource nullSource;
+        private static AudioSource musicSource;
         private static AudioClip baldiClip;
         private static AudioClip nullClip;
+        private static AudioClip musicClip;
         private static SoundObject baldiSoundObject;
-        private static SoundObject nullSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
         private static bool voicePaused;
@@ -59,6 +62,7 @@ namespace OpenCodeCheats
         private static bool baldiAudioStarted;
         private static bool nullStarted;
         private static bool nullAudioStarted;
+        private static bool musicStarted;
         private static bool tvSpeakStarted;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
@@ -250,6 +254,7 @@ namespace OpenCodeCheats
             baldiAudioStarted = false;
             nullStarted = false;
             nullAudioStarted = false;
+            musicStarted = false;
             tvSpeakStarted = false;
             baldi = null;
             baldiSnapshot = false;
@@ -258,13 +263,15 @@ namespace OpenCodeCheats
             nullObject = null;
             baldiSource = null;
             nullSource = null;
+            musicSource = null;
             baldiSoundObject = null;
-            nullSoundObject = null;
 
             SnapshotWorld();
             StopActiveEvents();
             blockSnapshot = CheatState.BlockRandomEvents;
             CheatState.BlockRandomEvents = true;
+
+            StartMusic();
 
             CheatUI.Notify("Null Style: эфир Baldi TV...", CheatUI.Warning);
         }
@@ -535,6 +542,7 @@ namespace OpenCodeCheats
             baldiAudioStarted = false;
             nullStarted = false;
             nullAudioStarted = false;
+            musicStarted = false;
             tvSpeakStarted = false;
         }
 
@@ -562,6 +570,7 @@ namespace OpenCodeCheats
             baldiAudioStarted = false;
             nullStarted = false;
             nullAudioStarted = false;
+            musicStarted = false;
 
             // Запускаем ТВ (мuted). BaldiTV.Speak внутри_delay(1s)→static(0.25s)→BaldiSpeaks,
             // рот начнёт анимироваться через 1.25с. Звук пустим в Voice фазе — см. ниже.
@@ -669,6 +678,7 @@ namespace OpenCodeCheats
             }
             nullStarted = true;
             nullAudioStarted = false;
+            musicStarted = false;
             LoadNullClip();
         }
 
@@ -853,6 +863,18 @@ namespace OpenCodeCheats
                 UnityEngine.Object.Destroy(nullSource.gameObject);
                 nullSource = null;
             }
+            if (musicSource != null)
+            {
+                try
+                {
+                    musicSource.Stop();
+                }
+                catch (Exception)
+                {
+                }
+                UnityEngine.Object.Destroy(musicSource.gameObject);
+                musicSource = null;
+            }
 
             AudioManager tvAudio = GetTvAudioManager();
             if (tvAudio != null)
@@ -878,19 +900,41 @@ namespace OpenCodeCheats
                 }
                 baldiSoundObject = null;
             }
-            if (nullSoundObject != null)
-            {
-                try
-                {
-                    UnityEngine.Object.Destroy(nullSoundObject);
-                }
-                catch (Exception)
-                {
-                }
-                nullSoundObject = null;
-            }
 
             voicePaused = false;
+        }
+
+        private static void StartMusic()
+        {
+            if (musicStarted || musicSource != null)
+            {
+                return;
+            }
+            if (musicClip == null)
+            {
+                LoadMusicClip();
+            }
+            if (musicClip == null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("OpenCodeCheats_NullStyleMusic");
+            go.hideFlags = HideFlags.HideAndDontSave;
+            musicSource = go.AddComponent<AudioSource>();
+            musicSource.clip = musicClip;
+            musicSource.playOnAwake = false;
+            musicSource.loop = true;
+            musicSource.spatialBlend = 0f;
+            musicSource.volume = 0.44f;
+            musicSource.pitch = 1f;
+            musicSource.priority = 0;
+            musicSource.bypassEffects = true;
+            musicSource.bypassListenerEffects = true;
+            musicSource.bypassReverbZones = true;
+            musicSource.ignoreListenerPause = true;
+            musicSource.Play();
+            musicStarted = true;
         }
 
         private static AudioClip LoadBaldiClip()
@@ -909,6 +953,15 @@ namespace OpenCodeCheats
                 return nullClip;
             }
             return LoadVoiceResource(NullVoiceResource, ref nullClip, "OpenCodeCheats_NullVoice");
+        }
+
+        private static AudioClip LoadMusicClip()
+        {
+            if (musicClip != null)
+            {
+                return musicClip;
+            }
+            return LoadVoiceResource(NullStyleMusicResource, ref musicClip, "OpenCodeCheats_NullStyleMusic");
         }
 
         private static AudioClip LoadVoiceResource(string resourceName, ref AudioClip clipOut, string clipName)
@@ -1609,55 +1662,74 @@ namespace OpenCodeCheats
 
         private static Sprite BuildNullSprite()
         {
-            // Null (filename2): T-pose, red T-shirt, blue jeans, white blank head (no face).
-            // Procedural pixel-art approximation with transparent background.
-            const int width = 64;
-            const int height = 96;
+            // Точный вид Null из приложенной картинки: PNG встроен в DLL,
+            // фон уже прозрачный, вокруг спрайта нарисовано свечение.
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                Stream stream = asm.GetManifestResourceStream(NullSpriteResource);
+                if (stream == null)
+                {
+                    return BuildNullFallbackSprite();
+                }
+
+                byte[] data;
+                using (stream)
+                {
+                    data = new byte[stream.Length];
+                    int read = 0;
+                    while (read < data.Length)
+                    {
+                        int chunk = stream.Read(data, read, data.Length - read);
+                        if (chunk <= 0)
+                        {
+                            break;
+                        }
+                        read += chunk;
+                    }
+                }
+                if (data.Length == 0)
+                {
+                    return BuildNullFallbackSprite();
+                }
+
+                Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!texture.LoadImage(data))
+                {
+                    return BuildNullFallbackSprite();
+                }
+                texture.filterMode = FilterMode.Bilinear;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                    new Vector2(0.5f, 0f), 35f);
+            }
+            catch (Exception)
+            {
+                return BuildNullFallbackSprite();
+            }
+        }
+
+        private static Sprite BuildNullFallbackSprite()
+        {
+            const int width = 32;
+            const int height = 64;
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
-
             Color32[] pixels = new Color32[width * height];
             Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 shirt = new Color32(165, 42, 42, 255);    // red T-shirt
-            Color32 shirtDark = new Color32(120, 30, 30, 255);
-            Color32 jeans = new Color32(70, 110, 180, 255);   // blue jeans
-            Color32 jeansDark = new Color32(40, 70, 130, 255);
-            Color32 headWhite = new Color32(255, 255, 255, 255); // blank white head
-            Color32 shoe = new Color32(45, 35, 30, 255);
-
+            Color32 glow = new Color32(255, 245, 180, 255);
+            Color32 body = new Color32(165, 42, 42, 255);
             for (int i = 0; i < pixels.Length; i++)
             {
                 pixels[i] = clear;
             }
-
-            // Legs / jeans (two legs, standing)
-            FillRect(pixels, width, height, 24, 56, 6, 30, jeans);
-            FillRect(pixels, width, height, 34, 56, 6, 30, jeans);
-            // jeans shading
-            FillRect(pixels, width, height, 24, 56, 2, 30, jeansDark);
-            FillRect(pixels, width, height, 38, 56, 2, 30, jeansDark);
-            // shoes
-            FillRect(pixels, width, height, 22, 86, 10, 4, shoe);
-            FillRect(pixels, width, height, 32, 86, 10, 4, shoe);
-
-            // Torso (red T-shirt)
-            FillRect(pixels, width, height, 20, 34, 24, 22, shirt);
-            FillRect(pixels, width, height, 20, 34, 2, 22, shirtDark);
-            FillRect(pixels, width, height, 42, 34, 2, 22, shirtDark);
-
-            // Arms (T-pose, straight out)
-            FillRect(pixels, width, height, 6, 40, 14, 6, shirt);
-            FillRect(pixels, width, height, 44, 40, 14, 6, shirt);
-            FillRect(pixels, width, height, 6, 40, 2, 6, shirtDark);
-            FillRect(pixels, width, height, 56, 40, 2, 6, shirtDark);
-
-            // Neck
-            FillRect(pixels, width, height, 29, 30, 6, 4, headWhite);
-
-            // Head: white blank rectangle (no face)
-            FillRect(pixels, width, height, 24, 2, 16, 12, headWhite);
-
+            FillRect(pixels, width, height, 10, 10, 12, 40, body);
+            FillRect(pixels, width, height, 12, 50, 8, 12, glow);
+            FillRect(pixels, width, height, 0, 0, width, 1, glow);
+            FillRect(pixels, width, height, 0, height - 1, width, 1, glow);
+            FillRect(pixels, width, height, 0, 0, 1, height, glow);
+            FillRect(pixels, width, height, width - 1, 0, 1, height, glow);
             texture.SetPixels32(pixels);
             texture.Apply();
             return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0f), 20f);

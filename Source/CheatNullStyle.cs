@@ -285,6 +285,7 @@ namespace OpenCodeCheats
             }
 
             StopVoice();
+            StopMusic();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
             RestoreNpcs();
@@ -433,6 +434,7 @@ namespace OpenCodeCheats
 
             bool sameWorld = ec != null && CheatState.Ec == ec;
             StopVoice();
+            StopMusic();
             if (sameWorld)
             {
                 RestoreNotebooksSnapshot();
@@ -863,18 +865,6 @@ namespace OpenCodeCheats
                 UnityEngine.Object.Destroy(nullSource.gameObject);
                 nullSource = null;
             }
-            if (musicSource != null)
-            {
-                try
-                {
-                    musicSource.Stop();
-                }
-                catch (Exception)
-                {
-                }
-                UnityEngine.Object.Destroy(musicSource.gameObject);
-                musicSource = null;
-            }
 
             AudioManager tvAudio = GetTvAudioManager();
             if (tvAudio != null)
@@ -902,6 +892,25 @@ namespace OpenCodeCheats
             }
 
             voicePaused = false;
+        }
+
+        private static void StopMusic()
+        {
+            if (musicSource == null)
+            {
+                musicStarted = false;
+                return;
+            }
+            try
+            {
+                musicSource.Stop();
+            }
+            catch (Exception)
+            {
+            }
+            UnityEngine.Object.Destroy(musicSource.gameObject);
+            musicSource = null;
+            musicStarted = false;
         }
 
         private static void StartMusic()
@@ -1304,6 +1313,7 @@ namespace OpenCodeCheats
         private static void Complete()
         {
             StopVoice();
+            StopMusic();
             RestoreNpcs();
             RestoreBaldi();
             DestroyNull();

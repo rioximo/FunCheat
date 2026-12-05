@@ -77,6 +77,18 @@ namespace OpenCodeCheats
         private static GameObject nullObject;
         private static NavMeshAgent nullAgent;
         private static AudioClip slapClip;
+
+        // Бой со здоровьем
+        private const int PlayerMaxHp = 100;
+        private const int NullMaxHp = 120;
+        private static bool inBattle;
+        private static int playerHp = PlayerMaxHp;
+        private static int nullHp = NullMaxHp;
+        private static float nullAttackTimer;
+        private static float playerShield;
+        private static float battleLogTimer;
+        private static string battleLog = "";
+        private static float nullStunTime;
         private static SpriteRenderer nullHalo;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -491,6 +503,11 @@ namespace OpenCodeCheats
 
         public static void DrawOverlay()
         {
+            if (inBattle)
+            {
+                DrawBattle();
+            }
+
             if (catchFlash <= 0f)
             {
                 return;
@@ -645,6 +662,43 @@ namespace OpenCodeCheats
                     break;
             }
 
+            GUI.color = Color.white;
+        }
+
+        private static void DrawBattle()
+        {
+            EnsureOverlayTextures();
+            float w = Screen.width;
+            float h = Screen.height;
+
+            Fill(new Rect(0f, 0f, w, h), Color.black, 0.6f);
+
+            float barW = w * 0.42f;
+            float barH = Mathf.Max(16f, h * 0.025f);
+            float x = w * 0.5f - barW * 0.5f;
+
+            // HP Null
+            Rect nullBar = new Rect(x, h * 0.1f, barW, barH);
+            Fill(nullBar, new Color(0.2f, 0.02f, 0.02f), 1f);
+            Fill(new Rect(x, h * 0.1f, barW * Mathf.Clamp01(nullHp / (float)NullMaxHp), barH),
+                new Color(0.85f, 0.05f, 0.05f), 1f);
+            DrawBigText("NULL  " + Mathf.Max(0, nullHp) + " / " + NullMaxHp,
+                Color.white, 1f, 0.028f, 0.06f);
+
+            // HP игрока
+            Fill(new Rect(x, h * 0.18f, barW, barH), new Color(0.02f, 0.1f, 0.02f), 1f);
+            Fill(new Rect(x, h * 0.18f, barW * Mathf.Clamp01(playerHp / (float)PlayerMaxHp), barH),
+                new Color(0.1f, 0.85f, 0.2f), 1f);
+            DrawBigText("ТЫ  " + Mathf.Max(0, playerHp) + " / " + PlayerMaxHp,
+                Color.white, 1f, 0.028f, 0.14f);
+
+            // Лог
+            if (battleLogTimer > 0f || !string.IsNullOrEmpty(battleLog))
+            {
+                DrawBigText(battleLog, new Color(1f, 0.9f, 0.4f), 1f, 0.04f, 0.4f);
+            }
+
+            DrawBigText("SPACE / ЛКМ — атака      SHIFT — защита", Color.white, 0.9f, 0.025f, 0.8f);
             GUI.color = Color.white;
         }
 
@@ -819,6 +873,10 @@ namespace OpenCodeCheats
             catchFlash = 0f;
             chaseTime = 0f;
             nullBob = 0f;
+            inBattle = false;
+            nullStunTime = 0f;
+            playerHp = PlayerMaxHp;
+            nullHp = NullMaxHp;
             blockSnapshot = false;
             lightsOff = false;
             voicePaused = false;
@@ -1602,21 +1660,10 @@ namespace OpenCodeCheats
             SetLightsOff(false);
             RestoreBlockFlag();
 
-            if (manager != null)
-            {
-                try
-                {
-                    if (!manager.AllNotebooksFound)
-                    {
-                        InvokeAllNotebooks();
-                    }
-                    SetManagerFloat("notebookAngerVal", savedNotebookAngerVal);
-                    UpdateHud(manager.FoundNotebooks, manager.NotebookTotal);
-                }
-                catch (Exception)
-                {
-                }
-            }
+            // Возвращаем состояние тетрадей, которое было ДО Null Style
+            // (например, было собрано 2 из 4 — снова будет 2).
+            RestoreNotebooksSnapshot();
+            RestoreManagerSnapshot();
 
             CheatUI.Notify("Null Style завершён: все тетради собраны", CheatUI.Success);
             ClearSnapshots();
@@ -1827,6 +1874,18 @@ namespace OpenCodeCheats
             MakePart(nullObject.transform, PrimitiveType.Sphere, new Vector3(0f, 4.55f, 0f),
                 new Vector3(1.1f, 1.1f, 1.1f), head, Quaternion.identity);
 
+            // Свет вокруг Null, чтобы его было видно в радиусе ~10 метров.
+            GameObject lightGo = new GameObject("NullLight");
+            lightGo.hideFlags = HideFlags.HideAndDontSave;
+            lightGo.transform.SetParent(nullObject.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 3.5f, 0f);
+            Light lamp = lightGo.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.range = 10f;
+            lamp.intensity = 3f;
+            lamp.color = new Color(1f, 0.85f, 0.6f);
+            lamp.shadows = LightShadows.None;
+
             // Навигация по школе (как у NPC): не проходит сквозь стены.
             nullAgent = nullObject.AddComponent<NavMeshAgent>();
             nullAgent.radius = 0.5f;
@@ -1877,7 +1936,18 @@ namespace OpenCodeCheats
             {
                 try
                 {
-                    r.material.color = color;
+                    // Пытаемся сделать материал самосветящимся, чтобы Null было видно в темноте.
+                    Shader unlit = Shader.Find("Unlit/Color");
+                    if (unlit != null)
+                    {
+                        Material m = new Material(unlit);
+                        m.color = color;
+                        r.material = m;
+                    }
+                    else
+                    {
+                        r.material.color = color;
+                    }
                 }
                 catch (Exception)
                 {
@@ -1940,6 +2010,24 @@ namespace OpenCodeCheats
                 return;
             }
 
+            if (nullStunTime > 0f)
+            {
+                nullStunTime -= dt;
+                if (nullStunTime <= 0f)
+                {
+                    nullObject.SetActive(true);
+                    nullHp = NullMaxHp;
+                    RelocateNull();
+                }
+                return;
+            }
+
+            if (inBattle)
+            {
+                UpdateBattle(dt);
+                return;
+            }
+
             if (catchCooldown > 0f)
             {
                 catchCooldown -= dt;
@@ -1995,46 +2083,172 @@ namespace OpenCodeCheats
 
         private static void Catch()
         {
-            if (catchCooldown > 0f)
+            if (catchCooldown > 0f || inBattle || nullStunTime > 0f)
             {
                 return;
             }
 
             catchCooldown = CatchCooldownTime;
-            PlaySlap();
-            StartScreamer();
-            CheatUI.Notify("NULL догнал тебя", CheatUI.Danger);
+            StartBattle();
+        }
 
-            // Телепорт к лифту (выход), как просили.
-            TeleportPlayerToElevator();
+        // ------------------------------------------------------------ battle
 
-            if (nullObject != null)
+        private static void StartBattle()
+        {
+            inBattle = true;
+            playerHp = PlayerMaxHp;
+            nullHp = NullMaxHp;
+            nullAttackTimer = 1.6f;
+            playerShield = 0f;
+            battleLog = "NULL атакует! SPACE — удар, SHIFT — защита";
+            battleLogTimer = 3f;
+            try
             {
-                Vector3 p = player.transform.position;
-                Vector3 away = p - player.transform.forward * 18f;
-                Cell nullCell = ec.CellFromPosition(away);
-                if (nullCell == null || !nullCell.IsEntitySafeCell)
-                {
-                    try
-                    {
-                        nullCell = ec.RandomCell(false, false, true);
-                    }
-                    catch (Exception)
-                    {
-                    }
-                }
-                Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
-                nullPos.y = GetPlayerFeetY();
-                nullObject.transform.position = nullPos;
                 if (nullAgent != null)
                 {
-                    try
-                    {
-                        nullAgent.Warp(nullPos);
-                    }
-                    catch (Exception)
-                    {
-                    }
+                    nullAgent.isStopped = true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            CheatUI.Notify("БОЙ С NULL!", CheatUI.Danger);
+        }
+
+        private static void UpdateBattle(float dt)
+        {
+            if (!inBattle)
+            {
+                return;
+            }
+
+            if (battleLogTimer > 0f)
+            {
+                battleLogTimer -= dt;
+            }
+            if (playerShield > 0f)
+            {
+                playerShield -= dt;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0))
+            {
+                PlayerAttack();
+            }
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
+            {
+                playerShield = 2f;
+                battleLog = "Защита: следующий удар слабее";
+                battleLogTimer = 1.2f;
+            }
+
+            if (!inBattle)
+            {
+                return;
+            }
+
+            nullAttackTimer -= dt;
+            if (nullAttackTimer <= 0f)
+            {
+                NullAttack();
+                nullAttackTimer = 1.5f + Rand() * 0.9f;
+            }
+        }
+
+        private static void PlayerAttack()
+        {
+            int dmg = 8 + (int)(Rand() * 9f);
+            bool crit = Rand() < 0.2f;
+            if (crit)
+            {
+                dmg *= 2;
+            }
+            nullHp -= dmg;
+            PlaySlap();
+            battleLog = crit ? ("КРИТ! " + dmg + " урона") : ("Удар: " + dmg + " урона");
+            battleLogTimer = 1.2f;
+            if (nullHp <= 0)
+            {
+                WinBattle();
+            }
+        }
+
+        private static void NullAttack()
+        {
+            int dmg = 6 + (int)(Rand() * 7f);
+            bool blocked = playerShield > 0f;
+            if (blocked)
+            {
+                dmg = Mathf.Max(1, dmg / 3);
+                playerShield = 0f;
+            }
+            playerHp -= dmg;
+            PlaySlap();
+            battleLog = blocked ? ("NULL бьёт (блок): " + dmg) : ("NULL бьёт: " + dmg + " урона");
+            battleLogTimer = 1.2f;
+            if (playerHp <= 0)
+            {
+                LoseBattle();
+            }
+        }
+
+        private static void WinBattle()
+        {
+            inBattle = false;
+            nullStunTime = 15f;
+            playerHp = PlayerMaxHp;
+            battleLog = "NULL повержен! Он исчез на 15 секунд";
+            battleLogTimer = 2.5f;
+            if (nullObject != null)
+            {
+                nullObject.SetActive(false);
+            }
+            CheatUI.Notify("NULL повержен!", CheatUI.Success);
+        }
+
+        private static void LoseBattle()
+        {
+            inBattle = false;
+            playerHp = PlayerMaxHp;
+            nullHp = NullMaxHp;
+            StartScreamer();
+            CheatUI.Notify("NULL победил: телепорт к лифту", CheatUI.Danger);
+            TeleportPlayerToElevator();
+            RelocateNull();
+        }
+
+        private static void RelocateNull()
+        {
+            if (nullObject == null || player == null || ec == null)
+            {
+                return;
+            }
+            Vector3 p = player.transform.position;
+            Vector3 away = p - player.transform.forward * 18f;
+            Cell nullCell = ec.CellFromPosition(away);
+            if (nullCell == null || !nullCell.IsEntitySafeCell)
+            {
+                try
+                {
+                    nullCell = ec.RandomCell(false, false, true);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
+            nullPos.y = GetPlayerFeetY();
+            nullObject.transform.position = nullPos;
+            if (nullAgent != null)
+            {
+                try
+                {
+                    nullAgent.Warp(nullPos);
+                    nullAgent.isStopped = false;
+                }
+                catch (Exception)
+                {
                 }
             }
         }

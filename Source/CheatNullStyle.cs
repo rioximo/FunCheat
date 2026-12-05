@@ -138,6 +138,10 @@ namespace OpenCodeCheats
         private static readonly List<Material> posterCreatedMaterials = new List<Material>();
         private static Texture2D[] creepyPosterTextures;
 
+        // Авто-запуск как обычного случайного события
+        private static int lastEventTypeCount;
+        private static float autoCooldown;
+
         private static int savedFoundNotebooks;
         private static int savedMissedNotebooks;
         private static bool savedAllNotebooksFound;
@@ -505,6 +509,43 @@ namespace OpenCodeCheats
                     }
                     break;
                 }
+            }
+        }
+
+        // Null Style может выпасть вместо обычного случайного события.
+        public static void AutoUpdate()
+        {
+            if (autoCooldown > 0f)
+            {
+                autoCooldown -= Time.unscaledDeltaTime;
+            }
+            if (phase != Phase.Idle)
+            {
+                lastEventTypeCount = ec != null && ec.CurrentEventTypes != null ? ec.CurrentEventTypes.Count : 0;
+                return;
+            }
+            EnvironmentController cur = CheatState.Ec;
+            if (cur == null)
+            {
+                lastEventTypeCount = 0;
+                return;
+            }
+            int count = cur.CurrentEventTypes == null ? 0 : cur.CurrentEventTypes.Count;
+            bool newEventStarted = count > lastEventTypeCount || (count > 0 && lastEventTypeCount == 0);
+            lastEventTypeCount = count;
+
+            if (!newEventStarted || autoCooldown > 0f)
+            {
+                return;
+            }
+            if (CheatState.BlockRandomEvents || CheatState.MenuOpen)
+            {
+                return;
+            }
+            if (UnityEngine.Random.value < 0.3f)
+            {
+                autoCooldown = 30f;
+                Start();
             }
         }
 

@@ -14,7 +14,6 @@ namespace OpenCodeCheats
     internal static class CheatNullStyle
     {
         private const string VoiceResource = "OpenCodeCheats.NullVoice.wav";
-        private const float VoiceFreezeTime = 4.35f;
         private const float NoVoiceFreezeTime = 1.2f;
         private const float FreezeHoldTime = 0.9f;
         private const float NullBaseSpeed = 8.5f;
@@ -70,6 +69,7 @@ namespace OpenCodeCheats
         private static float[] baldiAnimatorSpeeds;
 
         private static bool blockSnapshot;
+        private static bool lightsOff;
 
         public static bool IsActive
         {
@@ -213,8 +213,9 @@ namespace OpenCodeCheats
             blockSnapshot = CheatState.BlockRandomEvents;
             CheatState.BlockRandomEvents = true;
 
+            ShowBaldiTv();
             PlayVoice();
-            CheatUI.Notify("Null Style: Балди начинает говорить...", CheatUI.Warning);
+            CheatUI.Notify("Null Style: Балди говорит...", CheatUI.Warning);
         }
 
         public static void Stop()
@@ -231,6 +232,7 @@ namespace OpenCodeCheats
             RestoreNpcs();
             RestoreBaldi();
             DestroyNull();
+            SetLightsOff(false);
             RestoreBlockFlag();
 
             CheatUI.Notify("Null Style остановлен", CheatUI.Success);
@@ -270,14 +272,22 @@ namespace OpenCodeCheats
             {
                 case Phase.Voice:
                 {
-                    float freezeAt = voiceSource != null ? VoiceFreezeTime : NoVoiceFreezeTime;
-                    if (timer >= freezeAt)
+                    bool done = false;
+                    if (voiceSource != null)
+                    {
+                        done = !voiceSource.isPlaying;
+                    }
+                    else
+                    {
+                        done = timer >= NoVoiceFreezeTime;
+                    }
+                    if (done)
                     {
                         StopVoice();
                         FreezeBaldi();
                         phase = Phase.Freeze;
                         timer = 0f;
-                        CheatUI.Notify("Балди замер на полуслове...", CheatUI.Danger);
+                        CheatUI.Notify("Что-то пошло не так...", CheatUI.Danger);
                     }
                     break;
                 }
@@ -286,11 +296,12 @@ namespace OpenCodeCheats
                     if (timer >= FreezeHoldTime)
                     {
                         HideNpcs();
+                        SetLightsOff(true);
                         ResetNotebooks();
                         SpawnNull();
                         phase = Phase.Chase;
                         timer = 0f;
-                                    CheatUI.Notify("Null Style: собери все тетради", CheatUI.Warning);
+                        CheatUI.Notify("Null Style: собери все тетради", CheatUI.Warning);
                     }
                     break;
                 }
@@ -298,6 +309,7 @@ namespace OpenCodeCheats
                 {
                     chaseTime += dt;
                     HideNpcs();
+                    SetLightsOff(true);
 
                     UpdateNull(dt);
                     if (AllNotebooksCollected())
@@ -324,6 +336,7 @@ namespace OpenCodeCheats
                 RestoreManagerSnapshot();
                 RestoreNpcs();
                 RestoreBaldi();
+                SetLightsOff(false);
             }
             DestroyNull();
             RestoreBlockFlag();
@@ -420,6 +433,7 @@ namespace OpenCodeCheats
             chaseTime = 0f;
             nullBob = 0f;
             blockSnapshot = false;
+            lightsOff = false;
         }
 
         // ------------------------------------------------------------ voice
@@ -836,6 +850,7 @@ namespace OpenCodeCheats
             RestoreNpcs();
             RestoreBaldi();
             DestroyNull();
+            SetLightsOff(false);
             RestoreBlockFlag();
 
             if (manager != null)
@@ -898,6 +913,72 @@ namespace OpenCodeCheats
         private static void RestoreBlockFlag()
         {
             CheatState.BlockRandomEvents = blockSnapshot;
+        }
+
+        private static void SetLightsOff(bool off)
+        {
+            if (ec == null)
+            {
+                return;
+            }
+            try
+            {
+                ec.SetAllLights(!off);
+                lightsOff = off;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void ShowBaldiTv()
+        {
+            try
+            {
+                CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                if (core == null)
+                {
+                    return;
+                }
+                HudManager hud = core.GetHud(0);
+                if (hud == null)
+                {
+                    return;
+                }
+                BaldiTV tv = hud.BaldiTv;
+                if (tv == null)
+                {
+                    return;
+                }
+
+                SoundObject dummy = null;
+                try
+                {
+                    dummy = ScriptableObject.CreateInstance<SoundObject>();
+                }
+                catch (Exception)
+                {
+                }
+
+                try
+                {
+                    tv.AnnounceEvent(dummy);
+                    return;
+                }
+                catch (Exception)
+                {
+                }
+                try
+                {
+                    tv.Speak(dummy);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         // ------------------------------------------------------------ null
@@ -1069,6 +1150,9 @@ namespace OpenCodeCheats
 
         private static Sprite BuildNullSprite()
         {
+            // Null (filename2): T-posing almost-invisible humanoid with
+            // photo-realistic clothes, hair, eyebrows, eyes. Red T-shirt, blue jeans.
+            // Procedural pixel-art approximation.
             const int width = 64;
             const int height = 96;
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
@@ -1077,87 +1161,85 @@ namespace OpenCodeCheats
 
             Color32[] pixels = new Color32[width * height];
             Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 body = new Color32(6, 6, 10, 255);
-            Color32 edge = new Color32(24, 16, 32, 255);
-            Color32 eye = new Color32(240, 240, 255, 255);
-            Color32 pupil = new Color32(10, 0, 0, 255);
+            Color32 shirt = new Color32(200, 45, 40, 255);
+            Color32 shirtDark = new Color32(150, 30, 28, 255);
+            Color32 jeans = new Color32(55, 85, 150, 255);
+            Color32 jeansDark = new Color32(35, 58, 110, 255);
+            Color32 skin = new Color32(235, 205, 175, 255);
+            Color32 skinDark = new Color32(210, 175, 145, 255);
+            Color32 hair = new Color32(85, 55, 30, 255);
+            Color32 hairDark = new Color32(55, 35, 18, 255);
+            Color32 eyeWhite = new Color32(245, 245, 245, 255);
+            Color32 eyePupil = new Color32(35, 45, 70, 255);
+            Color32 brow = new Color32(60, 40, 25, 255);
+            Color32 shoe = new Color32(45, 35, 30, 255);
 
             for (int i = 0; i < pixels.Length; i++)
             {
                 pixels[i] = clear;
             }
 
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    bool filled = false;
+            // Legs / jeans (two legs, T-pose stance)
+            FillRect(pixels, width, height, 24, 2, 7, 30, jeans);
+            FillRect(pixels, width, height, 33, 2, 7, 30, jeans);
+            // jeans shading
+            FillRect(pixels, width, height, 24, 2, 2, 30, jeansDark);
+            FillRect(pixels, width, height, 38, 2, 2, 30, jeansDark);
+            // crotch / belt area
+            FillRect(pixels, width, height, 24, 30, 16, 4, jeans);
+            FillRect(pixels, width, height, 24, 33, 16, 1, jeansDark);
+            // shoes
+            FillRect(pixels, width, height, 23, 0, 9, 2, shoe);
+            FillRect(pixels, width, height, 32, 0, 9, 2, shoe);
 
-                    if (InEllipse(x, y, 32, 72, 18, 20))
-                    {
-                        filled = true;
-                    }
-                    if (y >= 12 && y <= 58)
-                    {
-                        float t = (y - 12) / 46f;
-                        float half = 10f + t * 8f;
-                        if (Mathf.Abs(x - 32) <= half)
-                        {
-                            filled = true;
-                        }
-                    }
-                    if (y >= 24 && y <= 60)
-                    {
-                        if ((x >= 8 && x <= 16) || (x >= 48 && x <= 56))
-                        {
-                            filled = true;
-                        }
-                    }
-                    if (y >= 0 && y <= 14)
-                    {
-                        if ((x >= 21 && x <= 28) || (x >= 36 && x <= 43))
-                        {
-                            filled = true;
-                        }
-                    }
+            // Torso (red T-shirt)
+            FillRect(pixels, width, height, 23, 34, 18, 24, shirt);
+            FillRect(pixels, width, height, 23, 34, 2, 24, shirtDark);
+            FillRect(pixels, width, height, 39, 34, 2, 24, shirtDark);
+            // collar
+            FillRect(pixels, width, height, 29, 55, 6, 2, skinDark);
 
-                    if (!filled)
-                    {
-                        continue;
-                    }
+            // Arms (T-pose, straight out)
+            FillRect(pixels, width, height, 6, 48, 17, 6, shirt);
+            FillRect(pixels, width, height, 41, 48, 17, 6, shirt);
+            // arm shading
+            FillRect(pixels, width, height, 6, 48, 17, 1, shirtDark);
+            FillRect(pixels, width, height, 41, 48, 17, 1, shirtDark);
+            // hands
+            FillRect(pixels, width, height, 2, 48, 4, 6, skin);
+            FillRect(pixels, width, height, 58, 48, 4, 6, skin);
+            FillRect(pixels, width, height, 2, 48, 1, 6, skinDark);
+            FillRect(pixels, width, height, 61, 48, 1, 6, skinDark);
 
-                    int noise = (x * 37 + y * 17 + ((x * y) % 23)) % 29;
-                    if (noise == 0 && (x < 10 || x > 54 || y < 4 || y > 92))
-                    {
-                        continue;
-                    }
-                    pixels[y * width + x] = noise < 3 ? edge : body;
-                }
-            }
+            // Neck
+            FillRect(pixels, width, height, 29, 56, 6, 4, skin);
 
-            FillEllipse(pixels, width, height, 24, 74, 4, 5, eye);
-            FillEllipse(pixels, width, height, 40, 74, 4, 5, eye);
-            FillEllipse(pixels, width, height, 24, 74, 2, 2, pupil);
-            FillEllipse(pixels, width, height, 40, 74, 2, 2, pupil);
+            // Head
+            FillEllipse(pixels, width, height, 32, 71, 10, 12, skin);
+            FillEllipse(pixels, width, height, 32, 71, 10, 12, skin);
+            // subtle face shading
+            FillRect(pixels, width, height, 40, 62, 2, 14, skinDark);
 
-            for (int x = 22; x <= 42; x++)
-            {
-                int y = 64 + (int)(Mathf.Sin((x - 22) / 20f * Mathf.PI) * 2f);
-                if (y >= 0 && y < height)
-                {
-                    pixels[y * width + x] = eye;
-                }
-            }
+            // Hair
+            FillEllipse(pixels, width, height, 32, 78, 11, 7, hair);
+            FillRect(pixels, width, height, 21, 72, 3, 8, hair);
+            FillRect(pixels, width, height, 40, 72, 3, 8, hairDark);
+            FillRect(pixels, width, height, 24, 79, 16, 2, hairDark);
 
-            for (int i = 0; i < 40; i++)
-            {
-                int x = (i * 37 + 11) % width;
-                int y = (i * 53 + 7) % height;
-                if (pixels[y * width + x].a > 0)
-                {
-                    pixels[y * width + x] = new Color32(120, 110, 140, 180);
-                }
-            }
+            // Eyebrows
+            FillRect(pixels, width, height, 25, 75, 5, 1, brow);
+            FillRect(pixels, width, height, 34, 75, 5, 1, brow);
+
+            // Eyes
+            FillRect(pixels, width, height, 26, 71, 4, 3, eyeWhite);
+            FillRect(pixels, width, height, 34, 71, 4, 3, eyeWhite);
+            SetPixelSafe(pixels, width, height, 28, 72, eyePupil);
+            SetPixelSafe(pixels, width, height, 36, 72, eyePupil);
+
+            // Nose / mouth (simple)
+            SetPixelSafe(pixels, width, height, 32, 68, skinDark);
+            SetPixelSafe(pixels, width, height, 31, 68, skinDark);
+            FillRect(pixels, width, height, 29, 65, 6, 1, new Color32(170, 110, 100, 255));
 
             texture.SetPixels32(pixels);
             texture.Apply();
@@ -1169,6 +1251,31 @@ namespace OpenCodeCheats
             float dx = (x - cx) / (float)rx;
             float dy = (y - cy) / (float)ry;
             return dx * dx + dy * dy <= 1f;
+        }
+
+        private static void SetPixelSafe(Color32[] pixels, int width, int height, int x, int y, Color32 color)
+        {
+            if (x < 0 || x >= width || y < 0 || y >= height)
+            {
+                return;
+            }
+            pixels[y * width + x] = color;
+        }
+
+        private static void FillRect(Color32[] pixels, int width, int height, int x, int y, int w, int h, Color32 color)
+        {
+            int x0 = Mathf.Max(0, x);
+            int y0 = Mathf.Max(0, y);
+            int x1 = Mathf.Min(width, x + w);
+            int y1 = Mathf.Min(height, y + h);
+            for (int yy = y0; yy < y1; yy++)
+            {
+                int row = yy * width;
+                for (int xx = x0; xx < x1; xx++)
+                {
+                    pixels[row + xx] = color;
+                }
+            }
         }
 
         private static void FillEllipse(Color32[] pixels, int width, int height,

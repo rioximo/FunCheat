@@ -103,6 +103,7 @@ namespace OpenCodeCheats
         private static AudioClip nullClip;
         private static AudioClip musicClip;
         private static SoundObject baldiSoundObject;
+        private static SoundObject nullSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
         private static Texture2D noiseTexture;
@@ -119,6 +120,8 @@ namespace OpenCodeCheats
         private static bool nullAudioStarted;
         private static bool musicStarted;
         private static bool tvSpeakStarted;
+        private static float voiceEndTime;
+        private static float nullVoiceEndTime;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -337,6 +340,8 @@ namespace OpenCodeCheats
             nullAudioStarted = false;
             musicStarted = false;
             tvSpeakStarted = false;
+            voiceEndTime = 0f;
+            nullVoiceEndTime = 0f;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
@@ -418,7 +423,7 @@ namespace OpenCodeCheats
                 {
                     if (!baldiStarted)
                     {
-                        // Даём ТВ выехать/проиграть анонс, потом запускаем речь Балди.
+                        // Даём ТВ выехать, потом запускаем анонс события как обычную озвучку ивента.
                         if (timer >= 1.2f)
                         {
                             StartVoiceOnTv();
@@ -426,29 +431,11 @@ namespace OpenCodeCheats
                         break;
                     }
 
-                    if (!baldiAudioStarted)
-                    {
-                        // BaldiTV.Speak: Delay(1s)→Static(0.25s)→BaldiSpeaks — рот стартует через 1.25с после tv.Speak().
-                        // Запускаем звук Балди синхронно с началом анимации рта (timer >= 1.2 + 1.25 = 2.45).
-                        if (timer >= 2.45f)
-                        {
-                            if (baldiClip != null)
-                            {
-                                PlayBaldiFallback(baldiClip);
-                            }
-                            baldiAudioStarted = true;
-                        }
-                        break;
-                    }
-
                     if (!nullStarted)
                     {
-                        // Балди говорит 10.2с (до "теперь нулл"). Когда заканчивается — стартует Нулл.
-                        if (baldiSource != null && baldiSource.isPlaying)
-                        {
-                            break;
-                        }
-                        if (timer >= 12.7f) // 2.45 + 10.2
+                        // BaldiTV.AnnounceEvent: Exclamation(2.5с) → Static(0.25с) → BaldiSpeaks.
+                        // После окончания речи Балди подключаем голос Нулла.
+                        if (timer >= voiceEndTime)
                         {
                             StartNullVoice();
                         }
@@ -457,18 +444,14 @@ namespace OpenCodeCheats
 
                     if (!nullAudioStarted)
                     {
-                        if (nullClip != null)
-                        {
-                            PlayNullFallback(nullClip);
-                        }
+                        PlayNullAnnouncement();
                         nullAudioStarted = true;
+                        nullVoiceEndTime = timer + (nullClip == null ? NoVoiceFreezeTime : nullClip.length);
                         break;
                     }
 
-                    MuteTvAudio();
-
                     // Ждём окончания голоса Нулла, потом переходим к заморозке.
-                    if (nullSource != null && nullSource.isPlaying)
+                    if (timer < nullVoiceEndTime)
                     {
                         break;
                     }
@@ -1052,6 +1035,8 @@ namespace OpenCodeCheats
             nullAudioStarted = false;
             musicStarted = false;
             tvSpeakStarted = false;
+            voiceEndTime = 0f;
+            nullVoiceEndTime = 0f;
         }
 
         // ------------------------------------------------------------ voice
@@ -1073,16 +1058,107 @@ namespace OpenCodeCheats
                 return;
             }
 
+            BaldiTV tv = GetBaldiTv();
+            if (tv == null)
+            {
+                return;
+            }
+            if (IsTvBusy(tv))
+            {
+                // ТВ занят другим объявлением; попробуем в следующем кадре.
+                return;
+            }
+
             baldiStarted = true;
             tvSpeakStarted = true;
-            baldiAudioStarted = false;
+            baldiAudioStarted = true;
             nullStarted = false;
             nullAudioStarted = false;
-            musicStarted = false;
+            timer = 0f;
 
-            // Запускаем ТВ (мuted). BaldiTV.Speak внутри_delay(1s)→static(0.25s)→BaldiSpeaks,
-            // рот начнёт анимироваться через 1.25с. Звук пустим в Voice фазе — см. ниже.
-            TryStartTvLipSync(clip);
+            // Как обычный ивент: BaldiTV.AnnounceEvent проигрывает интро через
+            // штатный аудиоменеджер ТВ и анимирует рот (Exclamation → Static → BaldiSpeaks).
+            try
+            {
+                if (baldiSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(baldiSoundObject);
+                }
+                baldiSoundObject = MakeVoiceSound(clip);
+                tv.AnnounceEvent(baldiSoundObject);
+            }
+            catch (Exception)
+            {
+            }
+
+            // Когда речь Балди закончится (с учётом интро ТВ), начинаем голос Нулла.
+            voiceEndTime = 2.75f + clip.length + 0.2f;
+        }
+
+        private static void StartNullVoice()
+        {
+            if (nullStarted)
+            {
+                return;
+            }
+            nullStarted = true;
+            nullAudioStarted = false;
+            LoadNullClip();
+        }
+
+        private static SoundObject MakeVoiceSound(AudioClip clip)
+        {
+            SoundObject so = ScriptableObject.CreateInstance<SoundObject>();
+            so.soundClip = clip;
+            so.soundKey = "Vfx_NULL";
+            so.subtitle = false;
+            so.volumeMultiplier = 1f;
+            so.addToMemory = false;
+            return so;
+        }
+
+        private static AudioManager GetEnvironmentAudioManager()
+        {
+            try
+            {
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "audMan",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null || ec == null ? null : f.GetValue(ec) as AudioManager;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void PlayNullAnnouncement()
+        {
+            if (nullClip == null)
+            {
+                return;
+            }
+            try
+            {
+                if (nullSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(nullSoundObject);
+                }
+                nullSoundObject = MakeVoiceSound(nullClip);
+                AudioManager audMan = GetEnvironmentAudioManager();
+                if (audMan != null)
+                {
+                    // Точно так же, как игра проигрывает озвучку объявления ивента.
+                    audMan.PlaySingle(nullSoundObject);
+                }
+                else
+                {
+                    PlayNullFallback(nullClip);
+                }
+            }
+            catch (Exception)
+            {
+                PlayNullFallback(nullClip);
+            }
         }
 
         private static bool IsTvBusy(BaldiTV tv)
@@ -1176,18 +1252,6 @@ namespace OpenCodeCheats
             }
             PlayBaldiFallback(baldiClip);
             baldiAudioStarted = true;
-        }
-
-        private static void StartNullVoice()
-        {
-            if (nullStarted)
-            {
-                return;
-            }
-            nullStarted = true;
-            nullAudioStarted = false;
-            musicStarted = false;
-            LoadNullClip();
         }
 
         private static void StartNullAudioIfNeeded()
@@ -1383,6 +1447,17 @@ namespace OpenCodeCheats
                 try
                 {
                     tvAudio.FlushQueue(true);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            AudioManager envAudio = GetEnvironmentAudioManager();
+            if (envAudio != null)
+            {
+                try
+                {
+                    envAudio.FlushQueue(true);
                 }
                 catch (Exception)
                 {

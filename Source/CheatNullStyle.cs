@@ -284,6 +284,8 @@ namespace OpenCodeCheats
                         break;
                     }
 
+                    MuteTvAudio();
+
                     bool done = false;
                     AudioManager tvAudio = GetTvAudioManager();
                     if (voiceSource != null)
@@ -483,8 +485,11 @@ namespace OpenCodeCheats
             voiceStarted = true;
             timer = 0f;
 
-            // Один гарантированный сухой 2D источник (без дубля и без эха).
+            // 1) Единственный слышимый звук (сухой 2D, без дубля/эха).
             PlayVoiceFallback(clip);
+
+            // 2) Показываем BaldiTV и двигаем рот тем же клипом, но глушим звук ТВ.
+            TryStartTvLipSync(clip);
         }
 
         private static bool IsTvBusy(BaldiTV tv)
@@ -506,6 +511,119 @@ namespace OpenCodeCheats
             {
             }
             return false;
+        }
+
+        private static void TryStartTvLipSync(AudioClip clip)
+        {
+            BaldiTV tv = GetBaldiTv();
+            if (tv == null || clip == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (voiceSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(voiceSoundObject);
+                }
+                voiceSoundObject = ScriptableObject.CreateInstance<SoundObject>();
+                voiceSoundObject.soundClip = clip;
+                voiceSoundObject.soundKey = "Vfx_NULL";
+                voiceSoundObject.subtitle = false;
+
+                AudioManager audio = GetTvAudioManager();
+                if (audio != null)
+                {
+                    try { audio.FlushQueue(true); } catch (Exception) { }
+
+                    // Полностью глушим звук ТВ (чтобы не было дубля), но Speak всё равно вызываем
+                    // для анимации/появления ТВ.
+                    try { audio.volumeModifier = 0f; } catch (Exception) { }
+                    try
+                    {
+                        FieldInfo volMul = Compat.ResolveField(typeof(AudioManager), "volumeMultiplier",
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (volMul != null) volMul.SetValue(audio, 0f);
+                    }
+                    catch (Exception) { }
+
+                    try
+                    {
+                        if (audio.audioDevice != null)
+                        {
+                            audio.audioDevice.mute = true;
+                            audio.audioDevice.volume = 0f;
+                            audio.audioDevice.spatialBlend = 0f;
+                            audio.audioDevice.bypassEffects = true;
+                            audio.audioDevice.bypassListenerEffects = true;
+                            audio.audioDevice.bypassReverbZones = true;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+
+                tv.Speak(voiceSoundObject);
+
+                // На случай если Speak/AudioManager создал/переключил источник.
+                MuteTvAudio();
+            }
+            catch (Exception)
+            {
+                // Не страшно: слышимый звук уже играет.
+            }
+        }
+
+        private static void MuteTvAudio()
+        {
+            AudioManager audio = GetTvAudioManager();
+            if (audio == null)
+            {
+                return;
+            }
+            try { audio.volumeModifier = 0f; } catch (Exception) { }
+            try
+            {
+                FieldInfo volMul = Compat.ResolveField(typeof(AudioManager), "volumeMultiplier",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (volMul != null) volMul.SetValue(audio, 0f);
+            }
+            catch (Exception) { }
+            try
+            {
+                if (audio.audioDevice != null)
+                {
+                    audio.audioDevice.mute = true;
+                    audio.audioDevice.volume = 0f;
+                }
+            }
+            catch (Exception) { }
+        }
+
+        private static void RestoreTvAudio()
+        {
+            AudioManager audio = GetTvAudioManager();
+            if (audio == null)
+            {
+                return;
+            }
+            try { audio.volumeModifier = 1f; } catch (Exception) { }
+            try
+            {
+                FieldInfo volMul = Compat.ResolveField(typeof(AudioManager), "volumeMultiplier",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (volMul != null) volMul.SetValue(audio, 1f);
+            }
+            catch (Exception) { }
+            try
+            {
+                if (audio.audioDevice != null)
+                {
+                    audio.audioDevice.mute = false;
+                    audio.audioDevice.volume = 1f;
+                }
+            }
+            catch (Exception) { }
         }
 
         private static void PlayVoiceFallback(AudioClip clip)
@@ -585,18 +703,8 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-                try
-                {
-                    if (tvAudio.audioDevice != null)
-                    {
-                        tvAudio.audioDevice.mute = false;
-                        tvAudio.audioDevice.volume = 1f;
-                    }
-                }
-                catch (Exception)
-                {
-                }
             }
+            RestoreTvAudio();
 
             if (voiceSoundObject != null)
             {

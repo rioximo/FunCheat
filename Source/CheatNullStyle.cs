@@ -131,6 +131,12 @@ namespace OpenCodeCheats
         private static Color savedAmbient;
         private static bool bloodyApplied;
 
+        // Жуткие постеры
+        private static readonly List<Renderer> posterRenderers = new List<Renderer>();
+        private static readonly List<Material> posterOriginalMaterials = new List<Material>();
+        private static readonly List<Material> posterCreatedMaterials = new List<Material>();
+        private static Texture2D[] creepyPosterTextures;
+
         private static int savedFoundNotebooks;
         private static int savedMissedNotebooks;
         private static bool savedAllNotebooksFound;
@@ -360,6 +366,7 @@ namespace OpenCodeCheats
             DestroyNull();
             SetLightsOff(false);
             RestoreLightsSnapshot();
+            RestorePosters();
             RestoreBlockFlag();
 
             CheatUI.Notify("Null Style остановлен", CheatUI.Success);
@@ -486,6 +493,7 @@ namespace OpenCodeCheats
                     {
                         bloodyApplied = true;
                         ApplyBloodyLights();
+                        ApplyCreepyPosters();
                     }
 
                     UpdateNull(dt);
@@ -516,6 +524,7 @@ namespace OpenCodeCheats
                 RestoreBaldi();
                 SetLightsOff(false);
                 RestoreLightsSnapshot();
+            RestorePosters();
             }
             DestroyNull();
             RestoreBlockFlag();
@@ -1766,6 +1775,7 @@ namespace OpenCodeCheats
             DestroyNull();
             SetLightsOff(false);
             RestoreLightsSnapshot();
+            RestorePosters();
             RestoreBlockFlag();
 
             // Возвращаем состояние тетрадей, которое было ДО Null Style
@@ -1958,6 +1968,230 @@ namespace OpenCodeCheats
             lightWasOn.Clear();
             lightWasColor.Clear();
             lightWasStrength.Clear();
+        }
+
+        // ------------------------------------------------------------ posters
+
+        private static void ApplyCreepyPosters()
+        {
+            RestorePosters();
+            try
+            {
+                if (ec == null || ec.posterTextures == null || ec.posterTextures.Count == 0)
+                {
+                    return;
+                }
+
+                HashSet<Texture> posterTex = new HashSet<Texture>();
+                for (int i = 0; i < ec.posterTextures.Count; i++)
+                {
+                    Texture t = ec.posterTextures[i];
+                    if (t != null)
+                    {
+                        posterTex.Add(t);
+                    }
+                }
+                if (posterTex.Count == 0)
+                {
+                    return;
+                }
+
+                Renderer[] all = UnityEngine.Object.FindObjectsOfType<Renderer>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Renderer r = all[i];
+                    if (r == null)
+                    {
+                        continue;
+                    }
+                    Material original = r.sharedMaterial;
+                    if (original == null || original.mainTexture == null)
+                    {
+                        continue;
+                    }
+                    if (!posterTex.Contains(original.mainTexture))
+                    {
+                        continue;
+                    }
+
+                    int variant = posterRenderers.Count % 4;
+                    Texture2D creepy = GetCreepyPosterTexture(variant);
+                    if (creepy == null)
+                    {
+                        continue;
+                    }
+
+                    Material copy = new Material(original);
+                    copy.mainTexture = creepy;
+                    copy.color = Color.white;
+                    r.sharedMaterial = copy;
+
+                    posterRenderers.Add(r);
+                    posterOriginalMaterials.Add(original);
+                    posterCreatedMaterials.Add(copy);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void RestorePosters()
+        {
+            try
+            {
+                for (int i = 0; i < posterRenderers.Count; i++)
+                {
+                    Renderer r = posterRenderers[i];
+                    if (r != null && i < posterOriginalMaterials.Count)
+                    {
+                        r.sharedMaterial = posterOriginalMaterials[i];
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            for (int i = 0; i < posterCreatedMaterials.Count; i++)
+            {
+                if (posterCreatedMaterials[i] != null)
+                {
+                    UnityEngine.Object.Destroy(posterCreatedMaterials[i]);
+                }
+            }
+            posterRenderers.Clear();
+            posterOriginalMaterials.Clear();
+            posterCreatedMaterials.Clear();
+        }
+
+        private static Texture2D GetCreepyPosterTexture(int variant)
+        {
+            if (creepyPosterTextures == null)
+            {
+                creepyPosterTextures = new Texture2D[4];
+            }
+            int v = Mathf.Abs(variant) % 4;
+            if (creepyPosterTextures[v] == null)
+            {
+                creepyPosterTextures[v] = BuildCreepyPoster(v);
+            }
+            return creepyPosterTextures[v];
+        }
+
+        private static Texture2D BuildCreepyPoster(int variant)
+        {
+            try
+            {
+                const int size = 128;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                Color32[] px = new Color32[size * size];
+
+                bool blue = variant == 2;
+                bool pale = variant == 3;
+                Color baseCol = blue ? new Color(0.02f, 0.04f, 0.12f)
+                    : (pale ? new Color(0.12f, 0.12f, 0.1f) : new Color(0.22f, 0.01f, 0.01f));
+
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float n = Hash01(x * 13 + y * 7 + variant * 97);
+                        float g = 0.55f + n * 0.7f;
+                        Color c = new Color(baseCol.r * g, baseCol.g * g, baseCol.b * g, 1f);
+                        if (n > 0.94f)
+                        {
+                            c = blue ? new Color(0.15f, 0.35f, 0.95f) : new Color(0.8f, 0.05f, 0.05f);
+                        }
+                        px[y * size + x] = c;
+                    }
+                }
+
+                // Глаза
+                int eyeR = size / 11;
+                int eyeY = size * 3 / 5;
+                DrawPosterEye(px, size, size * 2 / 5, eyeY, eyeR);
+                DrawPosterEye(px, size, size * 3 / 5, eyeY, eyeR);
+
+                // Рот
+                int mx = size / 2;
+                int my = size / 4;
+                int mrx = size / 6;
+                int mry = size / 22;
+                for (int y = my - mry; y <= my + mry; y++)
+                {
+                    for (int x = mx - mrx; x <= mx + mrx; x++)
+                    {
+                        if (x < 0 || y < 0 || x >= size || y >= size)
+                        {
+                            continue;
+                        }
+                        float dx = (x - mx) / (float)mrx;
+                        float dy = (y - my) / (float)mry;
+                        if (dx * dx + dy * dy <= 1f)
+                        {
+                            px[y * size + x] = new Color32(5, 0, 0, 255);
+                        }
+                    }
+                }
+
+                // Кровавые подтёки (у красных вариантов)
+                if (!blue && !pale)
+                {
+                    for (int i = 0; i < 8; i++)
+                    {
+                        int x = (int)(Hash01(i * 31 + variant) * size);
+                        int len = (int)(Hash01(i * 17 + 3) * size * 0.5f);
+                        int w = 1 + (int)(Hash01(i * 7) * 3f);
+                        for (int y = 0; y < len; y++)
+                        {
+                            for (int dx = 0; dx < w; dx++)
+                            {
+                                int xx = x + dx;
+                                if (xx >= 0 && xx < size)
+                                {
+                                    px[y * size + xx] = new Color32(120, 0, 0, 255);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void DrawPosterEye(Color32[] px, int size, int cx, int cy, int r)
+        {
+            for (int y = cy - r; y <= cy + r; y++)
+            {
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if (x < 0 || y < 0 || x >= size || y >= size)
+                    {
+                        continue;
+                    }
+                    int dx = x - cx;
+                    int dy = y - cy;
+                    int d2 = dx * dx + dy * dy;
+                    if (d2 <= r * r)
+                    {
+                        px[y * size + x] = new Color32(235, 235, 220, 255);
+                    }
+                    int pr = r / 3;
+                    if (d2 <= pr * pr)
+                    {
+                        px[y * size + x] = new Color32(10, 0, 0, 255);
+                    }
+                }
+            }
         }
 
         private static BaldiTV GetBaldiTv()

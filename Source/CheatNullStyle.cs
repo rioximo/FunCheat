@@ -50,6 +50,8 @@ namespace OpenCodeCheats
         private static Texture2D flashTexture;
         private static bool voicePaused;
         private static bool voiceStarted;
+        private static bool voiceAudioStarted;
+        private static bool tvSpeakStarted;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -204,6 +206,8 @@ namespace OpenCodeCheats
             nullBob = 0f;
             voicePaused = false;
             voiceStarted = false;
+            voiceAudioStarted = false;
+            tvSpeakStarted = false;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
@@ -274,7 +278,9 @@ namespace OpenCodeCheats
             {
                 case Phase.Voice:
                 {
-                    if (!voiceStarted)
+                    AudioManager tvAudio = GetTvAudioManager();
+
+                    if (!tvSpeakStarted)
                     {
                         // Даём ТВ выехать/проиграть анонс, потом запускаем речь.
                         if (timer >= 1.2f)
@@ -284,10 +290,24 @@ namespace OpenCodeCheats
                         break;
                     }
 
+                    if (!voiceAudioStarted)
+                    {
+                        // BaldiTV.Speak: Delay(1s)→Static(0.25s)→BaldiSpeaks — рот стартует через 1.25с.
+                        // Пускаем один сухой звук с незначительным опозданием, чтобы ТВ точно уже был виден.
+                        if (timer >= 1.5f)
+                        {
+                            if (voiceClip != null)
+                            {
+                                PlayVoiceFallback(voiceClip);
+                            }
+                            voiceAudioStarted = true;
+                        }
+                        break;
+                    }
+
                     MuteTvAudio();
 
                     bool done = false;
-                    AudioManager tvAudio = GetTvAudioManager();
                     if (voiceSource != null)
                     {
                         done = !voiceSource.isPlaying;
@@ -462,6 +482,10 @@ namespace OpenCodeCheats
             nullBob = 0f;
             blockSnapshot = false;
             lightsOff = false;
+            voicePaused = false;
+            voiceStarted = false;
+            voiceAudioStarted = false;
+            tvSpeakStarted = false;
         }
 
         // ------------------------------------------------------------ voice
@@ -483,12 +507,13 @@ namespace OpenCodeCheats
             }
 
             voiceStarted = true;
+            tvSpeakStarted = true;
+            voiceAudioStarted = false;
             timer = 0f;
 
-            // Синхронизация: ТВ показываем ПЕРВЫМ (и двигаем рот), звук нашего источника стартуем после ТВ.
+            // Запускаем ТВ (мuted). BaldiTV.Speak внутри_delay(1s)→static(0.25s)→BaldiSpeaks,
+            // рот начнёт анимироваться через 1.25с. Звук пустим тогда же — см. Voice фазу ниже.
             TryStartTvLipSync(clip);
-            // Гарантированный слышимый звук (один источник) запускаем ПОСЛЕ старта ТВ.
-            PlayVoiceFallback(clip);
         }
 
         private static bool IsTvBusy(BaldiTV tv)

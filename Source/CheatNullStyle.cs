@@ -24,6 +24,7 @@ namespace OpenCodeCheats
         private const float NullCatchDistance = 1.6f;
         private const float CatchCooldownTime = 2f;
         private const float CatchFlashTime = 0.35f;
+        private const float SlapDuration = 0.5f;
 
         private const string BaldiVoiceResource = "OpenCodeCheats.BaldiVoice.wav";
         private const string NullVoiceResource = "OpenCodeCheats.NullVoice.wav";
@@ -76,6 +77,9 @@ namespace OpenCodeCheats
 
         private static GameObject nullObject;
         private static NavMeshAgent nullAgent;
+        private static GameObject nullSlapPivot;
+        private static float slapTime;
+        private static AudioClip slapClip;
         private static SpriteRenderer nullHalo;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -299,6 +303,8 @@ namespace OpenCodeCheats
             baldiAnimatorSpeeds = null;
             nullObject = null;
             nullAgent = null;
+            nullSlapPivot = null;
+            slapTime = 0f;
             nullHalo = null;
             baldiSource = null;
             nullSource = null;
@@ -1816,11 +1822,22 @@ namespace OpenCodeCheats
             // Торс (красная футболка)
             MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0f, 3.1f, 0f),
                 new Vector3(1.5f, 2f, 0.8f), shirt, Quaternion.identity);
-            // Руки (T-поза)
+            // Руки (T-поза): левая статичная, правая на шарнире для «шлепка» линейкой.
             MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(-1.3f, 3.6f, 0f),
                 new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(1.3f, 3.6f, 0f),
-                new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
+
+            GameObject slapPivot = new GameObject("NullSlapPivot");
+            slapPivot.hideFlags = HideFlags.HideAndDontSave;
+            slapPivot.transform.SetParent(nullObject.transform, false);
+            slapPivot.transform.localPosition = new Vector3(1.0f, 3.6f, 0f);
+            nullSlapPivot = slapPivot;
+            // Плечо/рука
+            MakePart(slapPivot.transform, PrimitiveType.Cylinder, new Vector3(0.55f, 0f, 0f),
+                new Vector3(0.38f, 0.6f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
+            // Линейка в руке
+            MakePart(slapPivot.transform, PrimitiveType.Cube, new Vector3(1.5f, 0f, 0f),
+                new Vector3(1.1f, 0.09f, 0.22f), new Color(0.85f, 0.7f, 0.35f), Quaternion.identity);
+
             // Голова
             MakePart(nullObject.transform, PrimitiveType.Sphere, new Vector3(0f, 4.55f, 0f),
                 new Vector3(1.1f, 1.1f, 1.1f), head, Quaternion.identity);
@@ -1853,6 +1870,7 @@ namespace OpenCodeCheats
             catchCooldown = 1.5f;
             chaseTime = 0f;
             nullBob = 0f;
+            slapTime = 0f;
         }
 
         private static GameObject MakePart(Transform parent, PrimitiveType type, Vector3 localPos,
@@ -1989,6 +2007,43 @@ namespace OpenCodeCheats
             {
                 Catch();
             }
+
+            UpdateSlap(dt);
+        }
+
+        // Анимация «шлепка» линейкой, как у Baldi.
+        private static void UpdateSlap(float dt)
+        {
+            if (nullSlapPivot == null)
+            {
+                return;
+            }
+            if (slapTime <= 0f)
+            {
+                nullSlapPivot.transform.localRotation = Quaternion.identity;
+                return;
+            }
+
+            slapTime -= dt;
+            float p = 1f - Mathf.Clamp01(slapTime / SlapDuration);
+            float angle;
+            if (p < 0.35f)
+            {
+                angle = Mathf.Lerp(0f, 110f, p / 0.35f);
+            }
+            else if (p < 0.55f)
+            {
+                angle = Mathf.Lerp(110f, -75f, (p - 0.35f) / 0.2f);
+            }
+            else
+            {
+                angle = Mathf.Lerp(-75f, 0f, (p - 0.55f) / 0.45f);
+            }
+            nullSlapPivot.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            if (slapTime <= 0f)
+            {
+                nullSlapPivot.transform.localRotation = Quaternion.identity;
+            }
         }
 
         private static void Catch()
@@ -1999,6 +2054,8 @@ namespace OpenCodeCheats
             }
 
             catchCooldown = CatchCooldownTime;
+            slapTime = SlapDuration;
+            PlaySlap();
             StartScreamer();
             CheatUI.Notify("NULL догнал тебя", CheatUI.Danger);
 
@@ -2221,6 +2278,65 @@ namespace OpenCodeCheats
             }
         }
 
+        private static void PlaySlap()
+        {
+            try
+            {
+                if (slapClip == null)
+                {
+                    slapClip = BuildSlapClip();
+                }
+                if (slapClip == null)
+                {
+                    return;
+                }
+                GameObject go = new GameObject("OpenCodeCheats_Slap");
+                go.hideFlags = HideFlags.HideAndDontSave;
+                AudioSource src = go.AddComponent<AudioSource>();
+                src.clip = slapClip;
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+                src.volume = 1f;
+                src.pitch = 0.95f + Rand() * 0.2f;
+                src.priority = 0;
+                src.bypassEffects = true;
+                src.bypassListenerEffects = true;
+                src.bypassReverbZones = true;
+                src.ignoreListenerPause = true;
+                src.Play();
+                UnityEngine.Object.Destroy(go, slapClip.length + 0.3f);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static AudioClip BuildSlapClip()
+        {
+            try
+            {
+                const int sr = 22050;
+                int len = (int)(sr * 0.16f);
+                float[] data = new float[len];
+                for (int i = 0; i < len; i++)
+                {
+                    float p = i / (float)len;
+                    float env = Mathf.Pow(1f - p, 5f);
+                    float noise = Rand() * 2f - 1f;
+                    float thump = Mathf.Sin(2f * Mathf.PI * 110f * i / sr);
+                    data[i] = (noise * 0.65f + thump * 0.55f) * env;
+                }
+                AudioClip clip = AudioClip.Create("OpenCodeCheats_Slap", len, 1, sr, false);
+                clip.SetData(data, 0);
+                return clip;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         private static Camera GetCamera()
         {
             CoreGameManager core = CheatState.Core;
@@ -2240,6 +2356,8 @@ namespace OpenCodeCheats
                 nullObject = null;
             }
             nullAgent = null;
+            nullSlapPivot = null;
+            slapTime = 0f;
             nullHalo = null;
         }
 

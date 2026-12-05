@@ -485,11 +485,10 @@ namespace OpenCodeCheats
             voiceStarted = true;
             timer = 0f;
 
-            // 1) Единственный слышимый звук (сухой 2D, без дубля/эха).
-            PlayVoiceFallback(clip);
-
-            // 2) Показываем BaldiTV и двигаем рот тем же клипом, но глушим звук ТВ.
+            // Синхронизация: ТВ показываем ПЕРВЫМ (и двигаем рот), звук нашего источника стартуем после ТВ.
             TryStartTvLipSync(clip);
+            // Гарантированный слышимый звук (один источник) запускаем ПОСЛЕ старта ТВ.
+            PlayVoiceFallback(clip);
         }
 
         private static bool IsTvBusy(BaldiTV tv)

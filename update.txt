@@ -1,3 +1,2 @@
-version=2.6.0
-url=https://raw.githubusercontent.com/s49712165-hash/BaldiCheatMenu/v2.6.0/Build/BaldiCheatMenu.dll
-notes=Русский и английский интерфейс, исправленные названия, обновлённый захват NPC.
+version=2.7.0
+url=https://github.com/s49712165-hash/BaldiCheatMenu/releases/download/v2.7.0/Build/BaldiCheatMenu.dll

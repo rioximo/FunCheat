@@ -1023,6 +1023,22 @@ namespace OpenCodeCheats
                 delegate { CheatEvents.StartNextEvent(); },
                 delegate { CheatEvents.StopAllEvents(); });
 
+            Section("NULL STYLE");
+            Stat("Фаза", CheatNullStyle.PhaseText());
+            Stat("Тетради", CheatNullStyle.NotebookText());
+            if (CheatNullStyle.IsActive)
+            {
+                if (WideBtn("Остановить Null Style", true, false))
+                {
+                    CheatNullStyle.Stop();
+                }
+            }
+            else if (WideBtn("Запустить Null Style", false, true))
+            {
+                CheatNullStyle.Start();
+            }
+            Small("Балди замирает на полуслове, все персонажи исчезают, тетради сбрасываются. Собери все тетради, чтобы вернуть всё.");
+
             Section("СПИСОК");
             List<CheatEvents.EventInfo> list = CheatEvents.GetEvents();
             for (int i = 0; i < list.Count; i++)

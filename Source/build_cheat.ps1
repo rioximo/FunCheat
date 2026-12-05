@@ -24,9 +24,14 @@ $refs = @(
   (Join-Path $managed 'UnityEngine.ImageConversionModule.dll'),
   (Join-Path $managed 'UnityEngine.TextRenderingModule.dll'),
   (Join-Path $managed 'UnityEngine.PhysicsModule.dll'),
+  (Join-Path $managed 'UnityEngine.AudioModule.dll'),
+  (Join-Path $managed 'UnityEngine.AnimationModule.dll'),
   (Join-Path $managed 'netstandard.dll')
 )
 foreach ($r in $refs) { if (-not (Test-Path $r)) { throw "Missing reference: $r" } }
+
+$voice = Join-Path $Src 'NullVoice.wav'
+if (-not (Test-Path $voice)) { throw "Missing voice resource: $voice" }
 
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
@@ -34,6 +39,7 @@ if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
   '/codepage:65001', '/optimize+', ('/out:' + $out))
 foreach ($r in $refs) { $argList += ('/r:' + $r) }
+$argList += ('/resource:' + $voice + ',OpenCodeCheats.NullVoice.wav')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

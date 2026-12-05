@@ -429,6 +429,27 @@ namespace OpenCodeCheats
             d["Энергетический батончик"] = "Zesty bar";
             d["Яблоко"] = "Apple";
             d["Яркость"] = "Brightness";
+
+            // Null Style
+            d["Фаза"] = "Phase";
+            d["Голос"] = "Voice";
+            d["Замирание"] = "Freeze";
+            d["Погоня"] = "Chase";
+            d["Не активно"] = "Inactive";
+            d["Активен"] = "Active";
+            d["Тетради"] = "Notebooks";
+            d["Запустить Null Style"] = "Start Null Style";
+            d["Остановить Null Style"] = "Stop Null Style";
+            d["Null Style уже активен"] = "Null Style is already active";
+            d["Null Style не активен"] = "Null Style is not active";
+            d["Null Style: Балди начинает говорить..."] = "Null Style: Baldi starts speaking...";
+            d["Балди замер на полуслове..."] = "Baldi froze mid-sentence...";
+            d["Null Style: собери все тетради"] = "Null Style: collect all notebooks";
+            d["NULL догнал тебя"] = "NULL caught you";
+            d["Null Style завершён: все тетради собраны"] = "Null Style complete: all notebooks collected";
+            d["Null Style остановлен"] = "Null Style stopped";
+            d["Голос Null Style не загружен"] = "Null Style voice failed to load";
+            d["Балди замирает на полуслове, все персонажи исчезают, тетради сбрасываются. Собери все тетради, чтобы вернуть всё."] = "Baldi freezes mid-sentence, all characters vanish, and notebooks reset. Collect every notebook to bring everything back.";
             return d;
         }
 

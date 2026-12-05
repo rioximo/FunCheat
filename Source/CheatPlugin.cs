@@ -104,6 +104,7 @@ namespace OpenCodeCheats
 
                 CheatActions.Apply();
                 CheatActions.LateApply();
+                CheatNullStyle.Update();
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatUI.UpdateToasts();
@@ -125,6 +126,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawMarkers();
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
+                CheatNullStyle.DrawOverlay();
             }
             catch (Exception ex)
             {
@@ -261,6 +263,7 @@ namespace OpenCodeCheats
 
         private void OnDestroy()
         {
+            CheatNullStyle.Cleanup();
             CheatNpcDrag.Cancel();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)

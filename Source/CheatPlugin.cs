@@ -105,6 +105,7 @@ namespace OpenCodeCheats
                 CheatActions.Apply();
                 CheatActions.LateApply();
                 CheatNullStyle.Update();
+                CheatNullStyle.AutoUpdate();
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatUI.UpdateToasts();

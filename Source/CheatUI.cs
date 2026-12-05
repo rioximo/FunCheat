@@ -1023,22 +1023,6 @@ namespace OpenCodeCheats
                 delegate { CheatEvents.StartNextEvent(); },
                 delegate { CheatEvents.StopAllEvents(); });
 
-            Section("NULL STYLE");
-            Stat("Фаза", CheatNullStyle.PhaseText());
-            Stat("Тетради", CheatNullStyle.NotebookText());
-            if (CheatNullStyle.IsActive)
-            {
-                if (WideBtn("Остановить Null Style", true, false))
-                {
-                    CheatNullStyle.Stop();
-                }
-            }
-            else if (WideBtn("Запустить Null Style", false, true))
-            {
-                CheatNullStyle.Start();
-            }
-            Small("Балди замирает на полуслове, все персонажи исчезают, тетради сбрасываются. Собери все тетради, чтобы вернуть всё.");
-
             Section("СПИСОК");
             List<CheatEvents.EventInfo> list = CheatEvents.GetEvents();
             for (int i = 0; i < list.Count; i++)
@@ -1498,7 +1482,8 @@ namespace OpenCodeCheats
             Rect r = GUILayoutUtility.GetRect(1f, 30f, GUILayout.ExpandWidth(true));
             Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
             float nameW = Mathf.Max(40f, r.width - 210f);
-            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(CheatLoc.T(CheatEvents.EventName(info.Type)), bodyStyle, nameW), bodyStyle);
+            string displayName = info.IsNullStyle ? info.CustomName : CheatLoc.T(CheatEvents.EventName(info.Type));
+            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(displayName, bodyStyle, nameW), bodyStyle);
 
             string status;
             if (info.Active) { status = "АКТИВНО"; statusStyle.normal.textColor = Success; }
@@ -1509,12 +1494,18 @@ namespace OpenCodeCheats
 
             if (ButtonRect(new Rect(r.xMax - 96f, r.y + 4f, 56f, 22f), info.Active ? "Стоп" : "Старт", false, !info.Active))
             {
-                if (info.Active) CheatEvents.StopEvent(info.Type);
+                if (info.IsNullStyle)
+                {
+                    if (info.Active) CheatNullStyle.Stop();
+                    else CheatNullStyle.Start();
+                }
+                else if (info.Active) CheatEvents.StopEvent(info.Type);
                 else CheatEvents.StartEvent(info.Type);
             }
             if (ButtonRect(new Rect(r.xMax - 34f, r.y + 4f, 30f, 22f), "×", true, false))
             {
-                CheatEvents.StopEvent(info.Type);
+                if (info.IsNullStyle) CheatNullStyle.Stop();
+                else CheatEvents.StopEvent(info.Type);
             }
         }
 

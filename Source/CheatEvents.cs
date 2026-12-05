@@ -18,6 +18,8 @@ namespace OpenCodeCheats
             public bool Active;
             public bool Available;
             public float Scheduled;
+            public bool IsNullStyle;
+            public string CustomName;
         }
 
         public static string EventName(RandomEventType type)
@@ -318,6 +320,14 @@ namespace OpenCodeCheats
                     result.Add(info);
                 }
             }
+
+            EventInfo nullInfo = new EventInfo();
+            nullInfo.IsNullStyle = true;
+            nullInfo.CustomName = "Null Style";
+            nullInfo.Available = true;
+            nullInfo.Active = CheatNullStyle.IsActive;
+            nullInfo.Scheduled = -1f;
+            result.Add(nullInfo);
             return result;
         }
 
@@ -505,6 +515,11 @@ namespace OpenCodeCheats
                 CheatUI.Notify("Нет доступных событий", CheatUI.Warning);
                 return;
             }
+            if (next.IsNullStyle)
+            {
+                CheatNullStyle.Start();
+                return;
+            }
             StartEvent(next.Type);
         }
 
@@ -633,12 +648,12 @@ namespace OpenCodeCheats
         public static void StartRandomEvent()
         {
             List<EventInfo> list = GetEvents();
-            List<RandomEventType> candidates = new List<RandomEventType>();
+            List<EventInfo> candidates = new List<EventInfo>();
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i].Available && !list[i].Active)
                 {
-                    candidates.Add(list[i].Type);
+                    candidates.Add(list[i]);
                 }
             }
             if (candidates.Count == 0)
@@ -646,8 +661,13 @@ namespace OpenCodeCheats
                 CheatUI.Notify("Нет доступных событий для запуска", CheatUI.Warning);
                 return;
             }
-            RandomEventType picked = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-            StartEvent(picked);
+            EventInfo picked = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+            if (picked.IsNullStyle)
+            {
+                CheatNullStyle.Start();
+                return;
+            }
+            StartEvent(picked.Type);
         }
 
         private static int Seed()

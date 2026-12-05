@@ -121,6 +121,16 @@ namespace OpenCodeCheats
         private static readonly List<bool> notebookWasCollected = new List<bool>();
         private static readonly List<bool> notebookWasHidden = new List<bool>();
 
+        // Снимок освещения школы (для кровавого/глитчевого режима и восстановления)
+        private static readonly List<Cell> lightCells = new List<Cell>();
+        private static readonly List<bool> lightWasOn = new List<bool>();
+        private static readonly List<Color> lightWasColor = new List<Color>();
+        private static readonly List<int> lightWasStrength = new List<int>();
+        private static bool lightsSnapshotted;
+        private static bool ambientSaved;
+        private static Color savedAmbient;
+        private static bool bloodyApplied;
+
         private static int savedFoundNotebooks;
         private static int savedMissedNotebooks;
         private static bool savedAllNotebooksFound;
@@ -299,6 +309,11 @@ namespace OpenCodeCheats
             catchCooldown = 0f;
             catchFlash = 0f;
             nullBob = 0f;
+            inBattle = false;
+            nullStunTime = 0f;
+            playerHp = PlayerMaxHp;
+            nullHp = NullMaxHp;
+            bloodyApplied = false;
             voicePaused = false;
             baldiStarted = false;
             baldiAudioStarted = false;
@@ -344,6 +359,7 @@ namespace OpenCodeCheats
             RestoreBaldi();
             DestroyNull();
             SetLightsOff(false);
+            RestoreLightsSnapshot();
             RestoreBlockFlag();
 
             CheatUI.Notify("Null Style остановлен", CheatUI.Success);
@@ -465,7 +481,12 @@ namespace OpenCodeCheats
                 {
                     chaseTime += dt;
                     HideNpcs();
-                    SetLightsOff(true);
+
+                    if (!bloodyApplied)
+                    {
+                        bloodyApplied = true;
+                        ApplyBloodyLights();
+                    }
 
                     UpdateNull(dt);
                     if (AllNotebooksCollected())
@@ -494,6 +515,7 @@ namespace OpenCodeCheats
                 RestoreNpcs();
                 RestoreBaldi();
                 SetLightsOff(false);
+                RestoreLightsSnapshot();
             }
             DestroyNull();
             RestoreBlockFlag();
@@ -506,6 +528,10 @@ namespace OpenCodeCheats
             if (inBattle)
             {
                 DrawBattle();
+            }
+            else if (phase == Phase.Chase)
+            {
+                DrawSchoolGlitch();
             }
 
             if (catchFlash <= 0f)
@@ -693,12 +719,47 @@ namespace OpenCodeCheats
                 Color.white, 1f, 0.028f, 0.14f);
 
             // Лог
-            if (battleLogTimer > 0f || !string.IsNullOrEmpty(battleLog))
+            if (battleLogTimer > 0f)
             {
                 DrawBigText(battleLog, new Color(1f, 0.9f, 0.4f), 1f, 0.04f, 0.4f);
             }
 
             DrawBigText("SPACE / ЛКМ — атака      SHIFT — защита", Color.white, 0.9f, 0.025f, 0.8f);
+            GUI.color = Color.white;
+        }
+
+        // Кроваво-глитчевый экран во время погони: красная пелена,
+        // рваные полосы, скан-линии и редкие тусклые голубые пятна.
+        private static void DrawSchoolGlitch()
+        {
+            EnsureOverlayTextures();
+            float w = Screen.width;
+            float h = Screen.height;
+
+            Fill(new Rect(0f, 0f, w, h), new Color(0.5f, 0f, 0f), 0.12f);
+
+            int bars = 7;
+            for (int i = 0; i < bars; i++)
+            {
+                float y = Rand() * h;
+                float bh = (0.002f + Rand() * 0.02f) * h;
+                float bw = w * (0.2f + Rand() * 0.8f);
+                float bx = Rand() * (w - bw);
+                Color c = Rand() < 0.18f ? new Color(0.1f, 0.3f, 1f) : new Color(0.75f, 0f, 0f);
+                Fill(new Rect(bx, y, bw, bh), c, 0.2f + Rand() * 0.4f);
+            }
+
+            for (int y = 0; y < h; y += 8)
+            {
+                Fill(new Rect(0f, y, w, 1f), Color.black, 0.1f);
+            }
+
+            if (Rand() < 0.3f)
+            {
+                Fill(new Rect(Rand() * w * 0.7f, Rand() * h * 0.7f, w * 0.3f, h * 0.3f),
+                    new Color(0.05f, 0.15f, 0.6f), 0.08f);
+            }
+
             GUI.color = Color.white;
         }
 
@@ -848,6 +909,46 @@ namespace OpenCodeCheats
             savedAllNotebooksFound = GetManagerBool("allNotebooksFound", false);
             savedNotebookAngerVal = GetManagerFloat("notebookAngerVal", 1f);
             savedNotebookTotal = manager == null ? 0 : manager.NotebookTotal;
+
+            SnapshotLights();
+        }
+
+        private static void SnapshotLights()
+        {
+            lightCells.Clear();
+            lightWasOn.Clear();
+            lightWasColor.Clear();
+            lightWasStrength.Clear();
+            lightsSnapshotted = false;
+            ambientSaved = false;
+            try
+            {
+                if (ec == null)
+                {
+                    return;
+                }
+                savedAmbient = GetAmbientLighting();
+                ambientSaved = true;
+                if (ec.lights != null)
+                {
+                    for (int i = 0; i < ec.lights.Count; i++)
+                    {
+                        Cell c = ec.lights[i];
+                        if (c == null)
+                        {
+                            continue;
+                        }
+                        lightCells.Add(c);
+                        lightWasOn.Add(c.lightOn);
+                        lightWasColor.Add(c.lightColor);
+                        lightWasStrength.Add(c.lightStrength);
+                    }
+                    lightsSnapshotted = true;
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static void ClearSnapshots()
@@ -879,6 +980,7 @@ namespace OpenCodeCheats
             nullHp = NullMaxHp;
             blockSnapshot = false;
             lightsOff = false;
+            bloodyApplied = false;
             voicePaused = false;
             baldiStarted = false;
             baldiAudioStarted = false;
@@ -1131,50 +1233,55 @@ namespace OpenCodeCheats
 
         private static void PauseVoice(bool pause)
         {
+            // Пауза обоих голосовых источников (Балди и Нулл), а не только первого.
             if (baldiSource != null)
-            {
-                if (pause)
-                {
-                    if (!voicePaused)
-                    {
-                        baldiSource.Pause();
-                        voicePaused = true;
-                    }
-                }
-                else if (voicePaused)
-                {
-                    baldiSource.UnPause();
-                    voicePaused = false;
-                }
-                return;
-            }
-            if (nullSource != null)
-            {
-                if (pause)
-                {
-                    if (!voicePaused)
-                    {
-                        nullSource.Pause();
-                        voicePaused = true;
-                    }
-                }
-                else if (voicePaused)
-                {
-                    nullSource.UnPause();
-                    voicePaused = false;
-                }
-                return;
-            }
-
-            AudioManager tvAudio = GetTvAudioManager();
-            if (tvAudio != null)
             {
                 try
                 {
-                    tvAudio.Pause(pause);
+                    if (pause)
+                    {
+                        baldiSource.Pause();
+                    }
+                    else
+                    {
+                        baldiSource.UnPause();
+                    }
                 }
                 catch (Exception)
                 {
+                }
+            }
+            if (nullSource != null)
+            {
+                try
+                {
+                    if (pause)
+                    {
+                        nullSource.Pause();
+                    }
+                    else
+                    {
+                        nullSource.UnPause();
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            voicePaused = pause;
+
+            if (baldiSource == null && nullSource == null)
+            {
+                AudioManager tvAudio = GetTvAudioManager();
+                if (tvAudio != null)
+                {
+                    try
+                    {
+                        tvAudio.Pause(pause);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
         }
@@ -1658,6 +1765,7 @@ namespace OpenCodeCheats
             RestoreBaldi();
             DestroyNull();
             SetLightsOff(false);
+            RestoreLightsSnapshot();
             RestoreBlockFlag();
 
             // Возвращаем состояние тетрадей, которое было ДО Null Style
@@ -1711,6 +1819,43 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = blockSnapshot;
         }
 
+        private static Color GetAmbientLighting()
+        {
+            try
+            {
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "lighting",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null && ec != null)
+                {
+                    object v = f.GetValue(ec);
+                    if (v is Color)
+                    {
+                        return (Color)v;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return Color.black;
+        }
+
+        private static void SetAmbientLighting(Color c)
+        {
+            try
+            {
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "lighting",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null && ec != null)
+                {
+                    f.SetValue(ec, c);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         private static void SetLightsOff(bool off)
         {
             if (ec == null)
@@ -1725,6 +1870,94 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
+        }
+
+        // Кровавое/глитчевое освещение: красный свет по школе,
+        // в некоторых участках — только тусклый голубой.
+        private static void ApplyBloodyLights()
+        {
+            try
+            {
+                if (ec == null)
+                {
+                    return;
+                }
+                if (ambientSaved)
+                {
+                    SetAmbientLighting(new Color(0.35f, 0f, 0f));
+                }
+                if (!lightsSnapshotted || ec.lights == null)
+                {
+                    return;
+                }
+
+                int count = Mathf.Min(ec.lights.Count, lightCells.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    Cell c = ec.lights[i];
+                    if (c == null || !c.hasLight)
+                    {
+                        continue;
+                    }
+                    bool blueZone = (i % 9 == 0) || Hash01(i * 13 + 5) > 0.88f;
+                    c.lightOn = true;
+                    if (blueZone)
+                    {
+                        c.lightColor = new Color(0.15f, 0.3f, 1f);
+                        c.lightStrength = 1;
+                    }
+                    else
+                    {
+                        c.lightColor = new Color(0.85f, 0.04f, 0.04f);
+                        c.lightStrength = 2;
+                    }
+                    ec.UpdateLightingAtCell(c);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void RestoreLightsSnapshot()
+        {
+            try
+            {
+                if (ec != null)
+                {
+                    if (ambientSaved)
+                    {
+                        SetAmbientLighting(savedAmbient);
+                    }
+                    if (lightsSnapshotted && ec.lights != null)
+                    {
+                        int count = Mathf.Min(ec.lights.Count, lightCells.Count);
+                        for (int i = 0; i < count; i++)
+                        {
+                            Cell c = ec.lights[i];
+                            if (c == null)
+                            {
+                                continue;
+                            }
+                            c.lightOn = lightWasOn[i];
+                            c.lightColor = lightWasColor[i];
+                            c.lightStrength = lightWasStrength[i];
+                            ec.UpdateLightingAtCell(c);
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            lightsSnapshotted = false;
+            ambientSaved = false;
+            bloodyApplied = false;
+            lightCells.Clear();
+            lightWasOn.Clear();
+            lightWasColor.Clear();
+            lightWasStrength.Clear();
         }
 
         private static BaldiTV GetBaldiTv()
@@ -2097,6 +2330,7 @@ namespace OpenCodeCheats
         private static void StartBattle()
         {
             inBattle = true;
+            catchFlash = 0f;
             playerHp = PlayerMaxHp;
             nullHp = NullMaxHp;
             nullAttackTimer = 1.6f;

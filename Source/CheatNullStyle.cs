@@ -122,6 +122,7 @@ namespace OpenCodeCheats
         private static bool tvSpeakStarted;
         private static float voiceEndTime;
         private static float nullVoiceEndTime;
+        private static float baldiVoiceAt;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -342,6 +343,7 @@ namespace OpenCodeCheats
             tvSpeakStarted = false;
             voiceEndTime = 0f;
             nullVoiceEndTime = 0f;
+            baldiVoiceAt = 0f;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
@@ -431,9 +433,21 @@ namespace OpenCodeCheats
                         break;
                     }
 
+                    if (!baldiAudioStarted)
+                    {
+                        MuteTvAudio();
+                        // Ждём момента, когда на ТВ стартует речь, и включаем слышимый голос.
+                        if (timer >= baldiVoiceAt)
+                        {
+                            PlayBaldiAnnouncement();
+                            baldiAudioStarted = true;
+                            voiceEndTime = timer + (baldiClip == null ? NoVoiceFreezeTime : baldiClip.length) + 0.2f;
+                        }
+                        break;
+                    }
+
                     if (!nullStarted)
                     {
-                        // BaldiTV.AnnounceEvent: Exclamation(2.5с) → Static(0.25с) → BaldiSpeaks.
                         // После окончания речи Балди подключаем голос Нулла.
                         if (timer >= voiceEndTime)
                         {
@@ -1037,6 +1051,7 @@ namespace OpenCodeCheats
             tvSpeakStarted = false;
             voiceEndTime = 0f;
             nullVoiceEndTime = 0f;
+            baldiVoiceAt = 0f;
         }
 
         // ------------------------------------------------------------ voice
@@ -1071,13 +1086,13 @@ namespace OpenCodeCheats
 
             baldiStarted = true;
             tvSpeakStarted = true;
-            baldiAudioStarted = true;
+            baldiAudioStarted = false;
             nullStarted = false;
             nullAudioStarted = false;
             timer = 0f;
 
-            // Как обычный ивент: BaldiTV.AnnounceEvent проигрывает интро через
-            // штатный аудиоменеджер ТВ и анимирует рот (Exclamation → Static → BaldiSpeaks).
+            // ТВ нужен только для появления и анимации рта. Его звук глушим,
+            // а слышимую озвучку пускаем через ec.audMan (как обычные ивенты).
             try
             {
                 if (baldiSoundObject != null)
@@ -1086,13 +1101,39 @@ namespace OpenCodeCheats
                 }
                 baldiSoundObject = MakeVoiceSound(clip);
                 tv.AnnounceEvent(baldiSoundObject);
+                MuteTvAudio();
             }
             catch (Exception)
             {
             }
 
-            // Когда речь Балди закончится (с учётом интро ТВ), начинаем голос Нулла.
-            voiceEndTime = 2.75f + clip.length + 0.2f;
+            // AnnounceEvent: Exclamation(2.5с) → Static(0.25с) → BaldiSpeaks.
+            // В момент старта речи на ТВ включаем слышимый голос Балди.
+            baldiVoiceAt = 2.75f;
+        }
+
+        private static void PlayBaldiAnnouncement()
+        {
+            if (baldiClip == null)
+            {
+                return;
+            }
+            try
+            {
+                AudioManager audMan = GetEnvironmentAudioManager();
+                if (audMan != null)
+                {
+                    audMan.PlaySingle(baldiSoundObject);
+                }
+                else
+                {
+                    PlayBaldiFallback(baldiClip);
+                }
+            }
+            catch (Exception)
+            {
+                PlayBaldiFallback(baldiClip);
+            }
         }
 
         private static void StartNullVoice()
@@ -1114,7 +1155,69 @@ namespace OpenCodeCheats
             so.subtitle = false;
             so.volumeMultiplier = 1f;
             so.addToMemory = false;
+
+            // Берём маршрутизацию (mixer group / тип звука) у настоящей озвучки ивента,
+            // чтобы голос звучал как остальные озвучки.
+            try
+            {
+                SoundObject template = GetEventVoiceTemplate();
+                if (template != null)
+                {
+                    so.soundType = template.soundType;
+                    so.mixerOverride = template.mixerOverride;
+                }
+            }
+            catch (Exception)
+            {
+            }
             return so;
+        }
+
+        private static SoundObject GetEventVoiceTemplate()
+        {
+            try
+            {
+                if (ec == null)
+                {
+                    return null;
+                }
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "audEventNotification",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                SoundObject so = f == null ? null : f.GetValue(ec) as SoundObject;
+                if (so != null)
+                {
+                    return so;
+                }
+                List<RandomEvent> all = GetEventListPublic();
+                if (all != null)
+                {
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        if (all[i] != null && all[i].EventIntro != null)
+                        {
+                            return all[i].EventIntro;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
+        }
+
+        private static List<RandomEvent> GetEventListPublic()
+        {
+            try
+            {
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "events",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null || ec == null ? null : f.GetValue(ec) as List<RandomEvent>;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         private static AudioManager GetEnvironmentAudioManager()

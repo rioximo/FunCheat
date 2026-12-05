@@ -79,8 +79,8 @@ namespace OpenCodeCheats
         private static AudioClip slapClip;
 
         // Бой со здоровьем
-        private const int PlayerMaxHp = 100;
-        private const int NullMaxHp = 120;
+        private const int PlayerMaxHp = 120;
+        private const int NullMaxHp = 130;
         private static bool inBattle;
         private static int playerHp = PlayerMaxHp;
         private static int nullHp = NullMaxHp;
@@ -89,6 +89,11 @@ namespace OpenCodeCheats
         private static float battleLogTimer;
         private static string battleLog = "";
         private static float nullStunTime;
+        private static float playerAttackCooldown;
+        private static float heardTimer;
+        private static Vector3 lastPlayerPos;
+        private static bool hasLastPlayerPos;
+        private static int lastFoundNotebooks;
         private static SpriteRenderer nullHalo;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -2536,9 +2541,12 @@ namespace OpenCodeCheats
             MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(1.3f, 3.6f, 0f),
                 new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
 
-            // Голова
-            MakePart(nullObject.transform, PrimitiveType.Sphere, new Vector3(0f, 4.55f, 0f),
-                new Vector3(1.1f, 1.1f, 1.1f), head, Quaternion.identity);
+            // Шея
+            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(0f, 4.15f, 0f),
+                new Vector3(0.35f, 0.18f, 0.35f), head, Quaternion.identity);
+            // Голова: белая, без лица (как на картинке)
+            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0f, 4.7f, 0f),
+                new Vector3(1f, 1.05f, 0.95f), head, Quaternion.identity);
 
             // Свет вокруг Null, чтобы его было видно в радиусе ~10 метров.
             GameObject lightGo = new GameObject("NullLight");
@@ -2580,6 +2588,9 @@ namespace OpenCodeCheats
             catchCooldown = 1.5f;
             chaseTime = 0f;
             nullBob = 0f;
+            heardTimer = 0f;
+            hasLastPlayerPos = false;
+            lastFoundNotebooks = manager == null ? 0 : manager.FoundNotebooks;
         }
 
         private static GameObject MakePart(Transform parent, PrimitiveType type, Vector3 localPos,
@@ -2700,7 +2711,40 @@ namespace OpenCodeCheats
             }
 
             Vector3 target = player.transform.position;
+
+            // Слух: Null быстро бежит туда, где шумно (бег игрока, сбор тетрадей и т.п.).
+            float moveSpeed = 0f;
+            if (hasLastPlayerPos && dt > 0f)
+            {
+                moveSpeed = (target - lastPlayerPos).magnitude / dt;
+            }
+            lastPlayerPos = target;
+            hasLastPlayerPos = true;
+
+            bool noisy = moveSpeed > 3f;
+            if (manager != null)
+            {
+                if (manager.FoundNotebooks != lastFoundNotebooks)
+                {
+                    noisy = true;
+                    lastFoundNotebooks = manager.FoundNotebooks;
+                }
+            }
+            if (noisy)
+            {
+                heardTimer = 3f;
+            }
+            else if (heardTimer > 0f)
+            {
+                heardTimer -= dt;
+            }
+
             float speed = Mathf.Min(NullBaseSpeed + chaseTime * 0.12f, NullMaxSpeed);
+            if (heardTimer > 0f)
+            {
+                // Услышал шум: резкий рывок к источнику.
+                speed = NullMaxSpeed * 1.5f;
+            }
 
             bool navigated = false;
             if (nullAgent != null && nullAgent.enabled)
@@ -2767,6 +2811,7 @@ namespace OpenCodeCheats
             playerHp = PlayerMaxHp;
             nullHp = NullMaxHp;
             nullAttackTimer = 1.6f;
+            playerAttackCooldown = 0f;
             playerShield = 0f;
             battleLog = "NULL атакует! SPACE — удар, SHIFT — защита";
             battleLogTimer = 3f;
@@ -2798,8 +2843,12 @@ namespace OpenCodeCheats
             {
                 playerShield -= dt;
             }
+            if (playerAttackCooldown > 0f)
+            {
+                playerAttackCooldown -= dt;
+            }
 
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0))
+            if ((Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0)) && playerAttackCooldown <= 0f)
             {
                 PlayerAttack();
             }
@@ -2819,17 +2868,22 @@ namespace OpenCodeCheats
             if (nullAttackTimer <= 0f)
             {
                 NullAttack();
-                nullAttackTimer = 1.5f + Rand() * 0.9f;
+                nullAttackTimer = 1.4f + Rand() * 0.8f;
             }
         }
 
         private static void PlayerAttack()
         {
-            int dmg = 8 + (int)(Rand() * 9f);
-            bool crit = Rand() < 0.2f;
+            if (playerAttackCooldown > 0f)
+            {
+                return;
+            }
+            playerAttackCooldown = 0.5f;
+            int dmg = 5 + (int)(Rand() * 6f);
+            bool crit = Rand() < 0.15f;
             if (crit)
             {
-                dmg *= 2;
+                dmg = (int)(dmg * 1.8f);
             }
             nullHp -= dmg;
             PlaySlap();
@@ -2843,11 +2897,11 @@ namespace OpenCodeCheats
 
         private static void NullAttack()
         {
-            int dmg = 6 + (int)(Rand() * 7f);
+            int dmg = 8 + (int)(Rand() * 8f);
             bool blocked = playerShield > 0f;
             if (blocked)
             {
-                dmg = Mathf.Max(1, dmg / 3);
+                dmg = Mathf.Max(2, (int)(dmg * 0.4f));
                 playerShield = 0f;
             }
             playerHp -= dmg;

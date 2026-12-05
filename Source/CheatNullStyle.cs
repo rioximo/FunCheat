@@ -1609,9 +1609,8 @@ namespace OpenCodeCheats
 
         private static Sprite BuildNullSprite()
         {
-            // Null (filename2): T-posing almost-invisible humanoid with
-            // photo-realistic clothes, hair, eyebrows, eyes. Red T-shirt, blue jeans.
-            // Procedural pixel-art approximation.
+            // Null (filename2): T-pose, red T-shirt, blue jeans, white blank head (no face).
+            // Procedural pixel-art approximation with transparent background.
             const int width = 64;
             const int height = 96;
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
@@ -1620,17 +1619,11 @@ namespace OpenCodeCheats
 
             Color32[] pixels = new Color32[width * height];
             Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 shirt = new Color32(200, 45, 40, 255);
-            Color32 shirtDark = new Color32(150, 30, 28, 255);
-            Color32 jeans = new Color32(55, 85, 150, 255);
-            Color32 jeansDark = new Color32(35, 58, 110, 255);
-            Color32 skin = new Color32(235, 205, 175, 255);
-            Color32 skinDark = new Color32(210, 175, 145, 255);
-            Color32 hair = new Color32(85, 55, 30, 255);
-            Color32 hairDark = new Color32(55, 35, 18, 255);
-            Color32 eyeWhite = new Color32(245, 245, 245, 255);
-            Color32 eyePupil = new Color32(35, 45, 70, 255);
-            Color32 brow = new Color32(60, 40, 25, 255);
+            Color32 shirt = new Color32(165, 42, 42, 255);    // red T-shirt
+            Color32 shirtDark = new Color32(120, 30, 30, 255);
+            Color32 jeans = new Color32(70, 110, 180, 255);   // blue jeans
+            Color32 jeansDark = new Color32(40, 70, 130, 255);
+            Color32 headWhite = new Color32(255, 255, 255, 255); // blank white head
             Color32 shoe = new Color32(45, 35, 30, 255);
 
             for (int i = 0; i < pixels.Length; i++)
@@ -1638,67 +1631,32 @@ namespace OpenCodeCheats
                 pixels[i] = clear;
             }
 
-            // Legs / jeans (two legs, T-pose stance)
-            FillRect(pixels, width, height, 24, 2, 7, 30, jeans);
-            FillRect(pixels, width, height, 33, 2, 7, 30, jeans);
+            // Legs / jeans (two legs, standing)
+            FillRect(pixels, width, height, 24, 56, 6, 30, jeans);
+            FillRect(pixels, width, height, 34, 56, 6, 30, jeans);
             // jeans shading
-            FillRect(pixels, width, height, 24, 2, 2, 30, jeansDark);
-            FillRect(pixels, width, height, 38, 2, 2, 30, jeansDark);
-            // crotch / belt area
-            FillRect(pixels, width, height, 24, 30, 16, 4, jeans);
-            FillRect(pixels, width, height, 24, 33, 16, 1, jeansDark);
+            FillRect(pixels, width, height, 24, 56, 2, 30, jeansDark);
+            FillRect(pixels, width, height, 38, 56, 2, 30, jeansDark);
             // shoes
-            FillRect(pixels, width, height, 23, 0, 9, 2, shoe);
-            FillRect(pixels, width, height, 32, 0, 9, 2, shoe);
+            FillRect(pixels, width, height, 22, 86, 10, 4, shoe);
+            FillRect(pixels, width, height, 32, 86, 10, 4, shoe);
 
             // Torso (red T-shirt)
-            FillRect(pixels, width, height, 23, 34, 18, 24, shirt);
-            FillRect(pixels, width, height, 23, 34, 2, 24, shirtDark);
-            FillRect(pixels, width, height, 39, 34, 2, 24, shirtDark);
-            // collar
-            FillRect(pixels, width, height, 29, 55, 6, 2, skinDark);
+            FillRect(pixels, width, height, 20, 34, 24, 22, shirt);
+            FillRect(pixels, width, height, 20, 34, 2, 22, shirtDark);
+            FillRect(pixels, width, height, 42, 34, 2, 22, shirtDark);
 
             // Arms (T-pose, straight out)
-            FillRect(pixels, width, height, 6, 48, 17, 6, shirt);
-            FillRect(pixels, width, height, 41, 48, 17, 6, shirt);
-            // arm shading
-            FillRect(pixels, width, height, 6, 48, 17, 1, shirtDark);
-            FillRect(pixels, width, height, 41, 48, 17, 1, shirtDark);
-            // hands
-            FillRect(pixels, width, height, 2, 48, 4, 6, skin);
-            FillRect(pixels, width, height, 58, 48, 4, 6, skin);
-            FillRect(pixels, width, height, 2, 48, 1, 6, skinDark);
-            FillRect(pixels, width, height, 61, 48, 1, 6, skinDark);
+            FillRect(pixels, width, height, 6, 40, 14, 6, shirt);
+            FillRect(pixels, width, height, 44, 40, 14, 6, shirt);
+            FillRect(pixels, width, height, 6, 40, 2, 6, shirtDark);
+            FillRect(pixels, width, height, 56, 40, 2, 6, shirtDark);
 
             // Neck
-            FillRect(pixels, width, height, 29, 56, 6, 4, skin);
+            FillRect(pixels, width, height, 29, 30, 6, 4, headWhite);
 
-            // Head
-            FillEllipse(pixels, width, height, 32, 71, 10, 12, skin);
-            FillEllipse(pixels, width, height, 32, 71, 10, 12, skin);
-            // subtle face shading
-            FillRect(pixels, width, height, 40, 62, 2, 14, skinDark);
-
-            // Hair
-            FillEllipse(pixels, width, height, 32, 78, 11, 7, hair);
-            FillRect(pixels, width, height, 21, 72, 3, 8, hair);
-            FillRect(pixels, width, height, 40, 72, 3, 8, hairDark);
-            FillRect(pixels, width, height, 24, 79, 16, 2, hairDark);
-
-            // Eyebrows
-            FillRect(pixels, width, height, 25, 75, 5, 1, brow);
-            FillRect(pixels, width, height, 34, 75, 5, 1, brow);
-
-            // Eyes
-            FillRect(pixels, width, height, 26, 71, 4, 3, eyeWhite);
-            FillRect(pixels, width, height, 34, 71, 4, 3, eyeWhite);
-            SetPixelSafe(pixels, width, height, 28, 72, eyePupil);
-            SetPixelSafe(pixels, width, height, 36, 72, eyePupil);
-
-            // Nose / mouth (simple)
-            SetPixelSafe(pixels, width, height, 32, 68, skinDark);
-            SetPixelSafe(pixels, width, height, 31, 68, skinDark);
-            FillRect(pixels, width, height, 29, 65, 6, 1, new Color32(170, 110, 100, 255));
+            // Head: white blank rectangle (no face)
+            FillRect(pixels, width, height, 24, 2, 16, 12, headWhite);
 
             texture.SetPixels32(pixels);
             texture.Apply();

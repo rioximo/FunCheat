@@ -350,12 +350,12 @@ namespace OpenCodeCheats
 
                     if (!nullStarted)
                     {
-                        // Балди говорит 4.25с (обрезано на "теперь нулл"). Когда заканчивается — стартует Нулл.
+                        // Балди говорит 10.2с (до "теперь нулл"). Когда заканчивается — стартует Нулл.
                         if (baldiSource != null && baldiSource.isPlaying)
                         {
                             break;
                         }
-                        if (timer >= 6.7f) // 2.45 + 4.25
+                        if (timer >= 12.7f) // 2.45 + 10.2
                         {
                             StartNullVoice();
                         }

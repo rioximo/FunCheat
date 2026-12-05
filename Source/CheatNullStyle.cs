@@ -483,52 +483,8 @@ namespace OpenCodeCheats
             voiceStarted = true;
             timer = 0f;
 
-            // 1) Гарантированный слышимый звук (сухой 2D, без эха).
+            // Один гарантированный сухой 2D источник (без дубля и без эха).
             PlayVoiceFallback(clip);
-
-            // 2) Параллельно двигаем рот BaldiTV тем же клипом, но без слышимого дубля.
-            BaldiTV tv = GetBaldiTv();
-            if (tv != null)
-            {
-                try
-                {
-                    if (voiceSoundObject != null)
-                    {
-                        UnityEngine.Object.Destroy(voiceSoundObject);
-                    }
-                    voiceSoundObject = ScriptableObject.CreateInstance<SoundObject>();
-                    voiceSoundObject.soundClip = clip;
-                    voiceSoundObject.soundKey = "Vfx_NULL";
-                    voiceSoundObject.subtitle = false;
-
-                    AudioManager audio = GetTvAudioManager();
-                    if (audio != null)
-                    {
-                        try { audio.FlushQueue(true); } catch (Exception) { }
-                        try
-                        {
-                            if (audio.audioDevice != null)
-                            {
-                                audio.audioDevice.spatialBlend = 0f;
-                                audio.audioDevice.bypassEffects = true;
-                                audio.audioDevice.bypassListenerEffects = true;
-                                audio.audioDevice.bypassReverbZones = true;
-                                audio.audioDevice.mute = true; // только анимация/тайминг, звук идёт из fallback
-                                audio.audioDevice.volume = 0f;
-                            }
-                        }
-                        catch (Exception)
-                        {
-                        }
-                    }
-
-                    tv.Speak(voiceSoundObject);
-                }
-                catch (Exception)
-                {
-                    // Не страшно: слышимый fallback уже играет.
-                }
-            }
         }
 
         private static bool IsTvBusy(BaldiTV tv)

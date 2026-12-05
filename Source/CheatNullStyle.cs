@@ -35,6 +35,32 @@ namespace OpenCodeCheats
             Chase
         }
 
+        // ---- Скримеры (20 вариантов) ----
+        private const int PatSolid = 0;
+        private const int PatVignette = 1;
+        private const int PatNoise = 2;
+        private const int PatText = 3;
+        private const int PatStrobe = 4;
+        private const int PatGlitch = 5;
+        private const int PatDrips = 6;
+        private const int PatEyes = 7;
+        private const int PatScanlines = 8;
+        private const int PatPulse = 9;
+        private const int PatDot = 10;
+        private const int PatGradient = 11;
+        private const int PatFlashBlack = 12;
+
+        private struct Screamer
+        {
+            public string Name;
+            public Color ColorA;
+            public Color ColorB;
+            public int Pattern;
+            public float Duration;
+            public float Shake;
+            public string Text;
+        }
+
         private static Phase phase = Phase.Idle;
         private static float timer;
         private static float chaseTime;
@@ -57,6 +83,13 @@ namespace OpenCodeCheats
         private static SoundObject baldiSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
+        private static Texture2D noiseTexture;
+        private static Texture2D circleTexture;
+        private static AudioClip screamClip;
+        private static Screamer[] screamers;
+        private static int screamerIndex = -1;
+        private static int lastScreamerIndex = -1;
+        private static float screamerDuration = CatchFlashTime;
         private static bool voicePaused;
         private static bool baldiStarted;
         private static bool baldiAudioStarted;
@@ -455,18 +488,260 @@ namespace OpenCodeCheats
             {
                 return;
             }
+            if (screamers == null || screamerIndex < 0 || screamerIndex >= screamers.Length)
+            {
+                DrawFallbackFlash();
+                return;
+            }
 
+            Screamer s = screamers[screamerIndex];
+            float total = Mathf.Max(0.01f, screamerDuration);
+            float remain = Mathf.Clamp01(catchFlash / total);
+            float t = 1f - remain;
+            float alpha = remain;
+
+            EnsureOverlayTextures();
+
+            float sx = 0f;
+            float sy = 0f;
+            if (s.Shake > 0f)
+            {
+                sx = (Rand() * 2f - 1f) * s.Shake * remain;
+                sy = (Rand() * 2f - 1f) * s.Shake * remain;
+            }
+            Rect full = new Rect(sx, sy, Screen.width, Screen.height);
+
+            switch (s.Pattern)
+            {
+                case PatSolid:
+                    Fill(full, s.ColorA, alpha);
+                    break;
+
+                case PatVignette:
+                    Fill(full, s.ColorA, alpha * 0.9f);
+                    Fill(new Rect(sx + Screen.width * 0.12f, sy + Screen.height * 0.12f,
+                        Screen.width * 0.76f, Screen.height * 0.76f), s.ColorB, alpha * 0.45f);
+                    Fill(new Rect(sx + Screen.width * 0.3f, sy + Screen.height * 0.3f,
+                        Screen.width * 0.4f, Screen.height * 0.4f), s.ColorB, alpha * 0.35f);
+                    break;
+
+                case PatNoise:
+                    DrawNoise(full, s.ColorA, alpha);
+                    break;
+
+                case PatText:
+                    Fill(full, s.ColorA, alpha * 0.85f);
+                    DrawBigText(s.Text, s.ColorB, alpha, 0.22f, 0f);
+                    break;
+
+                case PatStrobe:
+                {
+                    float strobe = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(t * 55f));
+                    Fill(full, s.ColorA, alpha * strobe);
+                    if (Mathf.Sin(t * 37f) > 0f)
+                    {
+                        Fill(full, s.ColorB, alpha * 0.35f);
+                    }
+                    break;
+                }
+
+                case PatGlitch:
+                {
+                    Fill(full, s.ColorA, alpha * 0.8f);
+                    for (int i = 0; i < 14; i++)
+                    {
+                        float rx = Rand() * Screen.width;
+                        float ry = Rand() * Screen.height;
+                        float rw = (0.05f + Rand() * 0.4f) * Screen.width;
+                        float rh = (0.005f + Rand() * 0.05f) * Screen.height;
+                        Color c = (i & 1) == 0 ? s.ColorA : s.ColorB;
+                        Fill(new Rect(sx + rx, sy + ry, rw, rh), c, alpha * (0.3f + Rand() * 0.6f));
+                    }
+                    if (!string.IsNullOrEmpty(s.Text))
+                    {
+                        DrawBigText(s.Text, s.ColorB, alpha * 0.9f, 0.16f, 0.05f);
+                    }
+                    break;
+                }
+
+                case PatDrips:
+                    Fill(full, s.ColorA, alpha * 0.7f);
+                    for (int i = 0; i < 16; i++)
+                    {
+                        float x = (i + 0.5f) / 16f * Screen.width;
+                        float len = (0.15f + Hash01(i * 7 + screamerIndex * 13) * 0.8f) * Screen.height * Mathf.Clamp01(t * 2.5f);
+                        float w = (0.01f + Hash01(i * 3 + 5) * 0.02f) * Screen.width;
+                        Fill(new Rect(sx + x, sy, w, len), s.ColorB, alpha * 0.9f);
+                    }
+                    break;
+
+                case PatEyes:
+                {
+                    Fill(full, s.ColorA, alpha * 0.95f);
+                    for (int i = 0; i < 14; i++)
+                    {
+                        float ex = Hash01(i * 17 + 3) * Screen.width;
+                        float ey = Hash01(i * 29 + 7) * Screen.height;
+                        float size = (0.05f + Hash01(i * 5 + 11) * 0.12f) * Screen.height;
+                        DrawCircle(new Rect(sx + ex - size * 0.5f, sy + ey - size * 0.5f, size, size), s.ColorB, alpha * 0.95f);
+                        float pupil = size * 0.4f;
+                        DrawCircle(new Rect(sx + ex - pupil * 0.5f, sy + ey - pupil * 0.5f, pupil, pupil), s.ColorA, alpha);
+                    }
+                    break;
+                }
+
+                case PatScanlines:
+                    Fill(full, s.ColorA, alpha * 0.5f);
+                    for (int y = 0; y < Screen.height; y += 6)
+                    {
+                        Fill(new Rect(sx, sy + y, Screen.width, 2f), s.ColorB, alpha * 0.85f);
+                    }
+                    break;
+
+                case PatPulse:
+                {
+                    float pulse = 0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 14f));
+                    Fill(full, s.ColorA, alpha * pulse);
+                    break;
+                }
+
+                case PatDot:
+                {
+                    Fill(full, s.ColorA, alpha * 0.98f);
+                    float d = Screen.height * 0.03f * (1f + t * 3f);
+                    DrawCircle(new Rect(sx + Screen.width * 0.5f - d * 0.5f, sy + Screen.height * 0.5f - d * 0.5f, d, d), s.ColorB, alpha);
+                    break;
+                }
+
+                case PatGradient:
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float a = alpha * (i + 1) / 10f;
+                        Fill(new Rect(sx, sy + Screen.height * i / 10f, Screen.width, Screen.height / 10f + 1f), s.ColorA, a * 0.5f);
+                    }
+                    break;
+
+                case PatFlashBlack:
+                    if (t < 0.35f)
+                    {
+                        Fill(full, s.ColorA, alpha);
+                    }
+                    else
+                    {
+                        Fill(full, s.ColorB, alpha);
+                        DrawBigText(s.Text, s.ColorA, alpha, 0.2f, 0f);
+                    }
+                    break;
+
+                default:
+                    Fill(full, s.ColorA, alpha);
+                    break;
+            }
+
+            GUI.color = Color.white;
+        }
+
+        private static void DrawFallbackFlash()
+        {
+            EnsureOverlayTextures();
+            float alpha = Mathf.Clamp01(catchFlash / CatchFlashTime);
+            GUI.color = new Color(0.8f, 0f, 0f, alpha * 0.55f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), flashTexture);
+            GUI.color = Color.white;
+        }
+
+        private static float Rand()
+        {
+            return UnityEngine.Random.value;
+        }
+
+        private static float Hash01(int seed)
+        {
+            float v = Mathf.Sin(seed * 12.9898f) * 43758.5453f;
+            return v - Mathf.Floor(v);
+        }
+
+        private static void Fill(Rect r, Color c, float a)
+        {
+            GUI.color = new Color(c.r, c.g, c.b, c.a * Mathf.Clamp01(a));
+            GUI.DrawTexture(r, flashTexture);
+        }
+
+        private static void EnsureOverlayTextures()
+        {
             if (flashTexture == null)
             {
                 flashTexture = new Texture2D(1, 1);
                 flashTexture.SetPixel(0, 0, Color.white);
                 flashTexture.Apply();
             }
+        }
 
-            float alpha = Mathf.Clamp01(catchFlash / CatchFlashTime);
-            GUI.color = new Color(0.8f, 0f, 0f, alpha * 0.55f);
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), flashTexture);
-            GUI.color = Color.white;
+        private static void DrawNoise(Rect full, Color tint, float alpha)
+        {
+            if (noiseTexture == null)
+            {
+                noiseTexture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                noiseTexture.filterMode = FilterMode.Point;
+                noiseTexture.wrapMode = TextureWrapMode.Clamp;
+            }
+            Color32[] px = new Color32[64 * 64];
+            for (int i = 0; i < px.Length; i++)
+            {
+                byte v = (byte)(Rand() * 255f);
+                px[i] = new Color32(v, v, v, 255);
+            }
+            noiseTexture.SetPixels32(px);
+            noiseTexture.Apply();
+            GUI.color = new Color(tint.r, tint.g, tint.b, alpha * 0.9f);
+            GUI.DrawTexture(full, noiseTexture);
+        }
+
+        private static void DrawCircle(Rect r, Color c, float a)
+        {
+            if (circleTexture == null)
+            {
+                circleTexture = BuildCircleTexture();
+            }
+            GUI.color = new Color(c.r, c.g, c.b, c.a * Mathf.Clamp01(a));
+            GUI.DrawTexture(r, circleTexture);
+        }
+
+        private static Texture2D BuildCircleTexture()
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color32[] px = new Color32[size * size];
+            float cx = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - cx) / cx;
+                    float dy = (y - cx) / cx;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    byte a = (byte)(Mathf.Clamp01(1f - d) * 255f);
+                    px[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return tex;
+        }
+
+        private static void DrawBigText(string text, Color c, float a, float sizeFactor, float offsetY)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+            GUIStyle style = new GUIStyle(GUI.skin.label);
+            style.alignment = TextAnchor.MiddleCenter;
+            style.fontStyle = FontStyle.Bold;
+            style.fontSize = Mathf.Max(14, (int)(Screen.height * sizeFactor));
+            style.wordWrap = true;
+            GUI.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(a));
+            GUI.Label(new Rect(0f, Screen.height * offsetY, Screen.width, Screen.height), text, style);
         }
 
         // ------------------------------------------------------------ snapshot
@@ -1597,7 +1872,7 @@ namespace OpenCodeCheats
             }
 
             catchCooldown = CatchCooldownTime;
-            catchFlash = CatchFlashTime;
+            StartScreamer();
             CheatUI.Notify("NULL догнал тебя", CheatUI.Danger);
 
             Cell cell = null;
@@ -1637,6 +1912,145 @@ namespace OpenCodeCheats
                 Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
                 nullPos.y = p.y;
                 nullObject.transform.position = nullPos;
+            }
+        }
+
+        // ------------------------------------------------------------ screamers
+
+        private static void StartScreamer()
+        {
+            if (screamers == null)
+            {
+                screamers = BuildScreamers();
+            }
+            if (screamers.Length == 0)
+            {
+                catchFlash = CatchFlashTime;
+                return;
+            }
+
+            int idx = UnityEngine.Random.Range(0, screamers.Length);
+            if (screamers.Length > 1 && idx == lastScreamerIndex)
+            {
+                idx = (idx + 1) % screamers.Length;
+            }
+            lastScreamerIndex = idx;
+            screamerIndex = idx;
+            screamerDuration = screamers[idx].Duration;
+            catchFlash = screamerDuration;
+            PlayScream();
+        }
+
+        private static void AddScreamer(List<Screamer> list, string name, Color a, Color b,
+            int pattern, float duration, float shake, string text)
+        {
+            Screamer s = new Screamer();
+            s.Name = name;
+            s.ColorA = a;
+            s.ColorB = b;
+            s.Pattern = pattern;
+            s.Duration = duration;
+            s.Shake = shake;
+            s.Text = text;
+            list.Add(s);
+        }
+
+        private static Screamer[] BuildScreamers()
+        {
+            List<Screamer> l = new List<Screamer>();
+
+            // 1-4: простые вспышки
+            AddScreamer(l, "Вспышка", new Color(0.85f, 0f, 0f), new Color(0.3f, 0f, 0f), PatSolid, 0.35f, 0f, null);
+            AddScreamer(l, "Кровь", new Color(0.5f, 0f, 0f), new Color(0.12f, 0f, 0f), PatVignette, 0.6f, 0f, null);
+            AddScreamer(l, "Помехи", new Color(0.9f, 0.9f, 0.9f), new Color(0f, 0f, 0f), PatNoise, 0.5f, 6f, null);
+            AddScreamer(l, "NULL", new Color(0f, 0f, 0f), new Color(0.95f, 0.95f, 0.95f), PatText, 0.9f, 0f, "NULL");
+
+            // 5-8: агрессивные
+            AddScreamer(l, "Стробоскоп", new Color(1f, 0f, 0f), new Color(1f, 1f, 1f), PatStrobe, 0.7f, 4f, null);
+            AddScreamer(l, "Глитч", new Color(0.05f, 0.2f, 0.05f), new Color(0.2f, 1f, 0.2f), PatGlitch, 0.55f, 10f, "0xNULL");
+            AddScreamer(l, "Кровь сверху", new Color(0.4f, 0f, 0f), new Color(0.85f, 0f, 0f), PatDrips, 0.8f, 2f, null);
+            AddScreamer(l, "Глаза", new Color(0f, 0f, 0f), new Color(0.95f, 0.95f, 0.9f), PatEyes, 1f, 3f, null);
+
+            // 9-12: специфические
+            AddScreamer(l, "404", new Color(0f, 0f, 0f), new Color(0.2f, 1f, 0.3f), PatText, 0.8f, 0f, "404");
+            AddScreamer(l, "Скан-линии", new Color(0.7f, 0f, 0f), new Color(1f, 0.1f, 0.1f), PatScanlines, 0.55f, 5f, null);
+            AddScreamer(l, "Пульс", new Color(0.6f, 0f, 0f), new Color(0.2f, 0f, 0f), PatPulse, 1.1f, 0f, null);
+            AddScreamer(l, "Градиент", new Color(0.45f, 0f, 0.05f), new Color(0f, 0f, 0f), PatGradient, 0.9f, 0f, null);
+
+            // 13-16: жуткие
+            AddScreamer(l, "Тишина", new Color(0f, 0f, 0f), new Color(0.9f, 0.05f, 0.05f), PatDot, 1.3f, 0f, null);
+            AddScreamer(l, "Мы нашли тебя", new Color(0.05f, 0f, 0f), new Color(0.95f, 0.15f, 0.1f), PatText, 1f, 2f, "МЫ НАШЛИ ТЕБЯ");
+            AddScreamer(l, "Ошибка", new Color(0f, 0f, 0f), new Color(0.9f, 0.9f, 0.1f), PatText, 0.85f, 3f, "ОШИБКА 0xNULL");
+            AddScreamer(l, "Стена глаз", new Color(0.02f, 0f, 0f), new Color(1f, 1f, 0.95f), PatEyes, 1.2f, 6f, null);
+
+            // 17-20: крайние
+            AddScreamer(l, "Белая тьма", new Color(1f, 1f, 1f), new Color(0f, 0f, 0f), PatFlashBlack, 0.6f, 8f, "NULL");
+            AddScreamer(l, "Безумие", new Color(0.5f, 0f, 0.5f), new Color(1f, 0.2f, 1f), PatGlitch, 0.9f, 14f, "NULL NULL NULL");
+            AddScreamer(l, "Хаос", new Color(0.8f, 0.3f, 0f), new Color(0f, 0.8f, 0.8f), PatStrobe, 1f, 18f, null);
+            AddScreamer(l, "Финал", new Color(1f, 0f, 0f), new Color(0f, 0f, 0f), PatFlashBlack, 1.1f, 10f, "Я НАШЁЛ ВАС");
+
+            return l.ToArray();
+        }
+
+        private static void PlayScream()
+        {
+            try
+            {
+                if (screamClip == null)
+                {
+                    screamClip = BuildScreamClip();
+                }
+                if (screamClip == null)
+                {
+                    return;
+                }
+                GameObject go = new GameObject("OpenCodeCheats_Scream");
+                go.hideFlags = HideFlags.HideAndDontSave;
+                AudioSource src = go.AddComponent<AudioSource>();
+                src.clip = screamClip;
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+                src.volume = 0.85f;
+                src.pitch = 0.9f + Rand() * 0.4f;
+                src.priority = 0;
+                src.bypassEffects = true;
+                src.bypassListenerEffects = true;
+                src.bypassReverbZones = true;
+                src.ignoreListenerPause = true;
+                src.Play();
+                UnityEngine.Object.Destroy(go, screamClip.length + 0.5f);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static AudioClip BuildScreamClip()
+        {
+            try
+            {
+                const int sr = 22050;
+                int len = (int)(sr * 1.1f);
+                float[] data = new float[len];
+                float phase = 0f;
+                for (int i = 0; i < len; i++)
+                {
+                    float p = i / (float)len;
+                    float env = Mathf.Pow(1f - p, 1.5f);
+                    float freq = Mathf.Lerp(880f, 90f, p);
+                    phase += 2f * Mathf.PI * freq / sr;
+                    float tone = Mathf.Sin(phase) * 0.5f + Mathf.Sin(phase * 2.02f) * 0.3f;
+                    float noise = (Rand() * 2f - 1f) * 0.5f;
+                    data[i] = (tone * 0.6f + noise * 0.4f) * env * 0.8f;
+                }
+                AudioClip clip = AudioClip.Create("OpenCodeCheats_Scream", len, 1, sr, false);
+                clip.SetData(data, 0);
+                return clip;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

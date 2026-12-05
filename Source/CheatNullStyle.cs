@@ -123,13 +123,21 @@ namespace OpenCodeCheats
         {
             get
             {
-                if (baldiClip != null)
+                if (nullSource != null && nullSource.isPlaying)
                 {
-                    return baldiClip.length;
+                    return nullClip == null ? -1f : nullClip.length;
+                }
+                if (baldiSource != null && baldiSource.isPlaying)
+                {
+                    return baldiClip == null ? -1f : baldiClip.length;
                 }
                 if (nullClip != null)
                 {
                     return nullClip.length;
+                }
+                if (baldiClip != null)
+                {
+                    return baldiClip.length;
                 }
                 return -1f;
             }
@@ -315,8 +323,6 @@ namespace OpenCodeCheats
             {
                 case Phase.Voice:
                 {
-                    AudioManager tvAudio = GetTvAudioManager();
-
                     if (!baldiStarted)
                     {
                         // Даём ТВ выехать/проиграть анонс, потом запускаем речь Балди.
@@ -327,56 +333,58 @@ namespace OpenCodeCheats
                         break;
                     }
 
+                    if (!baldiAudioStarted)
+                    {
+                        // BaldiTV.Speak: Delay(1s)→Static(0.25s)→BaldiSpeaks — рот стартует через 1.25с после tv.Speak().
+                        // Запускаем звук Балди синхронно с началом анимации рта (timer >= 1.2 + 1.25 = 2.45).
+                        if (timer >= 2.45f)
+                        {
+                            if (baldiClip != null)
+                            {
+                                PlayBaldiFallback(baldiClip);
+                            }
+                            baldiAudioStarted = true;
+                        }
+                        break;
+                    }
+
                     if (!nullStarted)
                     {
-                        // Нулл подключается почти сразу после Балди — звуки накладываются друг на друга.
-                        if (timer >= 1.5f)
+                        // Балди говорит 4.25с (обрезано на "теперь нулл"). Когда заканчивается — стартует Нулл.
+                        if (baldiSource != null && baldiSource.isPlaying)
+                        {
+                            break;
+                        }
+                        if (timer >= 6.7f) // 2.45 + 4.25
                         {
                             StartNullVoice();
                         }
                         break;
                     }
 
-                    if (!baldiAudioStarted || !nullAudioStarted)
+                    if (!nullAudioStarted)
                     {
-                        // Подождём запуска обоих источников.
-                        StartBaldiAudioIfNeeded();
-                        StartNullAudioIfNeeded();
+                        if (nullClip != null)
+                        {
+                            PlayNullFallback(nullClip);
+                        }
+                        nullAudioStarted = true;
                         break;
                     }
 
                     MuteTvAudio();
 
-                    bool done = false;
-                    if (baldiSource != null && baldiSource.isPlaying)
+                    // Ждём окончания голоса Нулла, потом переходим к заморозке.
+                    if (nullSource != null && nullSource.isPlaying)
                     {
-                        // Ждём окончания Балди (длиннее, чем Нулл).
-                        done = false;
-                    }
-                    else if (baldiClip != null)
-                    {
-                        done = timer >= (baldiClip.length + 0.15f);
-                    }
-                    else if (tvAudio != null)
-                    {
-                        if (timer >= 0.2f)
-                        {
-                            done = !tvAudio.QueuedAudioIsPlaying;
-                        }
-                    }
-                    else
-                    {
-                        done = timer >= NoVoiceFreezeTime;
+                        break;
                     }
 
-                    if (done)
-                    {
-                        StopVoice();
-                        FreezeBaldi();
-                        phase = Phase.Freeze;
-                        timer = 0f;
-                        CheatUI.Notify("Что-то пошло не так...", CheatUI.Danger);
-                    }
+                    StopVoice();
+                    FreezeBaldi();
+                    phase = Phase.Freeze;
+                    timer = 0f;
+                    CheatUI.Notify("Что-то пошло не так...", CheatUI.Danger);
                     break;
                 }
                 case Phase.Freeze:
@@ -554,7 +562,6 @@ namespace OpenCodeCheats
             baldiAudioStarted = false;
             nullStarted = false;
             nullAudioStarted = false;
-            timer = 0f;
 
             // Запускаем ТВ (мuted). BaldiTV.Speak внутри_delay(1s)→static(0.25s)→BaldiSpeaks,
             // рот начнёт анимироваться через 1.25с. Звук пустим в Voice фазе — см. ниже.

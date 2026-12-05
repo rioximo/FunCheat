@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace OpenCodeCheats
 {
@@ -74,6 +75,7 @@ namespace OpenCodeCheats
         private static Baldi baldi;
 
         private static GameObject nullObject;
+        private static NavMeshAgent nullAgent;
         private static SpriteRenderer nullHalo;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -296,6 +298,7 @@ namespace OpenCodeCheats
             baldiAnimators = null;
             baldiAnimatorSpeeds = null;
             nullObject = null;
+            nullAgent = null;
             nullHalo = null;
             baldiSource = null;
             nullSource = null;
@@ -1791,31 +1794,94 @@ namespace OpenCodeCheats
                 return;
             }
 
-            nullSprite = GetNullSprite();
             nullObject = new GameObject("OpenCodeCheats_Null");
             nullObject.hideFlags = HideFlags.HideAndDontSave;
-            SpriteRenderer renderer = nullObject.AddComponent<SpriteRenderer>();
-            renderer.sprite = nullSprite;
-            renderer.color = Color.white;
-            renderer.sortingOrder = 2000;
-            nullObject.transform.localScale = new Vector3(1f, 1f, 1f);
 
-            // Мягкий тёплый ореол позади Null, чтобы его было видно в темноте.
-            GameObject halo = new GameObject("OpenCodeCheats_NullHalo");
-            halo.hideFlags = HideFlags.HideAndDontSave;
-            halo.transform.SetParent(nullObject.transform, false);
-            halo.transform.localPosition = new Vector3(0f, 2.4f, 0.1f);
-            halo.transform.localScale = new Vector3(5f, 5f, 1f);
-            nullHalo = halo.AddComponent<SpriteRenderer>();
-            nullHalo.sprite = GetHaloSprite();
-            nullHalo.color = new Color(1f, 0.86f, 0.5f, 0.34f);
-            nullHalo.sortingOrder = 1999;
+            // Null как обычный 3D-персонаж (не картинка): тело из примитивов.
+            Color shirt = new Color(0.65f, 0.16f, 0.16f);
+            Color jeans = new Color(0.27f, 0.43f, 0.7f);
+            Color head = new Color(0.96f, 0.96f, 0.96f);
+            Color shoes = new Color(0.18f, 0.14f, 0.12f);
 
-            nullObject.transform.position = FindSpawnPosition();
+            // Ноги
+            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(-0.34f, 1.1f, 0f),
+                new Vector3(0.5f, 1.1f, 0.5f), jeans, Quaternion.identity);
+            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(0.34f, 1.1f, 0f),
+                new Vector3(0.5f, 1.1f, 0.5f), jeans, Quaternion.identity);
+            // Обувь
+            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(-0.34f, 0.12f, 0.12f),
+                new Vector3(0.55f, 0.24f, 0.9f), shoes, Quaternion.identity);
+            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0.34f, 0.12f, 0.12f),
+                new Vector3(0.55f, 0.24f, 0.9f), shoes, Quaternion.identity);
+            // Торс (красная футболка)
+            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0f, 3.1f, 0f),
+                new Vector3(1.5f, 2f, 0.8f), shirt, Quaternion.identity);
+            // Руки (T-поза)
+            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(-1.3f, 3.6f, 0f),
+                new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
+            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(1.3f, 3.6f, 0f),
+                new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
+            // Голова
+            MakePart(nullObject.transform, PrimitiveType.Sphere, new Vector3(0f, 4.55f, 0f),
+                new Vector3(1.1f, 1.1f, 1.1f), head, Quaternion.identity);
+
+            // Навигация по школе (как у NPC): не проходит сквозь стены.
+            nullAgent = nullObject.AddComponent<NavMeshAgent>();
+            nullAgent.radius = 0.5f;
+            nullAgent.height = 2f;
+            nullAgent.baseOffset = 0f;
+            nullAgent.speed = NullBaseSpeed;
+            nullAgent.acceleration = 30f;
+            nullAgent.angularSpeed = 720f;
+            nullAgent.stoppingDistance = 0.4f;
+            nullAgent.autoBraking = false;
+            nullAgent.areaMask = NavMesh.AllAreas;
+            nullAgent.updatePosition = true;
+            nullAgent.updateRotation = true;
+            nullAgent.avoidancePriority = 1;
+
+            Vector3 spawn = FindSpawnPosition();
+            nullObject.transform.position = spawn;
+            try
+            {
+                nullAgent.Warp(spawn);
+            }
+            catch (Exception)
+            {
+            }
 
             catchCooldown = 1.5f;
             chaseTime = 0f;
             nullBob = 0f;
+        }
+
+        private static GameObject MakePart(Transform parent, PrimitiveType type, Vector3 localPos,
+            Vector3 localScale, Color color, Quaternion rotation)
+        {
+            GameObject go = GameObject.CreatePrimitive(type);
+            go.name = "NullPart";
+            go.hideFlags = HideFlags.HideAndDontSave;
+            Collider col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                UnityEngine.Object.Destroy(col);
+            }
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            go.transform.localRotation = rotation;
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null)
+            {
+                try
+                {
+                    r.material.color = color;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            return go;
         }
 
         private static Vector3 FindSpawnPosition()
@@ -1878,31 +1944,47 @@ namespace OpenCodeCheats
             }
 
             Vector3 target = player.transform.position;
-            float feetY = GetPlayerFeetY();
-            Vector3 pos = nullObject.transform.position;
             float speed = Mathf.Min(NullBaseSpeed + chaseTime * 0.12f, NullMaxSpeed);
-            Vector3 flatTarget = new Vector3(target.x, pos.y, target.z);
-            pos = Vector3.MoveTowards(pos, flatTarget, speed * dt);
 
-            nullBob += dt * 4.5f;
-            pos.y = feetY + Mathf.Abs(Mathf.Sin(nullBob)) * 0.18f;
-            nullObject.transform.position = pos;
-
-            if (nullHalo != null)
+            bool navigated = false;
+            if (nullAgent != null && nullAgent.enabled)
             {
-                Color hc = nullHalo.color;
-                hc.a = 0.3f + 0.1f * Mathf.Abs(Mathf.Sin(nullBob * 0.5f));
-                nullHalo.color = hc;
+                try
+                {
+                    if (nullAgent.isOnNavMesh)
+                    {
+                        nullAgent.speed = speed;
+                        nullAgent.SetDestination(target);
+                        navigated = true;
+                    }
+                    else
+                    {
+                        Vector3 here = nullObject.transform.position;
+                        NavMeshHit hit;
+                        if (NavMesh.SamplePosition(here, out hit, 30f, NavMesh.AllAreas))
+                        {
+                            nullAgent.Warp(hit.position);
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                }
             }
 
-            Camera camera = GetCamera();
-            if (camera != null)
+            if (!navigated)
             {
-                nullObject.transform.rotation = Quaternion.Euler(0f, camera.transform.eulerAngles.y, 0f);
+                // Запасной вариант, если NavMesh недоступен: прямое движение.
+                Vector3 pos = nullObject.transform.position;
+                Vector3 flatTarget = new Vector3(target.x, pos.y, target.z);
+                pos = Vector3.MoveTowards(pos, flatTarget, speed * dt);
+                pos.y = GetPlayerFeetY();
+                nullObject.transform.position = pos;
             }
 
-            float dx = pos.x - target.x;
-            float dz = pos.z - target.z;
+            Vector3 current = nullObject.transform.position;
+            float dx = current.x - target.x;
+            float dz = current.z - target.z;
             if (dx * dx + dz * dz <= NullCatchDistance * NullCatchDistance)
             {
                 Catch();
@@ -1920,24 +2002,8 @@ namespace OpenCodeCheats
             StartScreamer();
             CheatUI.Notify("NULL догнал тебя", CheatUI.Danger);
 
-            Cell cell = null;
-            try
-            {
-                cell = ec.RandomCell(false, false, true);
-            }
-            catch (Exception)
-            {
-            }
-            if (cell != null)
-            {
-                try
-                {
-                    player.Teleport(cell.CenterWorldPosition);
-                }
-                catch (Exception)
-                {
-                }
-            }
+            // Телепорт к лифту (выход), как просили.
+            TeleportPlayerToElevator();
 
             if (nullObject != null)
             {
@@ -1957,6 +2023,62 @@ namespace OpenCodeCheats
                 Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
                 nullPos.y = GetPlayerFeetY();
                 nullObject.transform.position = nullPos;
+                if (nullAgent != null)
+                {
+                    try
+                    {
+                        nullAgent.Warp(nullPos);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+        }
+
+        private static void TeleportPlayerToElevator()
+        {
+            try
+            {
+                if (ec == null || player == null)
+                {
+                    return;
+                }
+                List<Elevator> elevators = ec.Elevators;
+                if (elevators == null || elevators.Count == 0)
+                {
+                    return;
+                }
+
+                Vector3 pp = player.transform.position;
+                Elevator best = null;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < elevators.Count; i++)
+                {
+                    Elevator e = elevators[i];
+                    if (e == null)
+                    {
+                        continue;
+                    }
+                    float d = (e.transform.position - pp).sqrMagnitude;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = e;
+                    }
+                }
+                if (best == null)
+                {
+                    return;
+                }
+
+                Cell cell = ec.CellFromPosition(best.transform.position);
+                Vector3 dest = cell != null ? cell.CenterWorldPosition : best.transform.position;
+                player.Teleport(dest);
+                CheatUI.Notify("NULL: телепорт к лифту", CheatUI.Warning);
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -2117,6 +2239,7 @@ namespace OpenCodeCheats
                 UnityEngine.Object.Destroy(nullObject);
                 nullObject = null;
             }
+            nullAgent = null;
             nullHalo = null;
         }
 

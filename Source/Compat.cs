@@ -184,7 +184,7 @@ namespace OpenCodeCheats
                 new Type[] { typeof(int) }, "ItemManager.RemoveItem");
 
             Type playerClick = ResolveType("PlayerClick");
-            TryPatch(harmony, playerClick, "Update", "PrefixSkipMenu", null, NoArgs, "PlayerClick.Update");
+            TryPatch(harmony, playerClick, "Update", "PrefixSkipClick", null, NoArgs, "PlayerClick.Update");
 
             Type playerManager = ResolveType("PlayerManager");
 

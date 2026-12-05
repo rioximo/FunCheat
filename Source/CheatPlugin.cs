@@ -12,7 +12,7 @@ namespace OpenCodeCheats
         private bool pausedByMenu;
         private float savedTimeScale = 1f;
         private bool f3WasDown;
-        private readonly bool[] digitWasDown = new bool[7];
+        private readonly bool[] digitWasDown = new bool[CheatUI.TabNames.Length];
         private bool savedDisablePause;
         private bool disablePauseSaved;
         private CoreGameManager pausedCore;
@@ -89,9 +89,12 @@ namespace OpenCodeCheats
                     f3WasDown = f3Down;
                 }
 
-                if (CheatState.MenuOpen && !pausedByMenu && CheatState.Player != null)
+                if (CheatState.MenuOpen && CheatState.Player != null)
                 {
-                    PauseForMenu();
+                    if (!pausedByMenu)
+                    {
+                        PauseForMenu();
+                    }
                 }
 
                 if (CheatState.MenuOpen && pausedByMenu && Time.timeScale != 0f)
@@ -101,6 +104,7 @@ namespace OpenCodeCheats
 
                 CheatActions.Apply();
                 CheatActions.LateApply();
+                CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatUI.UpdateToasts();
             }
@@ -220,6 +224,21 @@ namespace OpenCodeCheats
             }
         }
 
+        public static void UnlockGameCursor()
+        {
+            ApplyCursor(false);
+        }
+
+        public static void LockGameCursor()
+        {
+            ApplyCursor(true);
+        }
+
+        public static void RelockGameCursor()
+        {
+            LockGameCursor();
+        }
+
         private static void ApplyCursor(bool lockCursor)
         {
             CursorManager cursorManager = Singleton<CursorManager>.Instance;
@@ -242,6 +261,7 @@ namespace OpenCodeCheats
 
         private void OnDestroy()
         {
+            CheatNpcDrag.Cancel();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

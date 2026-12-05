@@ -9,7 +9,7 @@ namespace OpenCodeCheats
     {
         public const string Guid = "com.opencode.baldicheat";
         public const string Name = "OpenCode Cheat Menu";
-        public const string Version = "2.3.0";
+        public const string Version = "2.6.0";
 
         // Обновление из GitHub
         public static string UpdateStatus = "не проверялось";
@@ -39,6 +39,7 @@ namespace OpenCodeCheats
         public static bool FreezeNpcs;
         public static bool Invisible;
         public static bool BlockRandomEvents;
+        public static bool NpcDragEnabled;
         public static bool MarkersEnabled = true;
         public static bool NpcMarkers;
         public static bool ItemMarkers;
@@ -86,6 +87,10 @@ namespace OpenCodeCheats
         public static bool DefaultsCaptured;
         public static bool PrefsLoaded;
         public static bool SettingsTouched;
+
+        // Язык интерфейса: 0 — русский, 1 — английский.
+        public static int Language;
+
 
         public static float DefaultStaminaMax = 100f;
         public static float DefaultWalkSpeed = 8f;
@@ -236,6 +241,7 @@ namespace OpenCodeCheats
             return GodMode || InfiniteStamina || InfiniteYtp || InfiniteItems || InfiniteLives ||
                    NoTimeLimit || Noclip || JumpAnywhere || FreeLook || LightEverywhere ||
                    NoFog || FreezeNpcs || FreezePlayer || Invisible || BlockRandomEvents ||
+                   NpcDragEnabled ||
                    (MarkersEnabled && (NpcMarkers || ItemMarkers || NotebookMarkers)) ||
                    NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f;
         }
@@ -258,6 +264,7 @@ namespace OpenCodeCheats
             if (FreezePlayer) n++;
             if (Invisible) n++;
             if (BlockRandomEvents) n++;
+            if (NpcDragEnabled) n++;
             if (MarkersEnabled && NpcMarkers) n++;
             if (MarkersEnabled && ItemMarkers) n++;
             if (MarkersEnabled && NotebookMarkers) n++;

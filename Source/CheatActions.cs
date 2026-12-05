@@ -245,6 +245,7 @@ namespace OpenCodeCheats
 
         private static void OnPlayerChanged(PlayerManager pm)
         {
+            CheatNpcDrag.Cancel();
             if (CheatState.InvisibleApplied && CheatState.LastPlayer != null)
             {
                 CheatState.LastPlayer.SetHidden(false);
@@ -257,6 +258,7 @@ namespace OpenCodeCheats
 
         private static void OnEcChanged(EnvironmentController ec)
         {
+            CheatNpcDrag.Cancel();
             CheatEvents.ClearTimers();
             // Модификаторы времени принадлежат старому уровню: снимаем их перед
             // повторным применением сохранённой скорости к новому контроллеру.
@@ -2329,6 +2331,8 @@ namespace OpenCodeCheats
             CheatState.FreezeNpcs = false;
             CheatState.Invisible = false;
             CheatState.BlockRandomEvents = false;
+            CheatNpcDrag.Cancel();
+            CheatState.NpcDragEnabled = false;
             CheatState.FreezePlayer = false;
             CheatState.SortItemsByType = false;
             CheatState.EventsOnlyAvailable = false;
@@ -2416,7 +2420,7 @@ namespace OpenCodeCheats
             {
                 "oc_version", "oc_god", "oc_stamina", "oc_ytp", "oc_items", "oc_lives",
                 "oc_time", "oc_noclip", "oc_noclip_inv", "oc_jump", "oc_look", "oc_light",
-                "oc_fog", "oc_freeze", "oc_block", "oc_invis", "oc_plfreeze", "oc_sort", "oc_evfilter",
+                "oc_fog", "oc_freeze", "oc_block", "oc_npcdrag", "oc_invis", "oc_plfreeze", "oc_sort", "oc_evfilter",
                 "oc_mark_on", "oc_mark_npc", "oc_mark_item", "oc_mark_nb", "oc_mark_r", "oc_map_npc",
                 "oc_win", "oc_win_x", "oc_win_y",
                 "oc_light_i", "oc_spawn_n", "oc_stamina_max", "oc_walk", "oc_run",
@@ -2516,6 +2520,8 @@ namespace OpenCodeCheats
             CheatState.Invisible = false;
             CheatState.FreezePlayer = false;
             CheatState.BlockRandomEvents = false;
+            CheatNpcDrag.Cancel();
+            CheatState.NpcDragEnabled = false;
             CheatState.MarkersEnabled = false;
             CheatState.NpcMarkers = false;
             CheatState.ItemMarkers = false;
@@ -2600,6 +2606,7 @@ namespace OpenCodeCheats
             AppendPair(sb, "fog", CheatState.NoFog ? "1" : "0");
             AppendPair(sb, "freeze", CheatState.FreezeNpcs ? "1" : "0");
             AppendPair(sb, "block", CheatState.BlockRandomEvents ? "1" : "0");
+            AppendPair(sb, "npcdrag", CheatState.NpcDragEnabled ? "1" : "0");
             AppendPair(sb, "invis", CheatState.Invisible ? "1" : "0");
             AppendPair(sb, "mark_on", CheatState.MarkersEnabled ? "1" : "0");
             AppendPair(sb, "mark_npc", CheatState.NpcMarkers ? "1" : "0");
@@ -2656,6 +2663,8 @@ namespace OpenCodeCheats
             CheatState.NoFog = B(values, "fog", false);
             CheatState.FreezeNpcs = B(values, "freeze", false);
             CheatEvents.SetBlockRandomEvents(B(values, "block", false));
+            CheatNpcDrag.Cancel();
+            CheatState.NpcDragEnabled = B(values, "npcdrag", false);
             CheatState.Invisible = B(values, "invis", false);
             CheatState.MarkersEnabled = B(values, "mark_on", true);
             CheatState.NpcMarkers = B(values, "mark_npc", false);
@@ -2722,6 +2731,13 @@ namespace OpenCodeCheats
                 return fallback;
             }
             return result;
+        }
+
+        private static string S(Dictionary<string, string> values, string key, string fallback)
+        {
+            string value;
+            if (!values.TryGetValue(key, out value)) return fallback;
+            return value;
         }
 
         // ---------------------------------------------------------------- caches / names
@@ -2868,7 +2884,7 @@ namespace OpenCodeCheats
             string russian = RussianItemName(item.itemType);
             if (russian != null)
             {
-                return russian;
+                return CheatLoc.T(russian);
             }
             string name = null;
             LocalizationManager loc = Singleton<LocalizationManager>.Instance;
@@ -2880,42 +2896,42 @@ namespace OpenCodeCheats
             {
                 name = Humanize(item.nameKey);
             }
-            return name;
+            return CheatLoc.T(name);
         }
 
         private static string RussianItemName(Items type)
         {
             switch (type)
             {
-                case Items.Bsoda: return "Газировка";
-                case Items.ZestyBar: return "Батончик";
-                case Items.DoorLock: return "Замок двери";
+                case Items.Bsoda: return "БСода";
+                case Items.ZestyBar: return "Энергетический батончик";
+                case Items.DoorLock: return "Замок";
                 case Items.AlarmClock: return "Будильник";
-                case Items.DetentionKey: return "Ключ от detention";
-                case Items.Quarter: return "Монета";
+                case Items.DetentionKey: return "Ключ от кабинета";
+                case Items.Quarter: return "Четвертак";
                 case Items.Map: return "Карта";
                 case Items.Wd40: return "WD-40";
                 case Items.Scissors: return "Ножницы";
                 case Items.NanaPeel: return "Банановая кожура";
-                case Items.DietBsoda: return "Диетическая газировка";
-                case Items.Teleporter: return "Телепортер";
+                case Items.DietBsoda: return "Диетическая БСода";
+                case Items.Teleporter: return "Телепортёр";
                 case Items.ChalkEraser: return "Ластик";
-                case Items.PortalPoster: return "Портал-постер";
+                case Items.PortalPoster: return "Портальный плакат";
                 case Items.PrincipalWhistle: return "Свисток директора";
-                case Items.Nametag: return "Бирка";
-                case Items.Tape: return "Плёнка";
-                case Items.Boots: return "Сапоги";
+                case Items.Nametag: return "Бейджик";
+                case Items.Tape: return "Скотч";
+                case Items.Boots: return "Ботинки";
                 case Items.GrapplingHook: return "Крюк-кошка";
                 case Items.Apple: return "Яблоко";
                 case Items.Points: return "Очки YTP";
-                case Items.BusPass: return "Пропуск в автобус";
+                case Items.BusPass: return "Проездной";
                 case Items.CircleKey: return "Круглый ключ";
                 case Items.TriangleKey: return "Треугольный ключ";
                 case Items.SquareKey: return "Квадратный ключ";
                 case Items.PentagonKey: return "Пятиугольный ключ";
                 case Items.HexagonKey: return "Шестиугольный ключ";
                 case Items.WeirdKey: return "Странный ключ";
-                case Items.InvisibilityElixir: return "Эликсир невидимости";
+                case Items.InvisibilityElixir: return "Зелье невидимости";
                 case Items.ReachExtender: return "Удлинитель руки";
                 case Items.StickerPack: return "Пачка наклеек";
                 default: return null;
@@ -2928,23 +2944,25 @@ namespace OpenCodeCheats
             {
                 return "???";
             }
+            string name;
             switch (npc.Character)
             {
-                case Character.Baldi: return "Балди";
-                case Character.Playtime: return "Плейтайм";
-                case Character.Crafters: return "Умельцы";
-                case Character.Bully: return "Задира";
-                case Character.Principal: return "Директор";
-                case Character.Prize: return "Первый приз";
-                case Character.Sweep: return "Уборщик";
-                case Character.Cumulo: return "Облачный коптер";
-                case Character.Chalkles: return "Мел";
-                case Character.Beans: return "Бобы";
-                case Character.Pomp: return "Миссис Помп";
-                case Character.LookAt: return "Смотри";
-                case Character.DrReflex: return "Доктор Рефлекс";
+                case Character.Baldi: name = "Балди"; break;
+                case Character.Playtime: name = "Плейтайм"; break;
+                case Character.Crafters: name = "Крафтерс"; break;
+                case Character.Bully: name = "Булли"; break;
+                case Character.Principal: name = "Директор"; break;
+                case Character.Prize: name = "1-й Приз"; break;
+                case Character.Sweep: name = "Готта Свип"; break;
+                case Character.Cumulo: name = "Облачко"; break;
+                case Character.Chalkles: name = "Мел"; break;
+                case Character.Beans: name = "Бинс"; break;
+                case Character.Pomp: name = "Миссис Помп"; break;
+                case Character.LookAt: name = "Тест"; break;
+                case Character.DrReflex: name = "Доктор Рефлекс"; break;
                 default: return npc.Character.ToString();
             }
+            return CheatLoc.T(name);
         }
 
         private static string Humanize(string key)
@@ -2995,6 +3013,7 @@ namespace OpenCodeCheats
             CheatState.NoFog = PlayerPrefs.GetInt("oc_fog", 0) == 1;
             CheatState.FreezeNpcs = PlayerPrefs.GetInt("oc_freeze", 0) == 1;
             CheatState.BlockRandomEvents = PlayerPrefs.GetInt("oc_block", 0) == 1;
+            CheatState.NpcDragEnabled = PlayerPrefs.GetInt("oc_npcdrag", 0) == 1;
             CheatState.Invisible = PlayerPrefs.GetInt("oc_invis", 0) == 1;
             CheatState.FreezePlayer = PlayerPrefs.GetInt("oc_plfreeze", 0) == 1;
             CheatState.SortItemsByType = PlayerPrefs.GetInt("oc_sort", 0) == 1;
@@ -3021,6 +3040,7 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = PlayerPrefs.GetInt("oc_accent", 0);
             CheatState.ShowTooltips = PlayerPrefs.GetInt("oc_tips", 1) == 1;
             CheatState.ShowWatermark = PlayerPrefs.GetInt("oc_mark", 1) == 1;
+            CheatState.Language = Mathf.Clamp(PlayerPrefs.GetInt("oc_lang", 0), 0, 1);
             // Удалённые в 2.2.0 графические режимы больше не читаются и очищаются.
             RemoveObsoleteGraphicsPrefs();
             ClampSettings();
@@ -3029,6 +3049,7 @@ namespace OpenCodeCheats
         public static void SavePrefs()
         {
             PlayerPrefs.SetInt("oc_version", 1);
+            PlayerPrefs.SetInt("oc_lang", CheatState.Language);
             PlayerPrefs.SetInt("oc_god", CheatState.GodMode ? 1 : 0);
             PlayerPrefs.SetInt("oc_stamina", CheatState.InfiniteStamina ? 1 : 0);
             PlayerPrefs.SetInt("oc_ytp", CheatState.InfiniteYtp ? 1 : 0);
@@ -3043,6 +3064,7 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_fog", CheatState.NoFog ? 1 : 0);
             PlayerPrefs.SetInt("oc_freeze", CheatState.FreezeNpcs ? 1 : 0);
             PlayerPrefs.SetInt("oc_block", CheatState.BlockRandomEvents ? 1 : 0);
+            PlayerPrefs.SetInt("oc_npcdrag", CheatState.NpcDragEnabled ? 1 : 0);
             PlayerPrefs.SetInt("oc_invis", CheatState.Invisible ? 1 : 0);
             PlayerPrefs.SetInt("oc_plfreeze", CheatState.FreezePlayer ? 1 : 0);
             PlayerPrefs.SetInt("oc_sort", CheatState.SortItemsByType ? 1 : 0);

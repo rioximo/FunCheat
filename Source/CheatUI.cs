@@ -69,6 +69,8 @@ namespace OpenCodeCheats
         private const int IcStyle = 22;
         private const int IcPresets = 23;
         private const int IcPlugin = 24;
+        private const int IcAi = 25;
+        private const int IcGear = 26;
 
         private static readonly string[][] Glyphs = new string[][]
         {
@@ -96,7 +98,9 @@ namespace OpenCodeCheats
             new string[] { "00011100", "00111000", "01110000", "11111110", "00111000", "00111000", "00000000", "00000000" },
             new string[] { "11111110", "01000000", "11111110", "00100000", "11111110", "00010000", "00000000", "00000000" },
             new string[] { "00111100", "01000010", "01111110", "01111110", "01011010", "01000010", "00111100", "00000000" },
-            new string[] { "00111100", "01000010", "01000010", "01111110", "01000010", "01000010", "00111100", "00000000" }
+            new string[] { "00111100", "01000010", "01000010", "01111110", "01000010", "01000010", "00111100", "00000000" },
+            new string[] { "00111100", "01000010", "10100101", "10000001", "10111101", "10000001", "01000010", "00111100" },
+            new string[] { "00100100", "01111110", "01111110", "11100111", "11100111", "01111110", "01111110", "00100100" }
         };
 
         public static int Tab;
@@ -108,6 +112,8 @@ namespace OpenCodeCheats
         public static string ItemSearch = "";
         public static ItemObject SelectedSpawnItem;
         public static Vector2[] Scrolls = new Vector2[7];
+
+
         public static string HoverTip = "";
         public static Action PendingAction;
         public static string PendingText;
@@ -229,6 +235,7 @@ namespace OpenCodeCheats
         public static void ClearFocus()
         {
             GUIUtility.keyboardControl = 0;
+
         }
 
         public static void ResetAnim()
@@ -399,9 +406,9 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(brand.x, brand.y + 1f, brand.width, brand.height), "BALDI'S BASICS PLUS", brandGlowStyle);
             GUI.Label(brand, "BALDI'S BASICS PLUS", brandStyle);
             GUI.Label(new Rect(header.x + Pad + 34f, header.y + 37f, 420f, 18f),
-                "// МЕНЮ ЧИТОВ  v" + CheatState.Version, brandSubStyle);
+                CheatLoc.T("// МЕНЮ ЧИТОВ  v") + CheatState.Version, brandSubStyle);
 
-            string status = "СИСТЕМА: ОНЛАЙН";
+            string status = CheatLoc.T("СИСТЕМА: ОНЛАЙН");
             smallRightStyle.normal.textColor = Success;
             GUI.Label(new Rect(header.xMax - 244f, header.y + 12f, 190f, 18f), status, smallRightStyle);
             smallRightStyle.normal.textColor = Muted;
@@ -412,13 +419,13 @@ namespace OpenCodeCheats
             int active = CheatState.ActiveCheatCount();
             bool timeChanged = Mathf.Abs(CheatState.TimeScale - 1f) > 0.001f;
             string mode = timeChanged
-                ? "ВРЕМЯ x" + CheatState.TimeScale.ToString("0.00", CultureInfo.InvariantCulture)
-                : "ВРЕМЯ 1.00";
+                ? CheatLoc.T("ВРЕМЯ x") + CheatState.TimeScale.ToString("0.00", CultureInfo.InvariantCulture)
+                : CheatLoc.T("ВРЕМЯ 1.00");
             smallRightStyle.normal.textColor = timeChanged ? CheatState.Accent : Muted;
             GUI.Label(new Rect(header.xMax - 244f, header.y + 36f, 90f, 16f), mode, smallRightStyle);
             smallRightStyle.normal.textColor = Muted;
             GUI.Label(new Rect(header.xMax - 156f, header.y + 36f, 102f, 16f),
-                "АКТИВНО " + active.ToString("00"), smallRightStyle);
+                CheatLoc.T("АКТИВНО ") + active.ToString("00"), smallRightStyle);
 
             Rect close = new Rect(header.xMax - 28f, header.y + 22f, 18f, 18f);
             bool overClose = close.Contains(Event.current.mousePosition);
@@ -475,7 +482,7 @@ namespace OpenCodeCheats
 
                 Icon(new Rect(r.x + 10f, r.y + 11f, 16f, 16f), TabIcon(i),
                     selected ? Surface : (hover ? Ink : Muted));
-                GUI.Label(new Rect(r.x + 34f, r.y, r.width - 62f, r.height), TabNames[i],
+                GUI.Label(new Rect(r.x + 34f, r.y, r.width - 62f, r.height), CheatLoc.T(TabNames[i]),
                     selected ? navActiveStyle : navStyle);
                 smallRightStyle.normal.textColor = selected ? Surface : Muted;
                 GUI.Label(new Rect(r.xMax - 26f, r.y, 18f, r.height), (i + 1).ToString(), smallRightStyle);
@@ -499,10 +506,10 @@ namespace OpenCodeCheats
             Fill(new Rect(sidebar.x + 10f, statusY, sidebar.width - 20f, 1f), LineSoft);
             smallStyle.normal.textColor = missing.Length == 0 ? Success : Danger;
             GUI.Label(new Rect(sidebar.x + 12f, statusY + 8f, sidebar.width - 24f, 16f),
-                missing.Length == 0 ? "ПАТЧИ: OK" : "ПАТЧИ: " + missing.Length + " НЕТ", smallStyle);
+                missing.Length == 0 ? CheatLoc.T("ПАТЧИ: OK") : CheatLoc.T("ПАТЧИ: ") + missing.Length + " " + CheatLoc.T("НЕТ"), smallStyle);
             smallStyle.normal.textColor = Muted;
             GUI.Label(new Rect(sidebar.x + 12f, statusY + 25f, sidebar.width - 24f, 16f),
-                "F3 — МЕНЮ", smallStyle);
+                CheatLoc.T("F3 — МЕНЮ"), smallStyle);
         }
 
         private static void DrawInfoPanel(Rect info)
@@ -510,7 +517,7 @@ namespace OpenCodeCheats
             Fill(info, Raised);
             Frame(info, Line, 1f);
             Icon(new Rect(info.x + 10f, info.y + 9f, 16f, 16f), IcStatus, CheatState.Accent);
-            GUI.Label(new Rect(info.x + 32f, info.y + 7f, info.width - 40f, 20f), "ИНФОРМАЦИЯ", sectionStyle);
+            GUI.Label(new Rect(info.x + 32f, info.y + 7f, info.width - 40f, 20f), CheatLoc.T("ИНФОРМАЦИЯ"), sectionStyle);
             Fill(new Rect(info.x + 10f, info.y + 30f, info.width - 20f, 1f), LineSoft);
 
             float faceH = info.height >= 500f ? 104f : 62f;
@@ -528,33 +535,33 @@ namespace OpenCodeCheats
             y += 6f;
             Fill(new Rect(info.x + 10f, y, info.width - 20f, 1f), LineSoft);
             y += 8f;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), "ОПИСАНИЕ", brandSubStyle);
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ОПИСАНИЕ"), brandSubStyle);
             y += 20f;
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 62f),
-                "Терминальное меню для Baldi's Basics Plus. Все изменения применяются сразу, настройки сохраняются между запусками.",
+                CheatLoc.T("Терминальное меню для Baldi's Basics Plus. Все изменения применяются сразу, настройки сохраняются между запусками."),
                 bodyWrapStyle);
 
             if (info.height < 520f) return;
             y += 68f;
             Fill(new Rect(info.x + 10f, y, info.width - 20f, 1f), LineSoft);
             y += 8f;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), "ЖУРНАЛ", brandSubStyle);
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ЖУРНАЛ"), brandSubStyle);
             y += 20f;
             string log = "";
             int start = Mathf.Max(0, LogLines.Count - 5);
             for (int i = start; i < LogLines.Count; i++)
             {
-                log += (log.Length == 0 ? "" : "\n") + LogLines[i];
+                log += (log.Length == 0 ? "" : "\n") + CheatLoc.T(LogLines[i]);
             }
-            if (log.Length == 0) log = "> ожидание команд";
+            if (log.Length == 0) log = CheatLoc.T("> ожидание команд");
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, info.yMax - y - 8f), log, logStyle);
         }
 
         private static void InfoLine(Rect info, ref float y, string label, string value)
         {
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), label, smallStyle);
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T(label), smallStyle);
             smallRightStyle.normal.textColor = Ink;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), value, smallRightStyle);
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T(value), smallRightStyle);
             smallRightStyle.normal.textColor = Muted;
             y += 18f;
         }
@@ -596,9 +603,9 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(footer.x + 12f, footer.y, 220f, footer.height),
                 "BALDI TOOLKIT v" + CheatState.Version, smallStyle);
             GUI.Label(new Rect(footer.x, footer.y, footer.width, footer.height),
-                "F3 — МЕНЮ   •   1–7 — ВКЛАДКИ", smallCenterStyle);
+                CheatLoc.T("F3 — МЕНЮ   •   1–7 — ВКЛАДКИ"), smallCenterStyle);
             GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
-                "CRT-ТЕРМИНАЛ // BBP", smallRightStyle);
+                CheatLoc.T("CRT-ТЕРМИНАЛ // BBP"), smallRightStyle);
         }
 
         private static void DrawCrtOverlay(Rect win)
@@ -648,7 +655,8 @@ namespace OpenCodeCheats
         private static void DrawTooltip()
         {
             if (string.IsNullOrEmpty(HoverTip) || !CheatState.ShowTooltips) return;
-            Vector2 size = smallStyle.CalcSize(new GUIContent(HoverTip));
+            string tip = CheatLoc.T(HoverTip);
+            Vector2 size = smallStyle.CalcSize(new GUIContent(tip));
             float w = size.x + 14f;
             float h = size.y + 10f;
             Vector2 mouse = Event.current.mousePosition;
@@ -658,7 +666,7 @@ namespace OpenCodeCheats
                 w, h);
             Fill(r, Surface);
             Frame(r, Line, 1f);
-            GUI.Label(new Rect(r.x + 7f, r.y + 5f, r.width - 14f, r.height - 10f), HoverTip, smallStyle);
+            GUI.Label(new Rect(r.x + 7f, r.y + 5f, r.width - 14f, r.height - 10f), tip, smallStyle);
         }
 
         private static void DrawContent(Rect content)
@@ -691,7 +699,8 @@ namespace OpenCodeCheats
                 case 3: DrawWorldTab(); break;
                 case 4: DrawGameTab(); break;
                 case 5: DrawEventsTab(); break;
-                default: DrawSettingsTab(); break;
+                case 6: DrawSettingsTab(); break;
+                default: DrawPlayerTab(); break;
             }
 
             GUILayout.Space(12f);
@@ -842,6 +851,14 @@ namespace OpenCodeCheats
 
         private static void DrawNpcTab()
         {
+            Section("ЗАХВАТ NPC");
+            Toggle("Брать ЛКМ", ref CheatState.NpcDragEnabled, null, delegate(bool on)
+            {
+                if (!on) CheatNpcDrag.Cancel();
+            });
+            Small("Закройте меню (F3), наведите чёрную точку по центру на NPC и удерживайте ЛКМ. Отпустите кнопку — NPC останется на месте.");
+            if (CheatState.NpcDragEnabled) Small("Курсор скрыт: цель — точка по центру, управление игроком мышью отключено.");
+
             Section("NPC");
             Toggle("Заморозка", ref CheatState.FreezeNpcs);
             Toggle("Бессмертие (Балди)", ref CheatState.GodMode);
@@ -1018,9 +1035,26 @@ namespace OpenCodeCheats
 
         private static void DrawSettingsTab()
         {
+            Section("ЯЗЫК");
+            GUILayout.BeginHorizontal();
+            if (Btn(CheatState.Language == 0 ? "• Русский" : "Russian", (cw - 8f) / 2f, 30f, false, CheatState.Language == 0))
+            {
+                CheatState.Language = 0;
+                CheatState.SettingsTouched = true;
+                CheatActions.SavePrefs();
+            }
+            GUILayout.Space(8f);
+            if (Btn(CheatState.Language == 1 ? "• English" : "English", (cw - 8f) / 2f, 30f, false, CheatState.Language == 1))
+            {
+                CheatState.Language = 1;
+                CheatState.SettingsTouched = true;
+                CheatActions.SavePrefs();
+            }
+            GUILayout.EndHorizontal();
+
             Section("ОФОРМЛЕНИЕ");
             Rect swatches = GUILayoutUtility.GetRect(1f, 34f, GUILayout.ExpandWidth(true));
-            GUI.Label(new Rect(swatches.x, swatches.y + 8f, 88f, 18f), "Акцент", bodyStyle);
+            GUI.Label(new Rect(swatches.x, swatches.y + 8f, 88f, 18f), CheatLoc.T("Акцент"), bodyStyle);
             for (int i = 0; i < CheatState.Accents.Length; i++)
             {
                 Rect sw = new Rect(swatches.x + 96f + i * 34f, swatches.y + 7f, 24f, 18f);
@@ -1076,7 +1110,7 @@ namespace OpenCodeCheats
             {
                 int s = slot;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Слот " + s, bodyStyle, GUILayout.Width(58f), GUILayout.Height(30f));
+                GUILayout.Label(CheatLoc.T("Слот ") + s, bodyStyle, GUILayout.Width(58f), GUILayout.Height(30f));
                 float bw = (cw - 66f) / 2f;
                 if (Btn("Сохранить", bw, 30f, false, false)) CheatActions.SavePreset(s);
                 GUILayout.Space(8f);
@@ -1111,10 +1145,12 @@ namespace OpenCodeCheats
 
         private static void Section(string title)
         {
+            int icon = SectionIcon(title);
+            title = CheatLoc.T(title);
             GUILayout.Space(12f);
             Rect r = GUILayoutUtility.GetRect(1f, 26f, GUILayout.ExpandWidth(true));
             Fill(new Rect(r.x, r.y + 3f, 3f, 20f), CheatState.Accent);
-            Icon(new Rect(r.x + 11f, r.y + 5f, 16f, 16f), SectionIcon(title), CheatState.Accent);
+            Icon(new Rect(r.x + 11f, r.y + 5f, 16f, 16f), icon, CheatState.Accent);
             GUI.Label(new Rect(r.x + 32f, r.y + 3f, r.width - 34f, 18f), title, sectionStyle);
             Fill(new Rect(r.x, r.yMax - 2f, r.width, 1f), LineSoft);
             GUILayout.Space(2f);
@@ -1127,6 +1163,8 @@ namespace OpenCodeCheats
 
         private static bool Toggle(string label, ref bool value, string unused, Action<bool> changed)
         {
+            label = CheatLoc.T(label);
+            if (!string.IsNullOrEmpty(unused)) unused = CheatLoc.T(unused);
             Rect r = GUILayoutUtility.GetRect(1f, 31f, GUILayout.ExpandWidth(true));
             bool hover = r.Contains(Event.current.mousePosition);
             if (hover) Fill(r, Hover);
@@ -1162,9 +1200,13 @@ namespace OpenCodeCheats
 
         private static void Slider(string label, ref float value, float min, float max, string format)
         {
+            label = CheatLoc.T(label);
             Rect r = GUILayoutUtility.GetRect(1f, 40f, GUILayout.ExpandWidth(true));
             GUI.Label(new Rect(r.x + 4f, r.y, r.width - 96f, 20f), label, smallStyle);
-            GUI.Label(new Rect(r.xMax - 88f, r.y, 88f, 20f), value.ToString(format), valueStyle);
+            string shown = CheatLoc.English
+                ? value.ToString(format, CultureInfo.InvariantCulture)
+                : value.ToString(format);
+            GUI.Label(new Rect(r.xMax - 88f, r.y, 88f, 20f), shown, valueStyle);
             Fill(new Rect(r.x + 4f, r.yMax - 1f, r.width - 8f, 1f), LineSoft);
 
             Rect track = new Rect(r.x + 4f, r.y + 27f, r.width - 8f, 2f);
@@ -1256,6 +1298,7 @@ namespace OpenCodeCheats
 
         private static bool ButtonRect(Rect r, string label, bool danger, bool primary)
         {
+            label = CheatLoc.T(label);
             bool hover = r.Contains(Event.current.mousePosition);
             if (hover) Fill(r, Hover);
             Color edge = danger ? Danger : (primary ? CheatState.Accent : (hover ? CheatState.Accent : Line));
@@ -1279,7 +1322,7 @@ namespace OpenCodeCheats
 
         private static void LabelField(string label, int hint, ref string value)
         {
-            GUILayout.Label(label, smallStyle, GUILayout.Width(14f), GUILayout.Height(30f));
+            GUILayout.Label(CheatLoc.T(label), smallStyle, GUILayout.Width(14f), GUILayout.Height(30f));
             Rect r = GUILayoutUtility.GetRect(64f, 30f, GUILayout.Width(64f), GUILayout.Height(30f));
             int id = GUIUtility.GetControlID(hint, FocusType.Keyboard);
             bool focused = GUIUtility.keyboardControl == id;
@@ -1289,6 +1332,20 @@ namespace OpenCodeCheats
             value = GUI.TextField(new Rect(box.x + 6f, box.y + 1f, box.width - 12f, box.height - 2f),
                 value ?? "", id, searchStyle);
             GUILayout.Space(6f);
+        }
+
+        private static string WideField(string value, int hint)
+        {
+            Rect r = GUILayoutUtility.GetRect(1f, 30f, GUILayout.ExpandWidth(true));
+            int id = GUIUtility.GetControlID(hint, FocusType.Keyboard);
+            bool focused = GUIUtility.keyboardControl == id;
+            Rect box = new Rect(r.x, r.y + 1f, r.width, r.height - 3f);
+            Fill(box, Raised);
+            Frame(box, focused ? CheatState.Accent : Line, 1f);
+            string next = GUI.TextField(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f),
+                value ?? "", id, searchStyle);
+            GUILayout.Space(2f);
+            return next;
         }
 
         private static void Search(string placeholder, string value, int hint, Action<string> changed)
@@ -1302,7 +1359,7 @@ namespace OpenCodeCheats
             if (string.IsNullOrEmpty(value))
             {
                 GUI.Label(new Rect(box.x + 9f, box.y, box.width - 18f, box.height),
-                    "> " + placeholder, smallStyle);
+                    "> " + CheatLoc.T(placeholder), smallStyle);
             }
             string next = GUI.TextField(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f),
                 value ?? "", id, searchStyle);
@@ -1312,6 +1369,8 @@ namespace OpenCodeCheats
 
         private static void Stat(string label, string value)
         {
+            label = CheatLoc.T(label);
+            value = CheatLoc.T(value);
             Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
             Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
             GUI.Label(new Rect(r.x + 4f, r.y, r.width * 0.42f, r.height), label, smallStyle);
@@ -1320,7 +1379,7 @@ namespace OpenCodeCheats
 
         private static void Small(string text)
         {
-            GUILayout.Label(text, smallStyle);
+            GUILayout.Label(CheatLoc.T(text), smallStyle);
         }
 
         // ---------------------------------------------------------------- rows
@@ -1390,7 +1449,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(CheatActions.NpcName(npc), bodyStyle, nameW), bodyStyle);
             if (r.width >= 400f)
             {
-                GUI.Label(new Rect(r.xMax - 252f, r.y, 40f, r.height), dist.ToString("0") + " м", smallRightStyle);
+                GUI.Label(new Rect(r.xMax - 252f, r.y, 40f, r.height), dist.ToString("0") + CheatLoc.T(" м"), smallRightStyle);
             }
 
             float x = r.xMax - 208f;
@@ -1423,7 +1482,7 @@ namespace OpenCodeCheats
             Rect r = GUILayoutUtility.GetRect(1f, 30f, GUILayout.ExpandWidth(true));
             Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
             float nameW = Mathf.Max(40f, r.width - 210f);
-            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(CheatEvents.EventName(info.Type), bodyStyle, nameW), bodyStyle);
+            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(CheatLoc.T(CheatEvents.EventName(info.Type)), bodyStyle, nameW), bodyStyle);
 
             string status;
             if (info.Active) { status = "АКТИВНО"; statusStyle.normal.textColor = Success; }
@@ -1456,7 +1515,7 @@ namespace OpenCodeCheats
             Rect box = new Rect((Screen.width - boxW) / 2f, (Screen.height - boxH) / 2f, boxW, boxH);
             Fill(box, Line);
             Fill(new Rect(box.x + 1f, box.y + 1f, box.width - 2f, box.height - 2f), Surface);
-            GUI.Label(new Rect(box.x + 24f, box.y + 22f, box.width - 48f, 50f), PendingText ?? "", bodyWrapStyle);
+            GUI.Label(new Rect(box.x + 24f, box.y + 22f, box.width - 48f, 50f), CheatLoc.T(PendingText ?? ""), bodyWrapStyle);
 
             float bw = (boxW - 72f) / 2f;
             if (ButtonRect(new Rect(box.x + 24f, box.yMax - 52f, bw, 30f), "Да", true, false))
@@ -1482,6 +1541,7 @@ namespace OpenCodeCheats
 
         public static void Notify(string text, Color color)
         {
+            text = CheatLoc.T(text);
             Toast t = new Toast();
             t.Text = text;
             t.Time = 2.6f;
@@ -1569,7 +1629,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, npc.transform.position);
                     if (distance > range) continue;
                     Marker(cam, npc.transform.position + Vector3.up * 2f,
-                        CheatActions.NpcName(npc) + " · " + distance.ToString("0") + " м", Ink);
+                        CheatActions.NpcName(npc) + " · " + distance.ToString("0") + CheatLoc.T(" м"), Ink);
                 }
             }
 
@@ -1585,7 +1645,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, pickup.transform.position);
                     if (distance > range) continue;
                     Marker(cam, pickup.transform.position + Vector3.up * 0.8f,
-                        CheatActions.ItemName(pickup.item) + " · " + distance.ToString("0") + " м", Warning);
+                        CheatActions.ItemName(pickup.item) + " · " + distance.ToString("0") + CheatLoc.T(" м"), Warning);
                 }
             }
 
@@ -1598,7 +1658,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, notebook.transform.position);
                     if (distance > range) continue;
                     Marker(cam, notebook.transform.position + Vector3.up * 1.2f,
-                        "Тетрадь · " + distance.ToString("0") + " м", CheatState.Accent);
+                        CheatLoc.T("Тетрадь · ") + distance.ToString("0") + CheatLoc.T(" м"), CheatState.Accent);
                 }
             }
         }
@@ -1652,6 +1712,7 @@ namespace OpenCodeCheats
                 case 3: return IcWorld;
                 case 4: return IcGame;
                 case 5: return IcEvents;
+                case 6: return IcGear;
                 default: return IcStyle;
             }
         }
@@ -1685,6 +1746,11 @@ namespace OpenCodeCheats
                 case "ОФОРМЛЕНИЕ": return IcStyle;
                 case "ПРЕСЕТЫ": return IcPresets;
                 case "ПЛАГИН": return IcPlugin;
+                case "BALDI AI": return IcAi;
+                case "ЧАТ": return IcActive;
+                case "ПРАВА": return IcStatus;
+                case "ТЕКСТУРЫ": return IcStyle;
+                case "МОДЕЛЬ": return IcPlugin;
                 default: return IcList;
             }
         }

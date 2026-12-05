@@ -11,13 +11,20 @@ namespace OpenCodeCheats
     {
         public static bool PrefixSkipMenu()
         {
-            return !CheatState.MenuOpen && !CheatState.FreezePlayer;
+            bool menuBlocks = CheatState.MenuOpen;
+            return !menuBlocks && !CheatState.FreezePlayer;
         }
 
         // Предметы должны продолжать работать при FreezePlayer: замораживается игрок, а не мир.
         public static bool PrefixSkipMenuOnly()
         {
             return !CheatState.MenuOpen;
+        }
+
+        // При открытом меню клики в мир блокируются.
+        public static bool PrefixSkipClick()
+        {
+            return !CheatState.MenuOpen && !CheatState.FreezePlayer;
         }
 
         public static bool PrefixInfiniteItems()

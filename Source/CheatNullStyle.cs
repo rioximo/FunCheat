@@ -130,6 +130,7 @@ namespace OpenCodeCheats
         private static bool ambientSaved;
         private static Color savedAmbient;
         private static bool bloodyApplied;
+        private static float glitchTimer;
 
         // Жуткие постеры
         private static readonly List<Renderer> posterRenderers = new List<Renderer>();
@@ -495,6 +496,7 @@ namespace OpenCodeCheats
                         ApplyBloodyLights();
                         ApplyCreepyPosters();
                     }
+                    UpdateSchoolGlitch(dt);
 
                     UpdateNull(dt);
                     if (AllNotebooksCollected())
@@ -745,28 +747,35 @@ namespace OpenCodeCheats
             float w = Screen.width;
             float h = Screen.height;
 
-            Fill(new Rect(0f, 0f, w, h), new Color(0.5f, 0f, 0f), 0.12f);
+            Fill(new Rect(0f, 0f, w, h), new Color(0.5f, 0f, 0f), 0.14f);
 
-            int bars = 7;
+            int bars = 14;
             for (int i = 0; i < bars; i++)
             {
                 float y = Rand() * h;
-                float bh = (0.002f + Rand() * 0.02f) * h;
-                float bw = w * (0.2f + Rand() * 0.8f);
+                float bh = (0.002f + Rand() * 0.035f) * h;
+                float bw = w * (0.15f + Rand() * 0.85f);
                 float bx = Rand() * (w - bw);
-                Color c = Rand() < 0.18f ? new Color(0.1f, 0.3f, 1f) : new Color(0.75f, 0f, 0f);
-                Fill(new Rect(bx, y, bw, bh), c, 0.2f + Rand() * 0.4f);
+                float rr = Rand();
+                Color c = rr < 0.22f ? new Color(0.1f, 0.3f, 1f)
+                    : (rr < 0.32f ? new Color(0.1f, 0.9f, 0.9f) : new Color(0.75f, 0f, 0f));
+                Fill(new Rect(bx, y, bw, bh), c, 0.2f + Rand() * 0.5f);
+            }
+
+            if (Rand() < 0.2f)
+            {
+                Fill(new Rect(0f, 0f, w, h), new Color(0.9f, 0f, 0f), 0.18f);
             }
 
             for (int y = 0; y < h; y += 8)
             {
-                Fill(new Rect(0f, y, w, 1f), Color.black, 0.1f);
+                Fill(new Rect(0f, y, w, 1f), Color.black, 0.12f);
             }
 
-            if (Rand() < 0.3f)
+            if (Rand() < 0.35f)
             {
                 Fill(new Rect(Rand() * w * 0.7f, Rand() * h * 0.7f, w * 0.3f, h * 0.3f),
-                    new Color(0.05f, 0.15f, 0.6f), 0.08f);
+                    new Color(0.05f, 0.15f, 0.6f), 0.1f);
             }
 
             GUI.color = Color.white;
@@ -1392,14 +1401,35 @@ namespace OpenCodeCheats
             musicSource.loop = true;
             musicSource.spatialBlend = 0f;
             musicSource.volume = 0.44f;
-            musicSource.pitch = 1f;
+            // Замедление мелодии «немного».
+            musicSource.pitch = 0.85f;
             musicSource.priority = 0;
-            musicSource.bypassEffects = true;
-            musicSource.bypassListenerEffects = true;
-            musicSource.bypassReverbZones = true;
+            musicSource.bypassEffects = false;
+            musicSource.bypassListenerEffects = false;
+            musicSource.bypassReverbZones = false;
             musicSource.ignoreListenerPause = true;
+            AddReverbFilter(musicSource);
             musicSource.Play();
             musicStarted = true;
+        }
+
+        private static void AddReverbFilter(AudioSource src)
+        {
+            try
+            {
+                AudioReverbFilter reverb = src.gameObject.AddComponent<AudioReverbFilter>();
+                reverb.reverbPreset = AudioReverbPreset.Hallway;
+                reverb.dryLevel = -600f;
+                reverb.room = -200f;
+                reverb.roomHF = -400f;
+                reverb.decayTime = 3.2f;
+                reverb.decayHFRatio = 0.6f;
+                reverb.reflectionsLevel = -400f;
+                reverb.reverbLevel = 250f;
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static AudioClip LoadBaldiClip()
@@ -1929,6 +1959,63 @@ namespace OpenCodeCheats
             }
         }
 
+        // Живой глитч: лампы школы случайно мигают, меняют цвет на красный/голубой и гаснут.
+        private static void UpdateSchoolGlitch(float dt)
+        {
+            if (ec == null || ec.lights == null || ec.lights.Count == 0)
+            {
+                return;
+            }
+            glitchTimer -= dt;
+            if (glitchTimer > 0f)
+            {
+                return;
+            }
+            glitchTimer = 0.1f + Rand() * 0.22f;
+
+            try
+            {
+                int bursts = 4 + (int)(Rand() * 5f);
+                for (int k = 0; k < bursts; k++)
+                {
+                    int i = (int)(Rand() * ec.lights.Count);
+                    if (i < 0 || i >= ec.lights.Count)
+                    {
+                        continue;
+                    }
+                    Cell c = ec.lights[i];
+                    if (c == null || !c.hasLight)
+                    {
+                        continue;
+                    }
+                    float r = Rand();
+                    if (r < 0.3f)
+                    {
+                        c.lightOn = false;
+                    }
+                    else if (r < 0.65f)
+                    {
+                        c.lightOn = true;
+                        c.lightColor = new Color(0.9f, 0f, 0f);
+                        c.lightStrength = 2;
+                    }
+                    else
+                    {
+                        c.lightOn = true;
+                        c.lightColor = new Color(0.1f, 0.25f, 1f);
+                        c.lightStrength = 1;
+                    }
+                    ec.UpdateLightingAtCell(c);
+                }
+                SetAmbientLighting(Rand() < 0.25f
+                    ? new Color(0.08f, 0.08f, 0.45f)
+                    : new Color(0.35f, 0f, 0f));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         private static void RestoreLightsSnapshot()
         {
             try
@@ -1964,6 +2051,7 @@ namespace OpenCodeCheats
             lightsSnapshotted = false;
             ambientSaved = false;
             bloodyApplied = false;
+            glitchTimer = 0f;
             lightCells.Clear();
             lightWasOn.Clear();
             lightWasColor.Clear();
@@ -1977,39 +2065,109 @@ namespace OpenCodeCheats
             RestorePosters();
             try
             {
-                if (ec == null || ec.posterTextures == null || ec.posterTextures.Count == 0)
+                if (ec == null)
                 {
                     return;
                 }
 
                 HashSet<Texture> posterTex = new HashSet<Texture>();
-                for (int i = 0; i < ec.posterTextures.Count; i++)
+                if (ec.posterTextures != null)
                 {
-                    Texture t = ec.posterTextures[i];
-                    if (t != null)
+                    for (int i = 0; i < ec.posterTextures.Count; i++)
                     {
-                        posterTex.Add(t);
+                        Texture t = ec.posterTextures[i];
+                        if (t != null)
+                        {
+                            posterTex.Add(t);
+                        }
                     }
                 }
-                if (posterTex.Count == 0)
+                if (ec.loadedPosters != null)
                 {
-                    return;
+                    for (int i = 0; i < ec.loadedPosters.Count; i++)
+                    {
+                        PosterObject po = ec.loadedPosters[i];
+                        if (po == null)
+                        {
+                            continue;
+                        }
+                        if (po.material != null)
+                        {
+                            for (int j = 0; j < po.material.Length; j++)
+                            {
+                                Material pm = po.material[j];
+                                if (pm != null && pm.mainTexture != null)
+                                {
+                                    posterTex.Add(pm.mainTexture);
+                                }
+                            }
+                        }
+                        if (po.baseTexture != null)
+                        {
+                            posterTex.Add(po.baseTexture);
+                        }
+                    }
                 }
 
-                Renderer[] all = UnityEngine.Object.FindObjectsOfType<Renderer>();
-                for (int i = 0; i < all.Length; i++)
+                List<Renderer> sceneRenderers = new List<Renderer>();
+                UnityEngine.SceneManagement.Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                GameObject[] roots = scene.GetRootGameObjects();
+                for (int i = 0; i < roots.Length; i++)
                 {
-                    Renderer r = all[i];
+                    if (roots[i] == null)
+                    {
+                        continue;
+                    }
+                    Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
+                    for (int j = 0; j < rs.Length; j++)
+                    {
+                        sceneRenderers.Add(rs[j]);
+                    }
+                }
+
+                for (int i = 0; i < sceneRenderers.Count; i++)
+                {
+                    Renderer r = sceneRenderers[i];
                     if (r == null)
                     {
                         continue;
                     }
                     Material original = r.sharedMaterial;
-                    if (original == null || original.mainTexture == null)
+                    if (original == null)
                     {
                         continue;
                     }
-                    if (!posterTex.Contains(original.mainTexture))
+
+                    bool isPoster = false;
+                    if (original.mainTexture != null && posterTex.Contains(original.mainTexture))
+                    {
+                        isPoster = true;
+                    }
+                    if (!isPoster)
+                    {
+                        string n = r.gameObject.name;
+                        if (n.IndexOf("poster", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            isPoster = true;
+                        }
+                        else if (original.name.IndexOf("poster", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            isPoster = true;
+                        }
+                        else
+                        {
+                            Transform p = r.transform.parent;
+                            while (p != null && !isPoster)
+                            {
+                                if (p.name.IndexOf("poster", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    isPoster = true;
+                                }
+                                p = p.parent;
+                            }
+                        }
+                    }
+                    if (!isPoster)
                     {
                         continue;
                     }

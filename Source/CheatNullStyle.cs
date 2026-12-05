@@ -1795,7 +1795,7 @@ namespace OpenCodeCheats
             renderer.sprite = nullSprite;
             renderer.color = new Color(1f, 1f, 1f, 0.97f);
             renderer.sortingOrder = 2000;
-            nullObject.transform.localScale = new Vector3(1.15f, 1.15f, 1f);
+            nullObject.transform.localScale = new Vector3(1f, 1f, 1f);
             nullObject.transform.position = FindSpawnPosition();
 
             catchCooldown = 1.5f;
@@ -1806,6 +1806,7 @@ namespace OpenCodeCheats
         private static Vector3 FindSpawnPosition()
         {
             Vector3 p = player.transform.position;
+            float feetY = GetPlayerFeetY();
             Vector3 behind = p - player.transform.forward * 14f;
             Cell cell = ec.CellFromPosition(behind);
             if (cell == null || !cell.IsEntitySafeCell)
@@ -1821,11 +1822,32 @@ namespace OpenCodeCheats
             if (cell != null)
             {
                 Vector3 center = cell.CenterWorldPosition;
-                center.y = p.y;
+                center.y = feetY;
                 return center;
             }
-            behind.y = p.y;
+            behind.y = feetY;
             return behind;
+        }
+
+        // Null должен стоять на полу. player.transform.position - это центр капсулы,
+        // поэтому берём нижнюю точку коллайдера, а не центр.
+        private static float GetPlayerFeetY()
+        {
+            try
+            {
+                if (player != null)
+                {
+                    Collider col = player.GetComponentInChildren<Collider>();
+                    if (col != null)
+                    {
+                        return col.bounds.min.y;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return player == null ? 0f : player.transform.position.y;
         }
 
         private static void UpdateNull(float dt)
@@ -1841,13 +1863,14 @@ namespace OpenCodeCheats
             }
 
             Vector3 target = player.transform.position;
+            float feetY = GetPlayerFeetY();
             Vector3 pos = nullObject.transform.position;
             float speed = Mathf.Min(NullBaseSpeed + chaseTime * 0.12f, NullMaxSpeed);
             Vector3 flatTarget = new Vector3(target.x, pos.y, target.z);
             pos = Vector3.MoveTowards(pos, flatTarget, speed * dt);
 
             nullBob += dt * 4.5f;
-            pos.y = target.y + Mathf.Abs(Mathf.Sin(nullBob)) * 0.18f;
+            pos.y = feetY + Mathf.Abs(Mathf.Sin(nullBob)) * 0.18f;
             nullObject.transform.position = pos;
 
             Camera camera = GetCamera();
@@ -1910,7 +1933,7 @@ namespace OpenCodeCheats
                     }
                 }
                 Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
-                nullPos.y = p.y;
+                nullPos.y = GetPlayerFeetY();
                 nullObject.transform.position = nullPos;
             }
         }
@@ -2124,8 +2147,10 @@ namespace OpenCodeCheats
                 }
                 texture.filterMode = FilterMode.Bilinear;
                 texture.wrapMode = TextureWrapMode.Clamp;
+                // Высота Null ~3.4 юнита, чтобы он не возвышался над игроком.
+                float ppu = Mathf.Max(1f, texture.height / 3.4f);
                 return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
-                    new Vector2(0.5f, 0f), 35f);
+                    new Vector2(0.5f, 0f), ppu);
             }
             catch (Exception)
             {

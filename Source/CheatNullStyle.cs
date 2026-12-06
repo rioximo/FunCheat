@@ -4942,7 +4942,53 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
-            return false;
+    
+        // Открывает дверь через SendMessage (универсальный способ Unity)
+        private static void OpenDoor(GameObject doorGo)
+        {
+            try
+            {
+                if (doorGo != null)
+                {
+                    // Способ 1: SendMessage - найдет метод Open у любых компонентов
+                    doorGo.SendMessage("Open", SendMessageOptions.DontRequireReceiver);
+                    
+                    // Способ 2: Прямой вызов через reflection, если есть компонент Door
+                    Door door = doorGo.GetComponent<Door>();
+                    if (door != null)
+                    {
+                        System.Reflection.MethodInfo openMethod = door.GetType().GetMethod("Open");
+                        if (openMethod != null)
+                            openMethod.Invoke(door, null);
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        // Пытается найти дверь на пути Null и открыть её
+        private static void TryOpenDoorOnPath(Vector3 from, Vector3 to)
+        {
+            try
+            {
+                Vector3 doorPos = Vector3.zero;
+                if (IsDoorInPath(from, to, out doorPos))
+                {
+                    // Нашли дверь - пытаемся открыть
+                    // ИщемCollider дверей в радиусе 5 юнитов
+                    Collider[] hits = Physics.OverlapSphere(doorPos, 5f);
+                    foreach (var hit in hits)
+                    {
+                        if (hit.name.Contains("Door") || hit.name.Contains("door"))
+                        {
+                            OpenDoor(hit.gameObject);
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
+        }        return false;
         }
 
         private static void UpdateNull(float dt)

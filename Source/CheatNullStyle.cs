@@ -1229,10 +1229,12 @@ namespace OpenCodeCheats
                 {
                     native.enabled = false;
                 }
-                mouthDriver.Bind(img, frames, mouthOriginalSprite, native);
+                float[] envelope = BuildVoiceEnvelope(baldiClip);
+                mouthDriver.Bind(img, frames, mouthOriginalSprite, native, envelope);
                 Debug.Log("[NullStyle] mouth frames: " + frames.Length +
-                    ", image: " + img.name + ", sprite: " +
-                    (mouthOriginalSprite == null ? "null" : mouthOriginalSprite.name));
+                    ", image: " + img.name + ", envelope: " +
+                    (envelope == null ? "none" : envelope.Length.ToString()) +
+                    ", sprite: " + (mouthOriginalSprite == null ? "null" : mouthOriginalSprite.name));
             }
             catch (Exception)
             {
@@ -1250,6 +1252,66 @@ namespace OpenCodeCheats
             }
             catch (Exception)
             {
+            }
+        }
+
+        // Громкость голоса по кадрам 60 Гц: рот открывается на громких слогах
+        // и закрывается в паузах, поэтому анимация идёт в такт озвучке.
+        private static float[] BuildVoiceEnvelope(AudioClip clip)
+        {
+            try
+            {
+                if (clip == null || clip.samples <= 0 || clip.channels <= 0)
+                {
+                    return null;
+                }
+                int channels = clip.channels;
+                float[] data = new float[clip.samples * channels];
+                if (!clip.GetData(data, 0))
+                {
+                    return null;
+                }
+                int perFrame = Mathf.Max(1, clip.frequency / 60);
+                int count = (clip.samples + perFrame - 1) / perFrame;
+                float[] env = new float[count];
+                float max = 0.0001f;
+                int pos = 0;
+                for (int f = 0; f < count; f++)
+                {
+                    int n = Mathf.Min(perFrame, clip.samples - f * perFrame);
+                    if (n <= 0)
+                    {
+                        break;
+                    }
+                    double sum = 0.0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float s = 0f;
+                        for (int c = 0; c < channels; c++)
+                        {
+                            s += data[pos + i * channels + c];
+                        }
+                        s /= channels;
+                        sum += s * s;
+                    }
+                    pos += n * channels;
+                    float rms = (float)Math.Sqrt(sum / n);
+                    env[f] = rms;
+                    if (rms > max)
+                    {
+                        max = rms;
+                    }
+                }
+                for (int i = 0; i < env.Length; i++)
+                {
+                    float v = (float)Math.Pow(env[i] / max, 0.5) * 1.25f;
+                    env[i] = v > 1f ? 1f : v;
+                }
+                return env;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -4143,22 +4205,25 @@ namespace OpenCodeCheats
         private Sprite[] frames;
         private Sprite original;
         private Animator nativeAnimator;
+        private float[] envelope;
         private int index;
         private float time;
         private bool running;
 
-        public void Bind(Image img, Sprite[] fr, Sprite originalSprite, Animator native)
+        public void Bind(Image img, Sprite[] fr, Sprite originalSprite, Animator native, float[] env)
         {
             image = img;
             frames = fr;
             original = originalSprite;
             nativeAnimator = native;
-            index = 0;
+            envelope = env;
+            index = -1;
             time = 0f;
             running = img != null && fr != null && fr.Length > 0;
             if (running)
             {
                 image.sprite = frames[0];
+                index = 0;
                 enabled = true;
             }
         }
@@ -4198,11 +4263,18 @@ namespace OpenCodeCheats
                 return;
             }
             time += Time.deltaTime;
-            if (time >= ClipLength)
+            int i;
+            int step = (int)(time / FrameTime);
+            if (envelope != null && step >= 0 && step < envelope.Length)
             {
-                time %= ClipLength;
+                // Кадры идут от закрытого рта к открытому: громкость → кадр.
+                i = (int)(envelope[step] * (frames.Length - 1) + 0.5f);
             }
-            int i = (int)(time / FrameTime);
+            else
+            {
+                // Резерв без конверта: обычный цикл клипа.
+                i = (int)((time % ClipLength) / FrameTime);
+            }
             if (i < 0)
             {
                 i = 0;

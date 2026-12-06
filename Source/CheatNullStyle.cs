@@ -139,6 +139,7 @@ namespace OpenCodeCheats
         private static readonly List<bool> npcWasActive = new List<bool>();
         private static float npcScanTimer;
         private static readonly List<Notebook> notebookRefs = new List<Notebook>();
+        private static readonly List<Notebook> extraNotebooks = new List<Notebook>();
         private static readonly List<bool> notebookWasCollected = new List<bool>();
         private static readonly List<bool> notebookWasHidden = new List<bool>();
 
@@ -408,6 +409,7 @@ namespace OpenCodeCheats
 
             StopVoice();
             StopMusic();
+            RemoveExtraNotebooks();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
             RestoreNpcs();
@@ -519,6 +521,7 @@ namespace OpenCodeCheats
                         HideNpcs();
                         SetLightsOff(true);
                         ResetNotebooks();
+                        AddExtraNotebooks();
                         SpawnNull();
                         phase = Phase.Chase;
                         timer = 0f;
@@ -599,6 +602,7 @@ namespace OpenCodeCheats
             StopMusic();
             if (sameWorld)
             {
+                RemoveExtraNotebooks();
                 RestoreNotebooksSnapshot();
                 RestoreManagerSnapshot();
                 RestoreNpcs();
@@ -1053,6 +1057,7 @@ namespace OpenCodeCheats
             notebookRefs.Clear();
             notebookWasCollected.Clear();
             notebookWasHidden.Clear();
+            extraNotebooks.Clear();
             ec = null;
             player = null;
             manager = null;
@@ -2530,12 +2535,205 @@ namespace OpenCodeCheats
             }
         }
 
+        // Сколько тетрадей должно быть в Null Style на каждом уровне.
+        private static int DesiredNotebookCount()
+        {
+            int level = 1;
+            try
+            {
+                if (manager != null)
+                {
+                    level = manager.CurrentLevel;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            switch (level)
+            {
+                case 1:
+                    return 10;
+                case 2:
+                    return 13;
+                case 3:
+                    return 15;
+                case 4:
+                    return 17;
+                default:
+                    return level <= 1 ? 10 : 20;
+            }
+        }
+
+        // Добавляет недостающие тетради (клоны обычной), чтобы на уровне их стало
+        // 10/13/15/17/20 в зависимости от номера уровня.
+        private static void AddExtraNotebooks()
+        {
+            try
+            {
+                if (ec == null || ec.notebooks == null || ec.notebooks.Count == 0 || manager == null)
+                {
+                    return;
+                }
+                int target = DesiredNotebookCount();
+                int extra = target - ec.notebookTotal;
+                if (extra <= 0)
+                {
+                    return;
+                }
+
+                Notebook template = null;
+                for (int i = 0; i < ec.notebooks.Count; i++)
+                {
+                    if (ec.notebooks[i] != null)
+                    {
+                        template = ec.notebooks[i];
+                        break;
+                    }
+                }
+                if (template == null)
+                {
+                    return;
+                }
+
+                HashSet<Cell> usedCells = new HashSet<Cell>();
+                for (int n = 0; n < extra; n++)
+                {
+                    Cell cell = null;
+                    for (int attempt = 0; attempt < 20 && cell == null; attempt++)
+                    {
+                        try
+                        {
+                            Cell candidate = ec.RandomCell(false, false, true);
+                            if (candidate != null && candidate.IsEntitySafeCell &&
+                                !usedCells.Contains(candidate))
+                            {
+                                cell = candidate;
+                            }
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+                    if (cell == null)
+                    {
+                        continue;
+                    }
+                    usedCells.Add(cell);
+
+                    GameObject go = UnityEngine.Object.Instantiate(template.gameObject) as GameObject;
+                    if (go == null)
+                    {
+                        continue;
+                    }
+                    go.name = "OpenCodeCheats_ExtraNotebook";
+                    go.hideFlags = HideFlags.DontSave;
+                    Notebook nb = go.GetComponent<Notebook>();
+                    if (nb == null)
+                    {
+                        UnityEngine.Object.Destroy(go);
+                        continue;
+                    }
+
+                    Vector3 pos = cell.CenterWorldPosition;
+                    pos.y = template.transform.position.y;
+                    go.transform.position = pos;
+                    go.transform.rotation = template.transform.rotation;
+
+                    nb.icon = null;
+                    SetNotebookCollected(nb, false);
+                    nb.Hide(false);
+
+                    // Отключаем унаследованную активити и даём свою,
+                    // чтобы сбор клона не открывал оригинальную тетрадь.
+                    if (nb.activity != null && nb.activity.gameObject == go)
+                    {
+                        nb.activity.enabled = false;
+                    }
+                    NoActivity act = go.AddComponent<NoActivity>();
+                    SetActivityField(act, "notebook", nb);
+                    SetActivityField(act, "bonusMode", false);
+                    SetActivityField(act, "completed", false);
+                    SetActivityField(act, "correct", false);
+                    SetActivityField(act, "powered", false);
+                    // Отключаем: Start()/Update() активити не нужны, только Completed().
+                    act.enabled = false;
+                    nb.activity = act;
+
+                    ec.AddNotebook(nb);
+                    manager.AddNotebookTotal(1);
+                    extraNotebooks.Add(nb);
+                }
+
+                UpdateHud(manager.FoundNotebooks, ec.notebookTotal);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void SetActivityField(Activity act, string name, object value)
+        {
+            try
+            {
+                FieldInfo f = typeof(Activity).GetField(name,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null)
+                {
+                    f.SetValue(act, value);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void RemoveExtraNotebooks()
+        {
+            for (int i = 0; i < extraNotebooks.Count; i++)
+            {
+                Notebook nb = extraNotebooks[i];
+                if (nb == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    if (ec != null && ec.notebooks != null)
+                    {
+                        ec.notebooks.Remove(nb);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+                try
+                {
+                    UnityEngine.Object.Destroy(nb.gameObject);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            extraNotebooks.Clear();
+        }
+
         private static void RestoreManagerSnapshot()
         {
             SetManagerInt("foundNotebooks", savedFoundNotebooks);
             SetManagerInt("missedNotebooks", savedMissedNotebooks);
             SetManagerBool("allNotebooksFound", savedAllNotebooksFound);
             SetManagerFloat("notebookAngerVal", savedNotebookAngerVal);
+            // Возвращаем общее число тетрадей уровня (оно менялось при добавлении лишних).
+            try
+            {
+                if (ec != null && savedNotebookTotal > 0)
+                {
+                    ec.notebookTotal = savedNotebookTotal;
+                }
+            }
+            catch (Exception)
+            {
+            }
             UpdateHud(savedFoundNotebooks, savedNotebookTotal);
         }
 
@@ -2577,6 +2775,7 @@ namespace OpenCodeCheats
 
             // Возвращаем состояние тетрадей, которое было ДО Null Style
             // (например, было собрано 2 из 4 — снова будет 2).
+            RemoveExtraNotebooks();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
 

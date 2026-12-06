@@ -4725,14 +4725,22 @@ namespace OpenCodeCheats
             float feetY = GetPlayerFeetY();
             Vector3 behind = p - player.transform.forward * 14f;
             Cell cell = ec.CellFromPosition(behind);
-            if (cell == null || !cell.IsEntitySafeCell)
+            if (cell == null || !cell.IsEntitySafeCell || !IsPositionReachable(cell.CenterWorldPosition))
             {
-                try
+                cell = null;
+                for (int attempt = 0; attempt < 20 && cell == null; attempt++)
                 {
-                    cell = ec.RandomCell(false, false, true);
-                }
-                catch (Exception)
-                {
+                    try
+                    {
+                        Cell cand = ec.RandomCell(false, false, true);
+                        if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                        {
+                            cell = cand;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
             if (cell != null)
@@ -4783,6 +4791,35 @@ namespace OpenCodeCheats
             }
             catch (Exception)
             {
+            }
+        }
+
+        // Достижима ли точка от игрока по NavMesh (не за школой и не на
+        // изолированном участке карты).
+        private static bool IsPositionReachable(Vector3 pos)
+        {
+            try
+            {
+                if (player == null)
+                {
+                    return true;
+                }
+                NavMeshHit hit;
+                if (!NavMesh.SamplePosition(pos, out hit, 8f, NavMesh.AllAreas))
+                {
+                    return false;
+                }
+                NavMeshPath path = new NavMeshPath();
+                if (!NavMesh.CalculatePath(player.transform.position, hit.position,
+                    NavMesh.AllAreas, path))
+                {
+                    return false;
+                }
+                return path.status == NavMeshPathStatus.PathComplete;
+            }
+            catch (Exception)
+            {
+                return true;
             }
         }
 
@@ -4903,16 +4940,31 @@ namespace OpenCodeCheats
                     (nullObject.transform.position - nullSearchPos).sqrMagnitude < 4f)
                 {
                     Cell c = null;
-                    try
+                    for (int attempt = 0; attempt < 12 && c == null; attempt++)
                     {
-                        c = ec.RandomCell(false, false, true);
-                    }
-                    catch (Exception)
-                    {
+                        try
+                        {
+                            Cell cand = ec.RandomCell(false, false, true);
+                            // Только клетки, до которых реально можно дойти
+                            // от игрока: иначе Null оказывается за школой.
+                            if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                            {
+                                c = cand;
+                            }
+                        }
+                        catch (Exception)
+                        {
+                        }
                     }
                     if (c != null)
                     {
                         nullSearchPos = c.CenterWorldPosition;
+                        nullSearchPos.y = GetPlayerFeetY();
+                        nullHasSearchPos = true;
+                    }
+                    else if (!nullHasSearchPos)
+                    {
+                        nullSearchPos = playerPos;
                         nullSearchPos.y = GetPlayerFeetY();
                         nullHasSearchPos = true;
                     }
@@ -5201,14 +5253,23 @@ namespace OpenCodeCheats
             Vector3 p = player.transform.position;
             Vector3 away = p - player.transform.forward * 18f;
             Cell nullCell = ec.CellFromPosition(away);
-            if (nullCell == null || !nullCell.IsEntitySafeCell)
+            if (nullCell == null || !nullCell.IsEntitySafeCell ||
+                !IsPositionReachable(nullCell.CenterWorldPosition))
             {
-                try
+                nullCell = null;
+                for (int attempt = 0; attempt < 20 && nullCell == null; attempt++)
                 {
-                    nullCell = ec.RandomCell(false, false, true);
-                }
-                catch (Exception)
-                {
+                    try
+                    {
+                        Cell cand = ec.RandomCell(false, false, true);
+                        if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                        {
+                            nullCell = cand;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
             Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;

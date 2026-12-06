@@ -126,6 +126,10 @@ namespace OpenCodeCheats
         private static float nullVoiceEndTime;
         private static float baldiVoiceAt;
         private static float mouthTimer;
+        private static float mouthProbeTime;
+        private static Sprite mouthProbeSprite;
+        private static bool mouthAnimatorOk;
+        private static bool mouthManual;
         private static Animator tvMouthAnimator;
         private static Sprite[] tvSpeechFrames;
         private static Sprite mouthOriginalSprite;
@@ -352,6 +356,10 @@ namespace OpenCodeCheats
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
             mouthTimer = 0f;
+            mouthProbeTime = 0f;
+            mouthProbeSprite = null;
+            mouthAnimatorOk = false;
+            mouthManual = false;
             tvMouthAnimator = null;
             mouthOriginalSprite = null;
             baldi = null;
@@ -1068,6 +1076,10 @@ namespace OpenCodeCheats
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
             mouthTimer = 0f;
+            mouthProbeTime = 0f;
+            mouthProbeSprite = null;
+            mouthAnimatorOk = false;
+            mouthManual = false;
             tvMouthAnimator = null;
             mouthOriginalSprite = null;
         }
@@ -1164,9 +1176,31 @@ namespace OpenCodeCheats
             // Прямо включаем состояние рта на аниматоре изображения Балди.
             SetBaldiImageVisible(true);
             PlayTvMouth();
-            StartMouthAnimation();
+            BeginMouth();
         }
 
+        private static void BeginMouth()
+        {
+            mouthAnimatorOk = false;
+            mouthManual = false;
+            mouthProbeTime = 0.9f;
+            mouthProbeSprite = null;
+            mouthTimer = 0f;
+            try
+            {
+                Image img = GetBaldiImage();
+                if (img != null)
+                {
+                    mouthProbeSprite = img.sprite;
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Резервный режим: если родной Animator ТВ почему-то не двигает рот,
+        // вручную переключаем кадры BaldiTVSpeech_Sheet_*.
         private static void StartMouthAnimation()
         {
             try
@@ -1174,6 +1208,8 @@ namespace OpenCodeCheats
                 Sprite[] frames = GetTvSpeechFrames();
                 if (frames == null || frames.Length < 2)
                 {
+                    // Нечего показывать — остаёмся на родном аниматоре.
+                    mouthManual = true;
                     Debug.Log("[NullStyle] mouth frames not found: " + (frames == null ? -1 : frames.Length));
                     return;
                 }
@@ -1480,29 +1516,34 @@ namespace OpenCodeCheats
 
         private static void DriveMouth(float dt)
         {
-            mouthTimer -= dt;
-            if (mouthTimer > 0f)
-            {
-                return;
-            }
-            mouthTimer = 0.5f;
-            Animator anim = GetTvAnimator();
-            if (anim == null)
+            // Родной аниматор уже двигает рот — не вмешиваемся.
+            if (mouthAnimatorOk || mouthManual)
             {
                 return;
             }
             try
             {
-                // Если клип не зациклен и успел закончиться — перезапускаем.
-                AnimatorStateInfo st = anim.GetCurrentAnimatorStateInfo(0);
-                if (!st.IsName("BaldiTVSpeak") || st.normalizedTime >= 1f && !st.loop)
+                Image img = GetBaldiImage();
+                if (img != null && img.sprite != null && img.sprite != mouthProbeSprite)
                 {
-                    anim.Play("BaldiTVSpeak", -1, 0f);
+                    mouthAnimatorOk = true;
+                    Debug.Log("[NullStyle] mouth: native animator is animating");
+                    return;
                 }
             }
             catch (Exception)
             {
             }
+
+            mouthProbeTime -= dt;
+            if (mouthProbeTime > 0f)
+            {
+                return;
+            }
+
+            // За 0.9 с спрайт ни разу не сменился — включаем ручную анимацию.
+            mouthManual = true;
+            StartMouthAnimation();
         }
 
         private static void StopMouth()
@@ -1970,6 +2011,10 @@ namespace OpenCodeCheats
 
             voicePaused = false;
             mouthTimer = 0f;
+            mouthProbeTime = 0f;
+            mouthProbeSprite = null;
+            mouthAnimatorOk = false;
+            mouthManual = false;
             StopMouthAnimation();
             if (mouthDriver != null)
             {

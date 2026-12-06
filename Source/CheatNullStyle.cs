@@ -55,6 +55,7 @@ namespace OpenCodeCheats
         private const int PatGradient = 11;
         private const int PatFlashBlack = 12;
         private const int PatFace = 13;
+        private const int PatNullFace = 14;
 
         private struct Screamer
         {
@@ -108,6 +109,8 @@ namespace OpenCodeCheats
         private static float nullSearchTimer;
         private static float nullChaseTimer;
         private static bool nullHasSearchPos;
+        private static float nullStuckTimer;
+        private static Vector3 nullLastCheckPos;
         private static SpriteRenderer nullBody;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -128,6 +131,7 @@ namespace OpenCodeCheats
         private static SoundObject baldiAnnounceSound;
         private static SoundObject nullSoundObject;
         private static Sprite nullSprite;
+        private static Texture2D nullSpriteTexture;
         private static Texture2D flashTexture;
         private static Texture2D noiseTexture;
         private static Texture2D circleTexture;
@@ -825,6 +829,10 @@ namespace OpenCodeCheats
                     DrawScaryFace(sx, sy, s.ColorA, s.ColorB, alpha, t);
                     break;
 
+                case PatNullFace:
+                    DrawNullJumpscare(sx, sy, s.ColorA, s.ColorB, alpha, t);
+                    break;
+
                 default:
                     Fill(full, s.ColorA, alpha);
                     break;
@@ -882,6 +890,50 @@ namespace OpenCodeCheats
                 float ry = sy + Rand() * h;
                 float rh = (0.004f + Rand() * 0.02f) * h;
                 Fill(new Rect(sx + Rand() * w * 0.3f, ry, w * (0.2f + Rand() * 0.8f), rh),
+                    i % 2 == 0 ? new Color(0.9f, 0f, 0f) : Color.black, alpha * (0.2f + Rand() * 0.4f));
+            }
+        }
+
+        // Скример «Null стоит перед тобой»: его спрайт крупным планом, тряска, кровь.
+        private static void DrawNullJumpscare(float sx, float sy, Color dark, Color pale, float alpha, float t)
+        {
+            float w = Screen.width;
+            float h = Screen.height;
+
+            Fill(new Rect(sx, sy, w, h), Color.black, alpha);
+
+            float strobe = Mathf.Abs(Mathf.Sin(t * 42f));
+            Fill(new Rect(sx, sy, w, h), new Color(0.45f, 0f, 0f), alpha * (0.15f + strobe * 0.35f));
+
+            if (nullSpriteTexture != null)
+            {
+                float grow = 0.8f + t * 0.9f;
+                float dh = h * grow;
+                float dw = dh * nullSpriteTexture.width / (float)nullSpriteTexture.height;
+                float jx = (Rand() * 2f - 1f) * w * 0.02f;
+                float jy = (Rand() * 2f - 1f) * h * 0.02f;
+                Rect r = new Rect(sx + (w - dw) * 0.5f + jx, sy + (h - dh) * 0.5f + jy, dw, dh);
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(r, nullSpriteTexture, ScaleMode.StretchToFill, true);
+                GUI.color = Color.white;
+            }
+            else
+            {
+                DrawScaryFace(sx, sy, dark, pale, alpha, t);
+            }
+
+            // Кровавые подтёки и рваные помехи поверх.
+            for (int i = 0; i < 12; i++)
+            {
+                float x = (i + 0.5f) / 12f * w + sx;
+                float len = (0.1f + Hash01(i * 7 + 3) * 0.6f) * h * Mathf.Clamp01(t * 2.5f);
+                float bw = (0.004f + Hash01(i * 3 + 5) * 0.012f) * w;
+                Fill(new Rect(x, sy, bw, len), new Color(0.5f, 0f, 0f), alpha * 0.8f);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Fill(new Rect(sx + Rand() * w * 0.3f, sy + Rand() * h,
+                    w * (0.2f + Rand() * 0.8f), (0.004f + Rand() * 0.02f) * h),
                     i % 2 == 0 ? new Color(0.9f, 0f, 0f) : Color.black, alpha * (0.2f + Rand() * 0.4f));
             }
         }
@@ -4623,6 +4675,8 @@ namespace OpenCodeCheats
             nullSearchTimer = 0f;
             nullChaseTimer = 0f;
             nullHasSearchPos = false;
+            nullStuckTimer = 0f;
+            nullLastCheckPos = spawn;
         }
 
         private static GameObject MakePart(Transform parent, PrimitiveType type, Vector3 localPos,
@@ -4864,6 +4918,28 @@ namespace OpenCodeCheats
                     }
                     nullSearchTimer = 7f + Rand() * 6f;
                 }
+
+                // Если Null застрял (закрытая дверь, изолированный участок
+                // NavMesh) — ведём его к игроку, как это делает Балди.
+                Vector3 np = nullObject.transform.position;
+                if ((np - nullLastCheckPos).sqrMagnitude < 0.04f)
+                {
+                    nullStuckTimer += dt;
+                }
+                else
+                {
+                    nullStuckTimer = 0f;
+                    nullLastCheckPos = np;
+                }
+                if (nullStuckTimer > 3f)
+                {
+                    nullSearchPos = playerPos;
+                    nullSearchPos.y = GetPlayerFeetY();
+                    nullHasSearchPos = true;
+                    nullSearchTimer = 5f;
+                    nullStuckTimer = 0f;
+                }
+
                 target = nullHasSearchPos ? nullSearchPos : playerPos;
             }
 
@@ -4931,7 +5007,13 @@ namespace OpenCodeCheats
             }
 
             catchCooldown = CatchCooldownTime;
-            StartBattle();
+            // Без боя: жёсткий скример с Null, он забирает 4 тетради
+            // и отправляет игрока к лифту.
+            StartScreamer(true);
+            CheatUI.Notify("NULL поймал: -4 тетради, телепорт к лифту", CheatUI.Danger);
+            TeleportPlayerToElevator();
+            StealNotebooks(4);
+            RelocateNull();
         }
 
         // ------------------------------------------------------------ battle
@@ -5137,6 +5219,8 @@ namespace OpenCodeCheats
             nullHasSearchPos = false;
             nullSearchTimer = 0f;
             nullChaseTimer = 0f;
+            nullStuckTimer = 0f;
+            nullLastCheckPos = nullPos;
             heardTimer = 0f;
             if (nullAgent != null)
             {
@@ -5214,13 +5298,24 @@ namespace OpenCodeCheats
             int idx = -1;
             if (scary)
             {
-                // Ищем самый жёсткий вариант с лицом.
+                // Сначала ищем скример с самим Нуллом, потом с лицом.
                 for (int i = 0; i < screamers.Length; i++)
                 {
-                    if (screamers[i].Pattern == PatFace)
+                    if (screamers[i].Pattern == PatNullFace)
                     {
                         idx = i;
                         break;
+                    }
+                }
+                if (idx < 0)
+                {
+                    for (int i = 0; i < screamers.Length; i++)
+                    {
+                        if (screamers[i].Pattern == PatFace)
+                        {
+                            idx = i;
+                            break;
+                        }
                     }
                 }
             }
@@ -5288,6 +5383,8 @@ namespace OpenCodeCheats
             AddScreamer(l, "Финал", new Color(1f, 0f, 0f), new Color(0f, 0f, 0f), PatFlashBlack, 1.1f, 10f, "Я НАШЁЛ ВАС");
             // Самый жёсткий: огромное лицо, тряска 20.
             AddScreamer(l, "ЛИЦО", new Color(0.02f, 0f, 0f), new Color(0.93f, 0.9f, 0.86f), PatFace, 1.35f, 20f, null);
+            // Собственно Null крупным планом.
+            AddScreamer(l, "NULL БЛИЗКО", new Color(0.02f, 0f, 0f), new Color(0.9f, 0.1f, 0.1f), PatNullFace, 1.5f, 22f, null);
 
             return l.ToArray();
         }
@@ -5515,7 +5612,8 @@ namespace OpenCodeCheats
                 }
                 texture.filterMode = FilterMode.Bilinear;
                 texture.wrapMode = TextureWrapMode.Clamp;
-                // Высота Null ~5 юнитов — как у обычных NPC, чтобы не был крошечным.
+                nullSpriteTexture = texture;
+                // Высота Null ~5 юнитов (потом ещё увеличивается в SpawnNull).
                 float ppu = Mathf.Max(1f, texture.height / 5f);
                 return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
                     new Vector2(0.5f, 0f), ppu);

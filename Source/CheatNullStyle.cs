@@ -124,6 +124,7 @@ namespace OpenCodeCheats
         private static float voiceEndTime;
         private static float nullVoiceEndTime;
         private static float baldiVoiceAt;
+        private static float mouthTimer;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -345,6 +346,7 @@ namespace OpenCodeCheats
             voiceEndTime = 0f;
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
+            mouthTimer = 0f;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
@@ -443,6 +445,7 @@ namespace OpenCodeCheats
                         {
                             PlayBaldiAnnouncement();
                             baldiAudioStarted = true;
+                            mouthTimer = 0f;
                             voiceEndTime = timer + (baldiClip == null ? NoVoiceFreezeTime : baldiClip.length) + 0.2f;
                         }
                         break;
@@ -450,9 +453,12 @@ namespace OpenCodeCheats
 
                     if (!nullStarted)
                     {
+                        // Держим рот ТВ в состоянии речи, пока звучит фраза.
+                        DriveMouth(dt);
                         // После окончания речи Балди подключаем голос Нулла.
                         if (timer >= voiceEndTime)
                         {
+                            StopMouth();
                             StartNullVoice();
                         }
                         break;
@@ -1054,6 +1060,7 @@ namespace OpenCodeCheats
             voiceEndTime = 0f;
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
+            mouthTimer = 0f;
         }
 
         // ------------------------------------------------------------ voice
@@ -1102,6 +1109,8 @@ namespace OpenCodeCheats
                     UnityEngine.Object.Destroy(baldiSoundObject);
                 }
                 baldiSoundObject = MakeVoiceSound(clip, true);
+                // Сбрасываем возможную «зависшую» очередь ТВ, затем запускаем анонс.
+                try { tv.ReInit(); } catch (Exception) { }
                 tv.AnnounceEvent(baldiSoundObject);
                 MuteTvAudio();
             }
@@ -1141,6 +1150,75 @@ namespace OpenCodeCheats
             catch (Exception)
             {
                 PlayBaldiFallback(baldiClip);
+            }
+
+            // Прямо включаем состояние рта на аниматоре ТВ.
+            Animator anim = GetTvAnimator();
+            if (anim != null)
+            {
+                try
+                {
+                    anim.SetBool("Active", true);
+                    anim.Play("BaldiTVSpeak", -1, 0f);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static Animator GetTvAnimator()
+        {
+            try
+            {
+                BaldiTV tv = GetBaldiTv();
+                if (tv == null)
+                {
+                    return null;
+                }
+                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiTvAnimator",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null ? null : f.GetValue(tv) as Animator;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void DriveMouth(float dt)
+        {
+            mouthTimer -= dt;
+            if (mouthTimer > 0f)
+            {
+                return;
+            }
+            mouthTimer = 0.22f;
+            Animator anim = GetTvAnimator();
+            if (anim != null)
+            {
+                try
+                {
+                    anim.Play("BaldiTVSpeak", -1, 0f);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static void StopMouth()
+        {
+            Animator anim = GetTvAnimator();
+            if (anim != null)
+            {
+                try
+                {
+                    anim.Play("BaldiTV_Idle", -1, 0f);
+                }
+                catch (Exception)
+                {
+                }
             }
         }
 
@@ -1602,6 +1680,7 @@ namespace OpenCodeCheats
             }
 
             voicePaused = false;
+            mouthTimer = 0f;
         }
 
         private static void StopMusic()

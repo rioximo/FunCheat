@@ -103,6 +103,7 @@ namespace OpenCodeCheats
         private static AudioClip nullClip;
         private static AudioClip musicClip;
         private static SoundObject baldiSoundObject;
+        private static SoundObject baldiAnnounceSound;
         private static SoundObject nullSoundObject;
         private static Sprite nullSprite;
         private static Texture2D flashTexture;
@@ -355,6 +356,7 @@ namespace OpenCodeCheats
             nullSource = null;
             musicSource = null;
             baldiSoundObject = null;
+            baldiAnnounceSound = null;
 
             SnapshotWorld();
             StopActiveEvents();
@@ -1099,7 +1101,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(baldiSoundObject);
                 }
-                baldiSoundObject = MakeVoiceSound(clip);
+                baldiSoundObject = MakeVoiceSound(clip, true);
                 tv.AnnounceEvent(baldiSoundObject);
                 MuteTvAudio();
             }
@@ -1123,7 +1125,13 @@ namespace OpenCodeCheats
                 AudioManager audMan = GetEnvironmentAudioManager();
                 if (audMan != null)
                 {
-                    audMan.PlaySingle(baldiSoundObject);
+                    if (baldiAnnounceSound != null)
+                    {
+                        UnityEngine.Object.Destroy(baldiAnnounceSound);
+                    }
+                    // Отдельный SoundObject без анимации: это не ТВ-аниматор.
+                    baldiAnnounceSound = MakeVoiceSound(baldiClip, false);
+                    audMan.PlaySingle(baldiAnnounceSound);
                 }
                 else
                 {
@@ -1147,7 +1155,7 @@ namespace OpenCodeCheats
             LoadNullClip();
         }
 
-        private static SoundObject MakeVoiceSound(AudioClip clip)
+        private static SoundObject MakeVoiceSound(AudioClip clip, bool animate)
         {
             SoundObject so = ScriptableObject.CreateInstance<SoundObject>();
             so.soundClip = clip;
@@ -1155,6 +1163,8 @@ namespace OpenCodeCheats
             so.subtitle = false;
             so.volumeMultiplier = 1f;
             so.addToMemory = false;
+            // Для ТВ: включает Animator-анимацию рта в AudioManagerAnimator.
+            so.hasAnimation = animate;
 
             // Берём маршрутизацию (mixer group / тип звука) у настоящей озвучки ивента,
             // чтобы голос звучал как остальные озвучки.
@@ -1246,7 +1256,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(nullSoundObject);
                 }
-                nullSoundObject = MakeVoiceSound(nullClip);
+                nullSoundObject = MakeVoiceSound(nullClip, false);
                 AudioManager audMan = GetEnvironmentAudioManager();
                 if (audMan != null)
                 {
@@ -1579,6 +1589,17 @@ namespace OpenCodeCheats
                 }
                 baldiSoundObject = null;
             }
+            if (baldiAnnounceSound != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(baldiAnnounceSound);
+                }
+                catch (Exception)
+                {
+                }
+                baldiAnnounceSound = null;
+            }
 
             voicePaused = false;
         }
@@ -1662,7 +1683,8 @@ namespace OpenCodeCheats
             {
                 return baldiClip;
             }
-            return LoadVoiceResource(BaldiVoiceResource, ref baldiClip, "OpenCodeCheats_BaldiVoice");
+            // Имя клипа = имя Animator-состояния рта на BaldiTV ("BaldiTVSpeak").
+            return LoadVoiceResource(BaldiVoiceResource, ref baldiClip, "BaldiTVSpeak");
         }
 
         private static AudioClip LoadNullClip()

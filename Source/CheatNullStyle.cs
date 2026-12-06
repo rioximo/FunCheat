@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.UI;
 
 namespace OpenCodeCheats
 {
@@ -125,6 +126,10 @@ namespace OpenCodeCheats
         private static float nullVoiceEndTime;
         private static float baldiVoiceAt;
         private static float mouthTimer;
+        private static Animator tvMouthAnimator;
+        private static Sprite[] tvSpeechFrames;
+        private static Sprite mouthOriginalSprite;
+        private static CheatMouthDriver mouthDriver;
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
@@ -347,6 +352,8 @@ namespace OpenCodeCheats
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
             mouthTimer = 0f;
+            tvMouthAnimator = null;
+            mouthOriginalSprite = null;
             baldi = null;
             baldiSnapshot = false;
             baldiAnimators = null;
@@ -1061,6 +1068,8 @@ namespace OpenCodeCheats
             nullVoiceEndTime = 0f;
             baldiVoiceAt = 0f;
             mouthTimer = 0f;
+            tvMouthAnimator = null;
+            mouthOriginalSprite = null;
         }
 
         // ------------------------------------------------------------ voice
@@ -1152,23 +1161,176 @@ namespace OpenCodeCheats
                 PlayBaldiFallback(baldiClip);
             }
 
-            // Прямо включаем состояние рта на аниматоре ТВ.
-            Animator anim = GetTvAnimator();
-            if (anim != null)
+            // Прямо включаем состояние рта на аниматоре изображения Балди.
+            SetBaldiImageVisible(true);
+            PlayTvMouth();
+            StartMouthAnimation();
+        }
+
+        private static void StartMouthAnimation()
+        {
+            try
             {
-                try
+                Sprite[] frames = GetTvSpeechFrames();
+                if (frames == null || frames.Length < 2)
                 {
-                    anim.SetBool("Active", true);
-                    anim.Play("BaldiTVSpeak", -1, 0f);
+                    Debug.Log("[NullStyle] mouth frames not found: " + (frames == null ? -1 : frames.Length));
+                    return;
                 }
-                catch (Exception)
+                BaldiTV tv = GetBaldiTv();
+                if (tv == null)
                 {
+                    return;
                 }
+                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Image img = f == null ? null : f.GetValue(tv) as Image;
+                if (img == null)
+                {
+                    return;
+                }
+                if (mouthDriver == null)
+                {
+                    GameObject go = new GameObject("OpenCodeCheats_MouthDriver");
+                    go.hideFlags = HideFlags.HideAndDontSave;
+                    mouthDriver = go.AddComponent<CheatMouthDriver>();
+                }
+                if (mouthOriginalSprite == null)
+                {
+                    mouthOriginalSprite = img.sprite;
+                }
+                mouthDriver.Bind(img, frames, mouthOriginalSprite);
+                Debug.Log("[NullStyle] mouth frames: " + frames.Length +
+                    ", image: " + img.name + ", sprite: " +
+                    (mouthOriginalSprite == null ? "null" : mouthOriginalSprite.name));
+            }
+            catch (Exception)
+            {
             }
         }
 
+        private static void StopMouthAnimation()
+        {
+            try
+            {
+                if (mouthDriver != null)
+                {
+                    mouthDriver.Stop();
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static Sprite[] GetTvSpeechFrames()
+        {
+            if (tvSpeechFrames != null)
+            {
+                return tvSpeechFrames;
+            }
+            try
+            {
+                Sprite[] all = Resources.FindObjectsOfTypeAll<Sprite>();
+                List<Sprite> frames = new List<Sprite>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name != null &&
+                        all[i].name.StartsWith("BaldiTVSpeech_Sheet_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        frames.Add(all[i]);
+                    }
+                }
+                frames.Sort(delegate(Sprite a, Sprite b)
+                {
+                    return SpeechFrameIndex(a).CompareTo(SpeechFrameIndex(b));
+                });
+                tvSpeechFrames = frames.ToArray();
+            }
+            catch (Exception)
+            {
+                tvSpeechFrames = new Sprite[0];
+            }
+            return tvSpeechFrames;
+        }
+
+        private static int SpeechFrameIndex(Sprite sprite)
+        {
+            try
+            {
+                string n = sprite == null ? null : sprite.name;
+                if (n == null)
+                {
+                    return 0;
+                }
+                int i = n.LastIndexOf('_');
+                int v;
+                if (i >= 0 && int.TryParse(n.Substring(i + 1), out v))
+                {
+                    return v;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return 0;
+        }
+
+        private static void SetBaldiImageVisible(bool visible)
+        {
+            try
+            {
+                BaldiTV tv = GetBaldiTv();
+                if (tv == null)
+                {
+                    return;
+                }
+                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Image img = f == null ? null : f.GetValue(tv) as Image;
+                if (img != null)
+                {
+                    img.enabled = visible;
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void PlayTvMouth()
+        {
+            Animator anim = GetTvAnimator();
+            if (anim == null)
+            {
+                return;
+            }
+            try
+            {
+                if (!anim.enabled)
+                {
+                    anim.enabled = true;
+                }
+                if (anim.gameObject != null && !anim.gameObject.activeSelf)
+                {
+                    anim.gameObject.SetActive(true);
+                }
+                anim.Play("BaldiTVSpeak", -1, 0f);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Аниматор рта — это НЕ baldiTvAnimator (у него контроллер движения ТВ:
+        // BaldiTV_Up/Down/Idle). Рот анимирует отдельный Animator на объекте
+        // BaldiTVImage, чей контроллер содержит клип/состояние "BaldiTVSpeak".
         private static Animator GetTvAnimator()
         {
+            if (tvMouthAnimator != null)
+            {
+                return tvMouthAnimator;
+            }
             try
             {
                 BaldiTV tv = GetBaldiTv();
@@ -1176,13 +1338,115 @@ namespace OpenCodeCheats
                 {
                     return null;
                 }
-                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiTvAnimator",
+
+                // 1) Штатный путь игры: AudioManagerAnimator для ТВ знает свой Animator.
+                AudioManager tvAudio = GetTvAudioManager();
+                if (tvAudio != null)
+                {
+                    FieldInfo af = Compat.ResolveField(tvAudio.GetType(), "animator",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (af != null && typeof(Animator).IsAssignableFrom(af.FieldType))
+                    {
+                        Animator a = af.GetValue(tvAudio) as Animator;
+                        if (a != null && HasTvSpeakClip(a))
+                        {
+                            tvMouthAnimator = a;
+                            LogTvAnimator("audio", a);
+                            return a;
+                        }
+                    }
+                }
+
+                // 2) Аниматор прямо на изображении Балди.
+                FieldInfo imgField = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
                     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                return f == null ? null : f.GetValue(tv) as Animator;
+                Image img = imgField == null ? null : imgField.GetValue(tv) as Image;
+                if (img != null && img.gameObject != null)
+                {
+                    Animator a = img.gameObject.GetComponent<Animator>();
+                    if (a != null && HasTvSpeakClip(a))
+                    {
+                        tvMouthAnimator = a;
+                        LogTvAnimator("image", a);
+                        return a;
+                    }
+                    Animator[] under = img.gameObject.GetComponentsInChildren<Animator>(true);
+                    for (int i = 0; i < under.Length; i++)
+                    {
+                        if (under[i] != null && HasTvSpeakClip(under[i]))
+                        {
+                            tvMouthAnimator = under[i];
+                            LogTvAnimator("image-child", under[i]);
+                            return under[i];
+                        }
+                    }
+                }
+
+                // 3) Любой аниматор в иерархии ТВ с клипом речи.
+                Animator[] all = tv.GetComponentsInChildren<Animator>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && HasTvSpeakClip(all[i]))
+                    {
+                        tvMouthAnimator = all[i];
+                        LogTvAnimator("tv-hierarchy", all[i]);
+                        return all[i];
+                    }
+                }
             }
             catch (Exception)
             {
-                return null;
+            }
+            return null;
+        }
+
+        private static bool HasTvSpeakClip(Animator anim)
+        {
+            try
+            {
+                RuntimeAnimatorController c = anim.runtimeAnimatorController;
+                if (c == null || c.animationClips == null)
+                {
+                    return false;
+                }
+                AnimationClip[] clips = c.animationClips;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    if (clips[i] != null && clips[i].name != null &&
+                        clips[i].name.IndexOf("BaldiTVSpeak", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return false;
+        }
+
+        private static void LogTvAnimator(string where, Animator anim)
+        {
+            try
+            {
+                string clips = "";
+                RuntimeAnimatorController c = anim.runtimeAnimatorController;
+                if (c != null && c.animationClips != null)
+                {
+                    AnimationClip[] arr = c.animationClips;
+                    for (int i = 0; i < arr.Length; i++)
+                    {
+                        if (arr[i] != null)
+                        {
+                            clips += (clips.Length == 0 ? "" : ", ") + arr[i].name;
+                        }
+                    }
+                }
+                Debug.Log("[NullStyle] mouth animator (" + where + "): " + anim.name +
+                    " | clips: " + clips);
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -1193,33 +1457,30 @@ namespace OpenCodeCheats
             {
                 return;
             }
-            mouthTimer = 0.22f;
+            mouthTimer = 0.5f;
             Animator anim = GetTvAnimator();
-            if (anim != null)
+            if (anim == null)
             {
-                try
+                return;
+            }
+            try
+            {
+                // Если клип не зациклен и успел закончиться — перезапускаем.
+                AnimatorStateInfo st = anim.GetCurrentAnimatorStateInfo(0);
+                if (!st.IsName("BaldiTVSpeak") || st.normalizedTime >= 1f && !st.loop)
                 {
                     anim.Play("BaldiTVSpeak", -1, 0f);
                 }
-                catch (Exception)
-                {
-                }
+            }
+            catch (Exception)
+            {
             }
         }
 
         private static void StopMouth()
         {
-            Animator anim = GetTvAnimator();
-            if (anim != null)
-            {
-                try
-                {
-                    anim.Play("BaldiTV_Idle", -1, 0f);
-                }
-                catch (Exception)
-                {
-                }
-            }
+            StopMouthAnimation();
+            SetBaldiImageVisible(false);
         }
 
         private static void StartNullVoice()
@@ -1681,6 +1942,19 @@ namespace OpenCodeCheats
 
             voicePaused = false;
             mouthTimer = 0f;
+            StopMouthAnimation();
+            if (mouthDriver != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(mouthDriver.gameObject);
+                }
+                catch (Exception)
+                {
+                }
+                mouthDriver = null;
+            }
+            mouthOriginalSprite = null;
         }
 
         private static void StopMusic()
@@ -3801,6 +4075,77 @@ namespace OpenCodeCheats
             if (field != null)
             {
                 field.SetValue(baldi, value);
+            }
+        }
+    }
+
+    // Ручная анимация рта Балди на экране ТВ.
+    // Работает в LateUpdate, т.е. ПОСЛЕ Animator, поэтому гарантированно
+    // перекрывает спрайт, даже если аниматор ТВ не находит своё состояние.
+    internal sealed class CheatMouthDriver : MonoBehaviour
+    {
+        private Image image;
+        private Sprite[] frames;
+        private Sprite original;
+        private int index;
+        private float timer;
+        private bool running;
+
+        public void Bind(Image img, Sprite[] fr, Sprite originalSprite)
+        {
+            image = img;
+            frames = fr;
+            original = originalSprite;
+            index = 0;
+            timer = 0f;
+            running = img != null && fr != null && fr.Length > 0;
+            if (running)
+            {
+                if (image.sprite == null)
+                {
+                    image.sprite = frames[0];
+                }
+                enabled = true;
+            }
+        }
+
+        public void Stop()
+        {
+            running = false;
+            try
+            {
+                if (image != null && original != null)
+                {
+                    image.sprite = original;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            enabled = false;
+        }
+
+        private void LateUpdate()
+        {
+            if (!running || image == null || frames == null || frames.Length == 0)
+            {
+                return;
+            }
+            timer -= Time.unscaledDeltaTime;
+            if (timer > 0f)
+            {
+                return;
+            }
+            timer = 0.085f;
+            index++;
+            if (index >= frames.Length)
+            {
+                index = 0;
+            }
+            Sprite s = frames[index];
+            if (s != null)
+            {
+                image.sprite = s;
             }
         }
     }

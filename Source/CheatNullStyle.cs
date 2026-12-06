@@ -150,7 +150,7 @@ namespace OpenCodeCheats
         private static readonly List<bool> npcWasActive = new List<bool>();
         private static float npcScanTimer;
         private static readonly List<Notebook> notebookRefs = new List<Notebook>();
-        private static readonly List<Notebook> extraNotebooks = new List<Notebook>();
+        private static readonly List<GameObject> extraNotebookObjects = new List<GameObject>();
         private static readonly List<bool> notebookWasCollected = new List<bool>();
         private static readonly List<bool> notebookWasHidden = new List<bool>();
 
@@ -1085,7 +1085,7 @@ namespace OpenCodeCheats
             notebookRefs.Clear();
             notebookWasCollected.Clear();
             notebookWasHidden.Clear();
-            extraNotebooks.Clear();
+            extraNotebookObjects.Clear();
             ec = null;
             player = null;
             manager = null;
@@ -2659,7 +2659,7 @@ namespace OpenCodeCheats
                 {
                     return;
                 }
-                if (extraNotebooks.Count > 0)
+                if (extraNotebookObjects.Count > 0)
                 {
                     return;
                 }
@@ -2713,69 +2713,98 @@ namespace OpenCodeCheats
                     go.name = "OpenCodeCheats_ExtraNotebook";
                     go.hideFlags = HideFlags.DontSave;
                     // Штатная тетрадь может лежать внутри неактивной активности:
-                    // выносим клон в корень сцены и включаем, иначе он останется
-                    // неактивным (прозрачным и без коллайдера).
+                    // выносим клон в корень сцены и включаем.
                     go.transform.SetParent(null, true);
                     go.SetActive(true);
-                    Notebook nb = go.GetComponent<Notebook>();
-                    if (nb == null)
-                    {
-                        UnityEngine.Object.Destroy(go);
-                        continue;
-                    }
 
                     Vector3 pos = cell.CenterWorldPosition;
-                    pos.y = template.transform.position.y;
+                    float feet = GetPlayerFeetY();
+                    float y = template.transform.position.y;
+                    if (y < feet + 0.8f || y > feet + 4.5f)
+                    {
+                        y = feet + 2f;
+                    }
+                    pos.y = y;
                     go.transform.position = pos;
                     go.transform.rotation = template.transform.rotation;
 
-                    nb.icon = null;
-                    SetNotebookCollected(nb, false);
-                    nb.Hide(false);
-                    // Гарантируем видимость и кликабельность.
-                    try
+                    // Включаем всю иерархию, иначе отдельные части остаются невидимыми.
+                    Transform[] trs = go.GetComponentsInChildren<Transform>(true);
+                    for (int ti = 0; ti < trs.Length; ti++)
                     {
-                        SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>(true);
-                        if (sr != null)
+                        if (trs[ti] != null && !trs[ti].gameObject.activeSelf)
                         {
-                            sr.enabled = true;
-                            Color sc = sr.color;
-                            sc.a = 1f;
-                            sr.color = sc;
-                        }
-                        SphereCollider sphere = go.GetComponent<SphereCollider>();
-                        if (sphere != null)
-                        {
-                            sphere.enabled = true;
+                            trs[ti].gameObject.SetActive(true);
                         }
                     }
-                    catch (Exception)
+
+                    Notebook nb = go.GetComponent<Notebook>();
+                    SoundObject pickupSound = nb == null ? null : nb.audPickup;
+                    SpriteRenderer visual = go.GetComponentInChildren<SpriteRenderer>(true);
+                    if (visual != null)
                     {
+                        visual.enabled = true;
+                        Color sc = visual.color;
+                        sc.a = 1f;
+                        visual.color = sc;
+                        if (visual.sprite == null)
+                        {
+                            visual.sprite = FindNotebookSprite(template);
+                        }
                     }
 
-                    // Отключаем унаследованную активити и даём свою,
-                    // чтобы сбор клона не открывал оригинальную тетрадь.
-                    if (nb.activity != null && nb.activity.gameObject == go)
+                    // Анимация тетради: то же, что делает Notebook.Start().
+                    Animator anim = go.GetComponentInChildren<Animator>(true);
+                    if (anim != null)
                     {
-                        nb.activity.enabled = false;
+                        try
+                        {
+                            FieldInfo colorField = typeof(Notebook).GetField("color",
+                                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                            string[] colors = colorField == null ? null : colorField.GetValue(template) as string[];
+                            if (colors != null && colors.Length > 0)
+                            {
+                                string colorName = colors[UnityEngine.Random.Range(0, colors.Length)];
+                                anim.Play("NotebookAnim_" + colorName, -1, UnityEngine.Random.value);
+                            }
+                        }
+                        catch (Exception)
+                        {
+                        }
                     }
-                    NoActivity act = go.AddComponent<NoActivity>();
-                    SetActivityField(act, "notebook", nb);
-                    SetActivityField(act, "bonusMode", false);
-                    SetActivityField(act, "completed", false);
-                    SetActivityField(act, "correct", false);
-                    SetActivityField(act, "powered", false);
-                    // Отключаем: Start()/Update() активити не нужны, только Completed().
-                    act.enabled = false;
-                    nb.activity = act;
 
-                    ec.AddNotebook(nb);
-                    extraNotebooks.Add(nb);
+                    // Коллайдер для клика (ставим подбор на его объект).
+                    SphereCollider sphere = go.GetComponentInChildren<SphereCollider>(true);
+                    GameObject clickGo = sphere != null ? sphere.gameObject : go;
+                    if (sphere == null)
+                    {
+                        sphere = clickGo.AddComponent<SphereCollider>();
+                        sphere.radius = 0.6f;
+                        // Слой клика берём у корня тетради.
+                        clickGo.layer = go.layer;
+                    }
+                    sphere.enabled = true;
+
+                    CheatNotebookPickup pickup = clickGo.AddComponent<CheatNotebookPickup>();
+                    pickup.audPickup = pickupSound;
+                    pickup.audMan = GetEnvironmentAudioManager();
+                    pickup.visual = visual;
+                    pickup.fallbackSprite = visual != null ? visual.sprite : FindNotebookSprite(template);
+                    pickup.root = go;
+
+                    // Штатная тетрадь больше не нужна: клик обрабатываем сами.
+                    if (nb != null)
+                    {
+                        nb.enabled = false;
+                        UnityEngine.Object.Destroy(nb);
+                    }
+
+                    extraNotebookObjects.Add(go);
                 }
 
                 // Все штатные тетради спрятаны, поэтому общий счётчик =
-                // ровно число наших копий.
-                ec.notebookTotal = extraNotebooks.Count;
+                // ровно число наших тетрадей.
+                ec.notebookTotal = extraNotebookObjects.Count;
                 UpdateHud(manager.FoundNotebooks, ec.notebookTotal);
             }
             catch (Exception)
@@ -2783,20 +2812,8 @@ namespace OpenCodeCheats
             }
         }
 
-        private static bool IsExtraNotebook(Notebook nb)
-        {
-            for (int i = 0; i < extraNotebooks.Count; i++)
-            {
-                if (extraNotebooks[i] == nb)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         // Активности могут снова показать «свою» тетрадь (машина, шарики).
-        // Во время погони оставляем видимыми только наши копии.
+        // Во время погони все штатные тетради остаются скрытыми.
         private static void HideForeignNotebooks()
         {
             if (ec == null || ec.notebooks == null)
@@ -2806,7 +2823,7 @@ namespace OpenCodeCheats
             for (int i = 0; i < ec.notebooks.Count; i++)
             {
                 Notebook nb = ec.notebooks[i];
-                if (nb == null || IsExtraNotebook(nb))
+                if (nb == null)
                 {
                     continue;
                 }
@@ -2840,32 +2857,57 @@ namespace OpenCodeCheats
 
         private static void RemoveExtraNotebooks()
         {
-            for (int i = 0; i < extraNotebooks.Count; i++)
+            for (int i = 0; i < extraNotebookObjects.Count; i++)
             {
-                Notebook nb = extraNotebooks[i];
-                if (nb == null)
+                GameObject go = extraNotebookObjects[i];
+                if (go == null)
                 {
                     continue;
                 }
                 try
                 {
-                    if (ec != null && ec.notebooks != null)
-                    {
-                        ec.notebooks.Remove(nb);
-                    }
-                }
-                catch (Exception)
-                {
-                }
-                try
-                {
-                    UnityEngine.Object.Destroy(nb.gameObject);
+                    UnityEngine.Object.Destroy(go);
                 }
                 catch (Exception)
                 {
                 }
             }
-            extraNotebooks.Clear();
+            extraNotebookObjects.Clear();
+        }
+
+        private static Sprite FindNotebookSprite(Notebook template)
+        {
+            try
+            {
+                Sprite[] all = Resources.FindObjectsOfTypeAll<Sprite>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name == "Notebooks")
+                    {
+                        return all[i];
+                    }
+                }
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name != null &&
+                        all[i].name.StartsWith("NotebookAnim_Sheet_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return all[i];
+                    }
+                }
+                if (template != null)
+                {
+                    SpriteRenderer tsr = template.GetComponentInChildren<SpriteRenderer>(true);
+                    if (tsr != null)
+                    {
+                        return tsr.sprite;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
         }
 
         private static void RestoreManagerSnapshot()
@@ -5321,6 +5363,93 @@ namespace OpenCodeCheats
                 {
                     image.sprite = s;
                 }
+            }
+        }
+    }
+
+    // Собственная тетрадь Null Style: всегда видима и кликабельна,
+    // не зависит от активностей (машина, шарики) и их состояния.
+    internal sealed class CheatNotebookPickup : MonoBehaviour, IClickable<int>
+    {
+        public SoundObject audPickup;
+        public AudioManager audMan;
+        public SpriteRenderer visual;
+        public Sprite fallbackSprite;
+        public GameObject root;
+        private bool taken;
+
+        public void Clicked(int player)
+        {
+            if (taken)
+            {
+                return;
+            }
+            taken = true;
+            try
+            {
+                if (audPickup != null && audMan != null)
+                {
+                    audMan.PlaySingle(audPickup);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                BaseGameManager bgm = Singleton<BaseGameManager>.Instance;
+                if (bgm != null)
+                {
+                    bgm.CollectNotebooks(1);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            UnityEngine.Object.Destroy(root != null ? root : gameObject);
+        }
+
+        public void ClickableSighted(int player)
+        {
+        }
+
+        public void ClickableInSight(int player)
+        {
+        }
+
+        public void ClickableUnsighted(int player)
+        {
+        }
+
+        public bool ClickableHidden()
+        {
+            return false;
+        }
+
+        public bool ClickableRequiresNormalHeight()
+        {
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (visual == null)
+            {
+                return;
+            }
+            if (!visual.enabled)
+            {
+                visual.enabled = true;
+            }
+            if (visual.sprite == null && fallbackSprite != null)
+            {
+                visual.sprite = fallbackSprite;
+            }
+            Color c = visual.color;
+            if (c.a < 1f)
+            {
+                c.a = 1f;
+                visual.color = c;
             }
         }
     }

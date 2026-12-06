@@ -5036,73 +5036,10 @@ namespace OpenCodeCheats
                 }
             }
             catch (Exception) { }
-        }        return false;
         }
 
 
         // Открывает дверь, пытаясь вызвать метод Open у компонента Door
-        private static void OpenDoor(GameObject doorGo)
-        {
-            try
-            {
-                if (doorGo == null) return;
-                
-                // Способ 1: Прямой вызов метода Open через reflection
-                Door door = doorGo.GetComponent<Door>();
-                if (door != null)
-                {
-                    // Пытаемся найти метод Open
-                    System.Reflection.MethodInfo openMethod = door.GetType().GetMethod("Open");
-                    if (openMethod != null)
-                    {
-                        openMethod.Invoke(door, null);
-                        return;
-                    }
-                    
-                    // Пробуем найти методы с похожими названиями
-                    foreach (var method in door.GetType().GetMethods())
-                    {
-                        if (method.Name.ToLower().Contains("open") || method.Name.ToLower().Contains("forceopen"))
-                        {
-                            method.Invoke(door, null);
-                            return;
-                        }
-                    }
-                }
-                
-                // Способ 2: SendMessage (универсальный способ Unity)
-                // Отправляем сообщение о открытии двери
-                doorGo.SendMessage("Open", SendMessageOptions.DontRequireReceiver);
-            }
-            catch (Exception) { }
-        }
-
-        // Пытается найти дверь на пути Null и открыть её
-        private static void TryOpenDoorOnPath(Vector3 from, Vector3 to)
-        {
-            try
-            {
-                Vector3 doorPos = Vector3.zero;
-                if (IsDoorInPath(from, to, out doorPos))
-                {
-                    // Нашли дверь - пытаемся открыть
-                    // ИщемCollider дверей в радиусе 5 юнитов от точки пересечения луча
-                    Collider[] hits = Physics.OverlapSphere(doorPos, 5f);
-                    foreach (var hit in hits)
-                    {
-                        if (hit.name.Contains("Door") || hit.name.Contains("door"))
-                        {
-                            OpenDoor(hit.gameObject);
-                            // После открытия немного ждем, чтобы Null мог пройти
-                            // (не блокируем цикл, просто продолжаем движение)
-                            break;
-                        }
-                    }
-                }
-            }
-            catch (Exception) { }
-        }
-
         private static void UpdateNull(float dt)
         {
             if (nullObject == null || player == null)

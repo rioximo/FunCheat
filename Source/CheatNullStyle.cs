@@ -2876,7 +2876,9 @@ namespace OpenCodeCheats
                 return;
             }
 
-            if (timer >= outroVoiceEndTime || Time.time > outroDeadline)
+            // Дальше ждём именно конца клипа: дедлайн нужен только пока
+            // озвучка ещё не началась, иначе длинная фраза обрывается.
+            if (timer >= outroVoiceEndTime)
             {
                 FinishOutro();
             }

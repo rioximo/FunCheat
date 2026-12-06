@@ -103,6 +103,11 @@ namespace OpenCodeCheats
         private static Vector3 lastPlayerPos;
         private static bool hasLastPlayerPos;
         private static int lastFoundNotebooks;
+        private static Vector3 lastHeardPos;
+        private static Vector3 nullSearchPos;
+        private static float nullSearchTimer;
+        private static float nullChaseTimer;
+        private static bool nullHasSearchPos;
         private static SpriteRenderer nullBody;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
@@ -4563,6 +4568,8 @@ namespace OpenCodeCheats
             spriteGo.hideFlags = HideFlags.HideAndDontSave;
             spriteGo.transform.SetParent(nullObject.transform, false);
             spriteGo.transform.localPosition = Vector3.zero;
+            // Побольше: спрайт ~7.5 юнитов в высоту.
+            spriteGo.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
             nullBody = spriteGo.AddComponent<SpriteRenderer>();
             nullBody.sprite = GetNullSprite();
             nullBody.sortingOrder = 100;
@@ -4575,8 +4582,8 @@ namespace OpenCodeCheats
             lightGo.transform.localPosition = new Vector3(0f, 3.5f, 0f);
             Light lamp = lightGo.AddComponent<Light>();
             lamp.type = LightType.Point;
-            lamp.range = 10f;
-            lamp.intensity = 3f;
+            lamp.range = 12f;
+            lamp.intensity = 3.2f;
             lamp.color = new Color(1f, 0.85f, 0.6f);
             lamp.shadows = LightShadows.None;
 
@@ -4611,6 +4618,11 @@ namespace OpenCodeCheats
             heardTimer = 0f;
             hasLastPlayerPos = false;
             lastFoundNotebooks = manager == null ? 0 : manager.FoundNotebooks;
+            lastHeardPos = spawn;
+            nullSearchPos = spawn;
+            nullSearchTimer = 0f;
+            nullChaseTimer = 0f;
+            nullHasSearchPos = false;
         }
 
         private static GameObject MakePart(Transform parent, PrimitiveType type, Vector3 localPos,
@@ -4720,6 +4732,31 @@ namespace OpenCodeCheats
             }
         }
 
+        // Видит ли Null игрока: стены и объекты блокируют обзор.
+        private static bool CanSeePlayer()
+        {
+            try
+            {
+                if (nullObject == null || player == null)
+                {
+                    return false;
+                }
+                Vector3 from = nullObject.transform.position + Vector3.up * 3f;
+                Vector3 to = player.transform.position;
+                RaycastHit hit;
+                if (Physics.Linecast(from, to, out hit))
+                {
+                    return hit.transform != null &&
+                        (hit.transform == player.transform || hit.transform.IsChildOf(player.transform));
+                }
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private static void UpdateNull(float dt)
         {
             if (nullObject == null || player == null)
@@ -4752,15 +4789,15 @@ namespace OpenCodeCheats
                 catchCooldown -= dt;
             }
 
-            Vector3 target = player.transform.position;
+            Vector3 playerPos = player.transform.position;
 
-            // Слух: Null быстро бежит туда, где шумно (бег игрока, сбор тетрадей и т.п.).
+            // Слух: Null бежит туда, где шумно (бег игрока, сбор тетрадей и т.п.).
             float moveSpeed = 0f;
             if (hasLastPlayerPos && dt > 0f)
             {
-                moveSpeed = (target - lastPlayerPos).magnitude / dt;
+                moveSpeed = (playerPos - lastPlayerPos).magnitude / dt;
             }
-            lastPlayerPos = target;
+            lastPlayerPos = playerPos;
             hasLastPlayerPos = true;
 
             bool noisy = moveSpeed > 3f;
@@ -4775,13 +4812,66 @@ namespace OpenCodeCheats
             if (noisy)
             {
                 heardTimer = 3f;
+                lastHeardPos = playerPos;
             }
             else if (heardTimer > 0f)
             {
                 heardTimer -= dt;
             }
 
+            // Видит игрока только вблизи и без стены между ними.
+            bool sees = false;
+            float distToPlayer = Vector3.Distance(nullObject.transform.position, playerPos);
+            if (distToPlayer <= 25f && CanSeePlayer())
+            {
+                sees = true;
+            }
+            if (sees || heardTimer > 0f)
+            {
+                nullChaseTimer = 4f;
+            }
+            else if (nullChaseTimer > 0f)
+            {
+                nullChaseTimer -= dt;
+            }
+
+            bool chasing = nullChaseTimer > 0f;
+            Vector3 target;
+            if (chasing)
+            {
+                target = (sees || heardTimer <= 0f) ? playerPos : lastHeardPos;
+            }
+            else
+            {
+                // Поиск: рыщет по всей школе, а не стоит на месте.
+                nullSearchTimer -= dt;
+                if (!nullHasSearchPos || nullSearchTimer <= 0f ||
+                    (nullObject.transform.position - nullSearchPos).sqrMagnitude < 4f)
+                {
+                    Cell c = null;
+                    try
+                    {
+                        c = ec.RandomCell(false, false, true);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    if (c != null)
+                    {
+                        nullSearchPos = c.CenterWorldPosition;
+                        nullSearchPos.y = GetPlayerFeetY();
+                        nullHasSearchPos = true;
+                    }
+                    nullSearchTimer = 7f + Rand() * 6f;
+                }
+                target = nullHasSearchPos ? nullSearchPos : playerPos;
+            }
+
             float speed = Mathf.Min(NullBaseSpeed + chaseTime * 0.12f, NullMaxSpeed);
+            if (!chasing)
+            {
+                speed *= 0.75f;
+            }
             if (heardTimer > 0f)
             {
                 // Услышал шум: резкий рывок к источнику.
@@ -4825,8 +4915,8 @@ namespace OpenCodeCheats
             }
 
             Vector3 current = nullObject.transform.position;
-            float dx = current.x - target.x;
-            float dz = current.z - target.z;
+            float dx = current.x - playerPos.x;
+            float dz = current.z - playerPos.z;
             if (dx * dx + dz * dz <= NullCatchDistance * NullCatchDistance)
             {
                 Catch();
@@ -5042,6 +5132,12 @@ namespace OpenCodeCheats
             Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
             nullPos.y = GetPlayerFeetY();
             nullObject.transform.position = nullPos;
+            // После переноса Null снова начинает поиск с чистого листа.
+            nullSearchPos = nullPos;
+            nullHasSearchPos = false;
+            nullSearchTimer = 0f;
+            nullChaseTimer = 0f;
+            heardTimer = 0f;
             if (nullAgent != null)
             {
                 try

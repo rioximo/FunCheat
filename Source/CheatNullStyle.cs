@@ -2980,13 +2980,9 @@ namespace OpenCodeCheats
                         continue;
                     }
 
+                    // Ищем постеры только по имени объекта/материала/родителей.
+                    // Сравнение по текстуре опасно: атлас может использоваться и стенами.
                     bool isPoster = false;
-                    Texture originalTex = GetMainTextureSafe(original);
-                    if (originalTex != null && posterTex.Contains(originalTex))
-                    {
-                        isPoster = true;
-                    }
-                    if (!isPoster)
                     {
                         string n = r.gameObject.name;
                         if (n.IndexOf("poster", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -3098,95 +3094,6 @@ namespace OpenCodeCheats
                 RenderSettings.fogColor = new Color(0.06f, 0f, 0f);
                 RenderSettings.fogDensity = 0.018f;
 
-                Dictionary<int, Material> cache = new Dictionary<int, Material>();
-                GameObject[] roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
-                for (int i = 0; i < roots.Length; i++)
-                {
-                    if (roots[i] == null)
-                    {
-                        continue;
-                    }
-                    Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
-                    for (int j = 0; j < rs.Length; j++)
-                    {
-                        Renderer r = rs[j];
-                        if (r == null || r is SpriteRenderer ||
-                            r is LineRenderer || r is TrailRenderer || r is SkinnedMeshRenderer)
-                        {
-                            continue;
-                        }
-                        // Частицы не трогаем (тип проверяем по имени модуля).
-                        if (r.GetType().Name.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            continue;
-                        }
-                        if (!r.gameObject.activeInHierarchy)
-                        {
-                            continue;
-                        }
-                        try
-                        {
-                            if (nullObject != null && r.transform.IsChildOf(nullObject.transform))
-                            {
-                                continue;
-                            }
-                            if (player != null && r.transform.IsChildOf(player.transform))
-                            {
-                                continue;
-                            }
-                            if (r.GetComponentInParent<Notebook>() != null)
-                            {
-                                continue;
-                            }
-                        }
-                        catch (Exception)
-                        {
-                        }
-                        Material[] mats;
-                        try
-                        {
-                            mats = r.sharedMaterials;
-                        }
-                        catch (Exception)
-                        {
-                            continue;
-                        }
-                        if (mats == null || mats.Length == 0)
-                        {
-                            continue;
-                        }
-                        Material[] repl = new Material[mats.Length];
-                        for (int k = 0; k < mats.Length; k++)
-                        {
-                            Material orig = mats[k];
-                            if (orig == null || orig.shader == null)
-                            {
-                                repl[k] = orig;
-                                continue;
-                            }
-                            Material made;
-                            if (!cache.TryGetValue(orig.GetInstanceID(), out made) || made == null)
-                            {
-                                made = MakeCorruptedMaterial(orig);
-                                cache[orig.GetInstanceID()] = made;
-                                if (made != null)
-                                {
-                                    envCreatedMaterials.Add(made);
-                                }
-                            }
-                            repl[k] = made == null ? orig : made;
-                        }
-                        envRenderers.Add(r);
-                        envOriginalMaterials.Add(mats);
-                        try
-                        {
-                            r.sharedMaterials = repl;
-                        }
-                        catch (Exception)
-                        {
-                        }
-                    }
-                }
             }
             catch (Exception)
             {

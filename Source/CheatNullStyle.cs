@@ -95,7 +95,7 @@ namespace OpenCodeCheats
         private static Vector3 lastPlayerPos;
         private static bool hasLastPlayerPos;
         private static int lastFoundNotebooks;
-        private static SpriteRenderer nullHalo;
+        private static SpriteRenderer nullBody;
         private static Sprite haloSprite;
         private static AudioSource baldiSource;
         private static AudioSource nullSource;
@@ -137,6 +137,7 @@ namespace OpenCodeCheats
 
         private static readonly List<NPC> npcRefs = new List<NPC>();
         private static readonly List<bool> npcWasActive = new List<bool>();
+        private static float npcScanTimer;
         private static readonly List<Notebook> notebookRefs = new List<Notebook>();
         private static readonly List<bool> notebookWasCollected = new List<bool>();
         private static readonly List<bool> notebookWasHidden = new List<bool>();
@@ -368,7 +369,7 @@ namespace OpenCodeCheats
             baldiAnimatorSpeeds = null;
             nullObject = null;
             nullAgent = null;
-            nullHalo = null;
+            nullBody = null;
             baldiSource = null;
             nullSource = null;
             musicSource = null;
@@ -2371,29 +2372,70 @@ namespace OpenCodeCheats
             baldi = null;
         }
 
+        // Прячет всех персонажей, кроме Null. Вызывается каждый кадр погони,
+        // поэтому даже вновь появившиеся NPC исчезают сразу.
         private static void HideNpcs()
         {
-            if (ec == null || ec.Npcs == null)
+            if (ec == null)
             {
                 return;
             }
 
-            for (int i = 0; i < ec.Npcs.Count; i++)
+            if (ec.Npcs != null)
             {
-                NPC npc = ec.Npcs[i];
-                if (npc == null || npc.gameObject == null)
+                for (int i = 0; i < ec.Npcs.Count; i++)
                 {
-                    continue;
+                    HideNpc(ec.Npcs[i]);
                 }
-                if (!NpcTracked(npc))
+            }
+
+            // Балди может быть не в списке NPC — прячем отдельно.
+            HideNpc(baldi);
+
+            // Раз в полсекунды подчищаем вообще всех NPC в сцене.
+            npcScanTimer -= Time.unscaledDeltaTime;
+            if (npcScanTimer > 0f)
+            {
+                return;
+            }
+            npcScanTimer = 0.5f;
+            try
+            {
+                NPC[] all = Resources.FindObjectsOfTypeAll<NPC>();
+                for (int i = 0; i < all.Length; i++)
                 {
-                    npcRefs.Add(npc);
-                    npcWasActive.Add(npc.gameObject.activeSelf);
+                    NPC npc = all[i];
+                    if (npc == null || npc.gameObject == null)
+                    {
+                        continue;
+                    }
+                    // Только объекты из сцены, не префабы/ассеты.
+                    if (!npc.gameObject.scene.IsValid())
+                    {
+                        continue;
+                    }
+                    HideNpc(npc);
                 }
-                if (npc.gameObject.activeSelf)
-                {
-                    npc.gameObject.SetActive(false);
-                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void HideNpc(NPC npc)
+        {
+            if (npc == null || npc.gameObject == null)
+            {
+                return;
+            }
+            if (!NpcTracked(npc))
+            {
+                npcRefs.Add(npc);
+                npcWasActive.Add(npc.gameObject.activeSelf);
+            }
+            if (npc.gameObject.activeSelf)
+            {
+                npc.gameObject.SetActive(false);
             }
         }
 
@@ -3182,37 +3224,16 @@ namespace OpenCodeCheats
             nullObject = new GameObject("OpenCodeCheats_Null");
             nullObject.hideFlags = HideFlags.HideAndDontSave;
 
-            // Null как обычный 3D-персонаж (не картинка): тело из примитивов.
-            Color shirt = new Color(0.65f, 0.16f, 0.16f);
-            Color jeans = new Color(0.27f, 0.43f, 0.7f);
-            Color head = new Color(0.96f, 0.96f, 0.96f);
-            Color shoes = new Color(0.18f, 0.14f, 0.12f);
-
-            // Ноги
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(-0.34f, 1.1f, 0f),
-                new Vector3(0.5f, 1.1f, 0.5f), jeans, Quaternion.identity);
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(0.34f, 1.1f, 0f),
-                new Vector3(0.5f, 1.1f, 0.5f), jeans, Quaternion.identity);
-            // Обувь
-            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(-0.34f, 0.12f, 0.12f),
-                new Vector3(0.55f, 0.24f, 0.9f), shoes, Quaternion.identity);
-            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0.34f, 0.12f, 0.12f),
-                new Vector3(0.55f, 0.24f, 0.9f), shoes, Quaternion.identity);
-            // Торс (красная футболка)
-            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0f, 3.1f, 0f),
-                new Vector3(1.5f, 2f, 0.8f), shirt, Quaternion.identity);
-            // Руки (T-поза)
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(-1.3f, 3.6f, 0f),
-                new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(1.3f, 3.6f, 0f),
-                new Vector3(0.38f, 0.85f, 0.38f), shirt, Quaternion.Euler(0f, 0f, 90f));
-
-            // Шея
-            MakePart(nullObject.transform, PrimitiveType.Cylinder, new Vector3(0f, 4.15f, 0f),
-                new Vector3(0.35f, 0.18f, 0.35f), head, Quaternion.identity);
-            // Голова: белая, без лица (как на картинке)
-            MakePart(nullObject.transform, PrimitiveType.Cube, new Vector3(0f, 4.7f, 0f),
-                new Vector3(1f, 1.05f, 0.95f), head, Quaternion.identity);
+            // Null как нормальный спрайт из встроенной картинки.
+            // Каждый кадр поворачиваем его к камере (биллборд).
+            GameObject spriteGo = new GameObject("NullSprite");
+            spriteGo.hideFlags = HideFlags.HideAndDontSave;
+            spriteGo.transform.SetParent(nullObject.transform, false);
+            spriteGo.transform.localPosition = Vector3.zero;
+            nullBody = spriteGo.AddComponent<SpriteRenderer>();
+            nullBody.sprite = GetNullSprite();
+            nullBody.sortingOrder = 100;
+            nullBody.color = Color.white;
 
             // Свет вокруг Null, чтобы его было видно в радиусе ~10 метров.
             GameObject lightGo = new GameObject("NullLight");
@@ -3346,12 +3367,34 @@ namespace OpenCodeCheats
             return player == null ? 0f : player.transform.position.y;
         }
 
+        // Спрайт Null всегда развёрнут к камере, как обычный персонаж-биллборд.
+        private static void UpdateNullVisual()
+        {
+            if (nullBody == null)
+            {
+                return;
+            }
+            try
+            {
+                Camera cam = GetCamera();
+                if (cam != null)
+                {
+                    nullBody.transform.rotation = cam.transform.rotation;
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         private static void UpdateNull(float dt)
         {
             if (nullObject == null || player == null)
             {
                 return;
             }
+
+            UpdateNullVisual();
 
             if (nullStunTime > 0f)
             {
@@ -3903,7 +3946,7 @@ namespace OpenCodeCheats
                 nullObject = null;
             }
             nullAgent = null;
-            nullHalo = null;
+            nullBody = null;
         }
 
         private static Sprite GetHaloSprite()

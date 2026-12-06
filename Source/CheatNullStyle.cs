@@ -2711,8 +2711,10 @@ namespace OpenCodeCheats
                     go.name = "OpenCodeCheats_ExtraNotebook";
                     go.hideFlags = HideFlags.DontSave;
                     // Штатная тетрадь может лежать внутри неактивной активности:
-                    // выносим клон в корень сцены, чтобы он был активен.
+                    // выносим клон в корень сцены и включаем, иначе он останется
+                    // неактивным (прозрачным и без коллайдера).
                     go.transform.SetParent(null, true);
+                    go.SetActive(true);
                     Notebook nb = go.GetComponent<Notebook>();
                     if (nb == null)
                     {
@@ -2728,6 +2730,26 @@ namespace OpenCodeCheats
                     nb.icon = null;
                     SetNotebookCollected(nb, false);
                     nb.Hide(false);
+                    // Гарантируем видимость и кликабельность.
+                    try
+                    {
+                        SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>(true);
+                        if (sr != null)
+                        {
+                            sr.enabled = true;
+                            Color sc = sr.color;
+                            sc.a = 1f;
+                            sr.color = sc;
+                        }
+                        SphereCollider sphere = go.GetComponent<SphereCollider>();
+                        if (sphere != null)
+                        {
+                            sphere.enabled = true;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
 
                     // Отключаем унаследованную активити и даём свою,
                     // чтобы сбор клона не открывал оригинальную тетрадь.
@@ -2788,10 +2810,9 @@ namespace OpenCodeCheats
                 }
                 try
                 {
-                    if (!nb.hidden)
-                    {
-                        nb.Hide(true);
-                    }
+                    // Всегда, а не только при hidden=false: игра может
+                    // включить спрайт обратно, не меняя флаг hidden.
+                    nb.Hide(true);
                 }
                 catch (Exception)
                 {

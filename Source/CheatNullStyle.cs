@@ -4908,6 +4908,43 @@ namespace OpenCodeCheats
             }
         }
 
+        // Проверяет, есть ли дверь на пути от Null к цели.
+        // Возвращает true, если впереди дверь, к которой можно получить доступ.
+        private static bool IsDoorInPath(Vector3 from, Vector3 to, out Vector3 doorPosition)
+        {
+            doorPosition = Vector3.zero;
+            try
+            {
+                // Проверяем несколько точек на пути
+                float distance = Vector3.Distance(from, to);
+                int steps = Mathf.Max(1, Mathf.FloorToInt(distance / 3f));
+                for (int i = 1; i <= steps; i++)
+                {
+                    float t = i / (float)steps;
+                    Vector3 point = Vector3.Lerp(from, to, t);
+                    // Строим луч немного выше пола, чтобы ловить докупания
+                    RaycastHit hit;
+                    if (Physics.SphereCast(point + Vector3.up * 1f, 0.8f, (to - from).normalized, out hit, Vector3.Distance(point, to)))
+                    {
+                        // ЕслиHits - не игрок и не Null himself, возможно это дверь или стена
+                        if (hit.transform != null && hit.transform != nullObject.transform)
+                        {
+                            // Проверяем, является ли объект дверью (имя содержит Door)
+                            if (hit.transform.name.Contains("Door") || hit.transform.name.Contains("door"))
+                            {
+                                doorPosition = hit.point;
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return false;
+        }
+
         private static void UpdateNull(float dt)
         {
             if (nullObject == null || player == null)

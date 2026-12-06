@@ -84,8 +84,8 @@ namespace OpenCodeCheats
         private static AudioClip slapClip;
 
         // Бой со здоровьем
-        private const int PlayerMaxHp = 120;
-        private const int NullMaxHp = 130;
+        private const int PlayerMaxHp = 100;
+        private const int NullMaxHp = 200;
         private static bool inBattle;
         private static int playerHp = PlayerMaxHp;
         private static int nullHp = NullMaxHp;
@@ -95,6 +95,10 @@ namespace OpenCodeCheats
         private static string battleLog = "";
         private static float nullStunTime;
         private static float playerAttackCooldown;
+        private static float playerHitFlash;
+        private static float nullHitFlash;
+        private static float battleShake;
+        private static bool nullEnraged;
         private static float heardTimer;
         private static Vector3 lastPlayerPos;
         private static bool hasLastPlayerPos;
@@ -882,36 +886,116 @@ namespace OpenCodeCheats
             EnsureOverlayTextures();
             float w = Screen.width;
             float h = Screen.height;
+            float t = Time.unscaledTime;
 
-            Fill(new Rect(0f, 0f, w, h), Color.black, 0.6f);
+            // Кровавая пелена и пульс.
+            Fill(new Rect(0f, 0f, w, h), new Color(0.03f, 0f, 0f), 0.88f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * 7f);
+            Fill(new Rect(0f, 0f, w, h), new Color(0.55f, 0f, 0f), 0.06f + pulse * 0.08f);
 
-            float barW = w * 0.42f;
-            float barH = Mathf.Max(16f, h * 0.025f);
-            float x = w * 0.5f - barW * 0.5f;
+            // Кровавые края.
+            float edge = h * 0.09f;
+            Fill(new Rect(0f, 0f, w, edge), new Color(0.3f, 0f, 0f), 0.35f + pulse * 0.25f);
+            Fill(new Rect(0f, h - edge, w, edge), new Color(0.3f, 0f, 0f), 0.35f + pulse * 0.25f);
+            Fill(new Rect(0f, 0f, edge, h), new Color(0.3f, 0f, 0f), 0.35f + pulse * 0.25f);
+            Fill(new Rect(w - edge, 0f, edge, h), new Color(0.3f, 0f, 0f), 0.35f + pulse * 0.25f);
 
-            // HP Null
-            Rect nullBar = new Rect(x, h * 0.1f, barW, barH);
-            Fill(nullBar, new Color(0.2f, 0.02f, 0.02f), 1f);
-            Fill(new Rect(x, h * 0.1f, barW * Mathf.Clamp01(nullHp / (float)NullMaxHp), barH),
-                new Color(0.85f, 0.05f, 0.05f), 1f);
-            DrawBigText("NULL  " + Mathf.Max(0, nullHp) + " / " + NullMaxHp,
-                Color.white, 1f, 0.028f, 0.06f);
-
-            // HP игрока
-            Fill(new Rect(x, h * 0.18f, barW, barH), new Color(0.02f, 0.1f, 0.02f), 1f);
-            Fill(new Rect(x, h * 0.18f, barW * Mathf.Clamp01(playerHp / (float)PlayerMaxHp), barH),
-                new Color(0.1f, 0.85f, 0.2f), 1f);
-            DrawBigText("ТЫ  " + Mathf.Max(0, playerHp) + " / " + PlayerMaxHp,
-                Color.white, 1f, 0.028f, 0.14f);
-
-            // Лог
-            if (battleLogTimer > 0f)
+            // Скан-линии.
+            for (float y = 0f; y < h; y += 6f)
             {
-                DrawBigText(battleLog, new Color(1f, 0.9f, 0.4f), 1f, 0.04f, 0.4f);
+                Fill(new Rect(0f, y, w, 1f), Color.black, 0.16f);
             }
 
-            DrawBigText("SPACE / ЛКМ — атака      SHIFT — защита", Color.white, 0.9f, 0.025f, 0.8f);
+            float shakeX = 0f;
+            float shakeY = 0f;
+            if (battleShake > 0f)
+            {
+                shakeX = (Rand() * 2f - 1f) * battleShake * 26f;
+                shakeY = (Rand() * 2f - 1f) * battleShake * 26f;
+            }
+
+            DrawBigText("NULL", new Color(0.92f, 0.03f, 0.03f), 1f, 0.1f, 0.015f);
+            DrawBigText(nullEnraged ? "ЯРОСТЬ" : "ОН СМОТРИТ", new Color(1f, 0.82f, 0.75f),
+                0.8f + pulse * 0.2f, 0.028f, 0.125f);
+
+            // Панель.
+            float panelW = w * 0.56f;
+            float panelH = h * 0.34f;
+            float panelX = w * 0.5f - panelW * 0.5f + shakeX;
+            float panelY = h * 0.22f + shakeY;
+            Fill(new Rect(panelX, panelY, panelW, panelH), Color.black, 0.55f);
+            Color frame = new Color(0.65f, 0f, 0f);
+            Fill(new Rect(panelX, panelY, panelW, 2f), frame, 0.9f);
+            Fill(new Rect(panelX, panelY + panelH - 2f, panelW, 2f), frame, 0.9f);
+            Fill(new Rect(panelX, panelY, 2f, panelH), frame, 0.9f);
+            Fill(new Rect(panelX + panelW - 2f, panelY, 2f, panelH), frame, 0.9f);
+
+            float barW = panelW * 0.84f;
+            float barH = Mathf.Max(18f, h * 0.026f);
+            float bx = panelX + panelW * 0.08f;
+
+            // NULL HP.
+            float nullY = panelY + panelH * 0.1f;
+            DrawBigText("NULL  " + Mathf.Max(0, nullHp) + " / " + NullMaxHp,
+                Color.white, 1f, 0.026f, (nullY - h * 0.03f) / h);
+            DrawSegmentedBar(new Rect(bx, nullY, barW, barH),
+                Mathf.Clamp01(nullHp / (float)NullMaxHp),
+                nullHitFlash > 0f ? Color.white : new Color(0.85f, 0.03f, 0.03f),
+                new Color(0.12f, 0.02f, 0.02f));
+
+            // HP игрока.
+            float playerY = panelY + panelH * 0.42f;
+            DrawBigText("ТЫ  " + Mathf.Max(0, playerHp) + " / " + PlayerMaxHp,
+                Color.white, 1f, 0.026f, (playerY - h * 0.03f) / h);
+            DrawSegmentedBar(new Rect(bx, playerY, barW, barH),
+                Mathf.Clamp01(playerHp / (float)PlayerMaxHp),
+                playerHitFlash > 0f ? Color.white : new Color(0.15f, 0.8f, 0.25f),
+                new Color(0.02f, 0.1f, 0.03f));
+
+            // Кулдаун атаки.
+            float cdY = panelY + panelH * 0.66f;
+            float cd = 1f - Mathf.Clamp01(playerAttackCooldown / 0.5f);
+            Fill(new Rect(bx, cdY, barW, barH * 0.35f), new Color(0.1f, 0.1f, 0.1f), 1f);
+            Fill(new Rect(bx, cdY, barW * cd, barH * 0.35f), new Color(0.95f, 0.75f, 0.2f), 1f);
+
+            // Щит.
+            float shY = cdY + barH * 0.5f;
+            Fill(new Rect(bx, shY, barW, barH * 0.35f), new Color(0.05f, 0.05f, 0.12f), 1f);
+            Fill(new Rect(bx, shY, barW * Mathf.Clamp01(playerShield / 1.2f), barH * 0.35f),
+                new Color(0.25f, 0.5f, 1f), 1f);
+
+            // Лог.
+            if (battleLogTimer > 0f)
+            {
+                DrawBigText(battleLog, new Color(1f, 0.85f, 0.3f), 1f, 0.036f, 0.62f);
+            }
+
+            // Подсказки.
+            DrawBigText("SPACE / ЛКМ - удар        SHIFT - защита",
+                new Color(0.95f, 0.95f, 0.95f), 0.85f, 0.024f, 0.88f);
+
+            // Вспышка при получении урона.
+            if (playerHitFlash > 0f)
+            {
+                Fill(new Rect(0f, 0f, w, h), new Color(0.8f, 0f, 0f),
+                    Mathf.Clamp01(playerHitFlash / 0.3f) * 0.35f);
+            }
+
             GUI.color = Color.white;
+        }
+
+        private static void DrawSegmentedBar(Rect r, float value, Color fill, Color back)
+        {
+            Fill(r, back, 1f);
+            int segments = 24;
+            float gap = 2f;
+            float sw = (r.width - gap * (segments - 1)) / segments;
+            int on = Mathf.Clamp(Mathf.RoundToInt(value * segments), 0, segments);
+            for (int i = 0; i < segments; i++)
+            {
+                Fill(new Rect(r.x + i * (sw + gap), r.y, sw, r.height),
+                    i < on ? fill : new Color(0.07f, 0.02f, 0.02f), 1f);
+            }
         }
 
         // Кроваво-глитчевый экран во время погони: красная пелена,
@@ -4768,10 +4852,14 @@ namespace OpenCodeCheats
             catchFlash = 0f;
             playerHp = PlayerMaxHp;
             nullHp = NullMaxHp;
-            nullAttackTimer = 1.6f;
+            nullAttackTimer = 1.2f;
             playerAttackCooldown = 0f;
             playerShield = 0f;
-            battleLog = "NULL атакует! SPACE — удар, SHIFT — защита";
+            playerHitFlash = 0f;
+            nullHitFlash = 0f;
+            battleShake = 0f;
+            nullEnraged = false;
+            battleLog = "NULL атакует! SPACE / ЛКМ — удар, SHIFT — защита";
             battleLogTimer = 3f;
             try
             {
@@ -4805,6 +4893,18 @@ namespace OpenCodeCheats
             {
                 playerAttackCooldown -= dt;
             }
+            if (playerHitFlash > 0f)
+            {
+                playerHitFlash -= dt;
+            }
+            if (nullHitFlash > 0f)
+            {
+                nullHitFlash -= dt;
+            }
+            if (battleShake > 0f)
+            {
+                battleShake -= dt;
+            }
 
             if ((Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0)) && playerAttackCooldown <= 0f)
             {
@@ -4812,7 +4912,7 @@ namespace OpenCodeCheats
             }
             if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
             {
-                playerShield = 2f;
+                playerShield = 1.2f;
                 battleLog = "Защита: следующий удар слабее";
                 battleLogTimer = 1.2f;
             }
@@ -4822,11 +4922,23 @@ namespace OpenCodeCheats
                 return;
             }
 
+            // Во второй половине боя Null впадает в ярость.
+            if (!nullEnraged && nullHp <= NullMaxHp * 0.35f)
+            {
+                nullEnraged = true;
+                battleShake = 0.5f;
+                battleLog = "NULL В ЯРОСТИ!";
+                battleLogTimer = 2f;
+                CheatUI.Notify("NULL в ярости!", CheatUI.Danger);
+            }
+
             nullAttackTimer -= dt;
             if (nullAttackTimer <= 0f)
             {
                 NullAttack();
-                nullAttackTimer = 1.4f + Rand() * 0.8f;
+                nullAttackTimer = nullEnraged
+                    ? 0.55f + Rand() * 0.35f
+                    : 0.9f + Rand() * 0.6f;
             }
         }
 
@@ -4837,13 +4949,15 @@ namespace OpenCodeCheats
                 return;
             }
             playerAttackCooldown = 0.5f;
-            int dmg = 5 + (int)(Rand() * 6f);
-            bool crit = Rand() < 0.15f;
+            int dmg = 4 + (int)(Rand() * 5f);
+            bool crit = Rand() < 0.12f;
             if (crit)
             {
                 dmg = (int)(dmg * 1.8f);
             }
             nullHp -= dmg;
+            nullHitFlash = 0.18f;
+            battleShake = 0.25f;
             PlaySlap();
             battleLog = crit ? ("КРИТ! " + dmg + " урона") : ("Удар: " + dmg + " урона");
             battleLogTimer = 1.2f;
@@ -4855,14 +4969,20 @@ namespace OpenCodeCheats
 
         private static void NullAttack()
         {
-            int dmg = 8 + (int)(Rand() * 8f);
+            int dmg = 12 + (int)(Rand() * 8f);
+            if (nullEnraged)
+            {
+                dmg += 4;
+            }
             bool blocked = playerShield > 0f;
             if (blocked)
             {
-                dmg = Mathf.Max(2, (int)(dmg * 0.4f));
+                dmg = Mathf.Max(3, (int)(dmg * 0.25f));
                 playerShield = 0f;
             }
             playerHp -= dmg;
+            playerHitFlash = 0.3f;
+            battleShake = 0.45f;
             PlaySlap();
             battleLog = blocked ? ("NULL бьёт (блок): " + dmg) : ("NULL бьёт: " + dmg + " урона");
             battleLogTimer = 1.2f;

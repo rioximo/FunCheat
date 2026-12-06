@@ -159,6 +159,18 @@ namespace OpenCodeCheats
         private static readonly List<Material> posterCreatedMaterials = new List<Material>();
         private static Texture2D[] creepyPosterTextures;
 
+        // Кроваво-глитчевый вид всей школы
+        private static readonly List<Renderer> envRenderers = new List<Renderer>();
+        private static readonly List<Material[]> envOriginalMaterials = new List<Material[]>();
+        private static readonly List<Material> envCreatedMaterials = new List<Material>();
+        private static readonly List<Texture2D> envGlitchTextures = new List<Texture2D>();
+        private static bool envCorrupted;
+        private static bool fogSaved;
+        private static bool savedFog;
+        private static Color savedFogColor;
+        private static FogMode savedFogMode;
+        private static float savedFogDensity;
+
         // Авто-запуск как обычного случайного события
         private static int lastEventTypeCount;
         private static float autoCooldown;
@@ -404,6 +416,7 @@ namespace OpenCodeCheats
             SetLightsOff(false);
             RestoreLightsSnapshot();
             RestorePosters();
+            RestoreEnvironmentCorruption();
             RestoreBlockFlag();
 
             CheatUI.Notify("Null Style остановлен", CheatUI.Success);
@@ -523,6 +536,7 @@ namespace OpenCodeCheats
                         bloodyApplied = true;
                         ApplyBloodyLights();
                         ApplyCreepyPosters();
+                        ApplyEnvironmentCorruption();
                     }
                     UpdateSchoolGlitch(dt);
 
@@ -591,7 +605,8 @@ namespace OpenCodeCheats
                 RestoreBaldi();
                 SetLightsOff(false);
                 RestoreLightsSnapshot();
-            RestorePosters();
+                RestorePosters();
+                RestoreEnvironmentCorruption();
             }
             DestroyNull();
             RestoreBlockFlag();
@@ -604,10 +619,6 @@ namespace OpenCodeCheats
             if (inBattle)
             {
                 DrawBattle();
-            }
-            else if (phase == Phase.Chase)
-            {
-                DrawSchoolGlitch();
             }
 
             if (catchFlash <= 0f)
@@ -2560,6 +2571,7 @@ namespace OpenCodeCheats
             SetLightsOff(false);
             RestoreLightsSnapshot();
             RestorePosters();
+            RestoreEnvironmentCorruption();
             RestoreBlockFlag();
 
             // Возвращаем состояние тетрадей, которое было ДО Null Style
@@ -2764,6 +2776,31 @@ namespace OpenCodeCheats
                 SetAmbientLighting(Rand() < 0.25f
                     ? new Color(0.08f, 0.08f, 0.45f)
                     : new Color(0.35f, 0f, 0f));
+
+                // Глитчевое мерцание материалов школы.
+                for (int i = 0; i < envCreatedMaterials.Count; i++)
+                {
+                    Material m = envCreatedMaterials[i];
+                    if (m == null || !m.HasProperty("_Color"))
+                    {
+                        continue;
+                    }
+                    float v = Rand();
+                    Color c;
+                    if (v < 0.1f)
+                    {
+                        c = new Color(0.02f, 0.03f, 0.14f, 1f);
+                    }
+                    else if (v < 0.2f)
+                    {
+                        c = new Color(0.02f, 0.02f, 0.02f, 1f);
+                    }
+                    else
+                    {
+                        c = new Color(0.05f + Rand() * 0.12f, 0.005f, 0.005f, 1f);
+                    }
+                    m.SetColor("_Color", c);
+                }
             }
             catch (Exception)
             {
@@ -2974,6 +3011,266 @@ namespace OpenCodeCheats
             posterRenderers.Clear();
             posterOriginalMaterials.Clear();
             posterCreatedMaterials.Clear();
+        }
+
+        // ------------------------------------------------------------ school corruption
+
+        // Вся школа становится тёмно-кровавой и «глитчевой»: копии материалов
+        // стен/полов/потолков перекрашиваются, часть получает рваную текстуру.
+        // Оригинальные материалы не трогаются и возвращаются после ивента.
+        private static void ApplyEnvironmentCorruption()
+        {
+            if (envCorrupted)
+            {
+                return;
+            }
+            envCorrupted = true;
+            try
+            {
+                if (!fogSaved)
+                {
+                    savedFog = RenderSettings.fog;
+                    savedFogColor = RenderSettings.fogColor;
+                    savedFogMode = RenderSettings.fogMode;
+                    savedFogDensity = RenderSettings.fogDensity;
+                    fogSaved = true;
+                }
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.ExponentialSquared;
+                RenderSettings.fogColor = new Color(0.06f, 0f, 0f);
+                RenderSettings.fogDensity = 0.018f;
+
+                Dictionary<int, Material> cache = new Dictionary<int, Material>();
+                GameObject[] roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    if (roots[i] == null)
+                    {
+                        continue;
+                    }
+                    Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
+                    for (int j = 0; j < rs.Length; j++)
+                    {
+                        Renderer r = rs[j];
+                        if (r == null || r is SpriteRenderer ||
+                            r is LineRenderer || r is TrailRenderer || r is SkinnedMeshRenderer)
+                        {
+                            continue;
+                        }
+                        // Частицы не трогаем (тип проверяем по имени модуля).
+                        if (r.GetType().Name.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            continue;
+                        }
+                        if (!r.gameObject.activeInHierarchy)
+                        {
+                            continue;
+                        }
+                        try
+                        {
+                            if (nullObject != null && r.transform.IsChildOf(nullObject.transform))
+                            {
+                                continue;
+                            }
+                        }
+                        catch (Exception)
+                        {
+                        }
+                        Material[] mats;
+                        try
+                        {
+                            mats = r.sharedMaterials;
+                        }
+                        catch (Exception)
+                        {
+                            continue;
+                        }
+                        if (mats == null || mats.Length == 0)
+                        {
+                            continue;
+                        }
+                        Material[] repl = new Material[mats.Length];
+                        for (int k = 0; k < mats.Length; k++)
+                        {
+                            Material orig = mats[k];
+                            if (orig == null || orig.shader == null)
+                            {
+                                repl[k] = orig;
+                                continue;
+                            }
+                            Material made;
+                            if (!cache.TryGetValue(orig.GetInstanceID(), out made) || made == null)
+                            {
+                                made = MakeCorruptedMaterial(orig);
+                                cache[orig.GetInstanceID()] = made;
+                                if (made != null)
+                                {
+                                    envCreatedMaterials.Add(made);
+                                }
+                            }
+                            repl[k] = made == null ? orig : made;
+                        }
+                        envRenderers.Add(r);
+                        envOriginalMaterials.Add(mats);
+                        try
+                        {
+                            r.sharedMaterials = repl;
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static Material MakeCorruptedMaterial(Material orig)
+        {
+            try
+            {
+                Material m = new Material(orig);
+                m.hideFlags = HideFlags.HideAndDontSave;
+                if (m.HasProperty("_Color"))
+                {
+                    Color c = m.GetColor("_Color");
+                    m.SetColor("_Color", new Color(c.r * 0.3f + 0.06f, c.g * 0.08f, c.b * 0.08f, c.a));
+                }
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", new Color(0.18f, 0f, 0f));
+                }
+                // Часть поверхностей получает рваную глитч-текстуру.
+                if (m.HasProperty("_MainTex") && envCreatedMaterials.Count % 4 == 0)
+                {
+                    Texture2D tex = GetEnvGlitchTexture(envCreatedMaterials.Count % 3);
+                    if (tex != null)
+                    {
+                        m.SetTexture("_MainTex", tex);
+                    }
+                }
+                return m;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Texture2D GetEnvGlitchTexture(int variant)
+        {
+            while (envGlitchTextures.Count <= variant)
+            {
+                envGlitchTextures.Add(null);
+            }
+            if (envGlitchTextures[variant] == null)
+            {
+                envGlitchTextures[variant] = BuildEnvGlitchTexture(variant);
+            }
+            return envGlitchTextures[variant];
+        }
+
+        private static Texture2D BuildEnvGlitchTexture(int variant)
+        {
+            try
+            {
+                const int size = 128;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Point;
+                tex.wrapMode = TextureWrapMode.Repeat;
+                Color32[] px = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float n = Hash01(x * 31 + y * 17 + variant * 113);
+                        float v = 0.04f + n * 0.12f;
+                        Color c = new Color(v * 1.6f, v * 0.2f, v * 0.2f, 1f);
+                        if (Hash01(x * 7 + y * 131 + variant * 7) > 0.965f)
+                        {
+                            c = variant == 1 ? new Color(0.1f, 0.35f, 0.9f) : new Color(0.85f, 0.05f, 0.05f);
+                        }
+                        px[y * size + x] = c;
+                    }
+                }
+                // Горизонтальные «рваные» полосы.
+                for (int i = 0; i < 18; i++)
+                {
+                    int y0 = (int)(Hash01(i * 37 + variant * 11) * size);
+                    int h = 1 + (int)(Hash01(i * 53 + 3) * 4f);
+                    float bright = Hash01(i * 91 + variant);
+                    Color stripe = bright > 0.7f ? new Color(0.5f, 0.02f, 0.02f)
+                        : (bright > 0.4f ? new Color(0.05f, 0.12f, 0.4f) : new Color(0.02f, 0.02f, 0.02f));
+                    for (int y = y0; y < y0 + h && y < size; y++)
+                    {
+                        for (int x = 0; x < size; x++)
+                        {
+                            px[y * size + x] = stripe;
+                        }
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply();
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void RestoreEnvironmentCorruption()
+        {
+            try
+            {
+                for (int i = 0; i < envRenderers.Count; i++)
+                {
+                    Renderer r = envRenderers[i];
+                    if (r != null && i < envOriginalMaterials.Count)
+                    {
+                        r.sharedMaterials = envOriginalMaterials[i];
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            for (int i = 0; i < envCreatedMaterials.Count; i++)
+            {
+                if (envCreatedMaterials[i] != null)
+                {
+                    UnityEngine.Object.Destroy(envCreatedMaterials[i]);
+                }
+            }
+            for (int i = 0; i < envGlitchTextures.Count; i++)
+            {
+                if (envGlitchTextures[i] != null)
+                {
+                    UnityEngine.Object.Destroy(envGlitchTextures[i]);
+                }
+            }
+            envRenderers.Clear();
+            envOriginalMaterials.Clear();
+            envCreatedMaterials.Clear();
+            envGlitchTextures.Clear();
+            envCorrupted = false;
+            try
+            {
+                if (fogSaved)
+                {
+                    RenderSettings.fog = savedFog;
+                    RenderSettings.fogColor = savedFogColor;
+                    RenderSettings.fogMode = savedFogMode;
+                    RenderSettings.fogDensity = savedFogDensity;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            fogSaved = false;
         }
 
         private static Texture2D GetCreepyPosterTexture(int variant)

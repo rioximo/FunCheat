@@ -552,6 +552,7 @@ namespace OpenCodeCheats
                 {
                     chaseTime += dt;
                     HideNpcs();
+                    HideForeignNotebooks();
 
                     if (!bloodyApplied)
                     {
@@ -2577,8 +2578,12 @@ namespace OpenCodeCheats
                 }
                 try
                 {
+                    // Прячем все штатные тетради: во время Null Style игрок
+                    // собирает только наши копии, разложенные по школе.
+                    // Иначе тетради, привязанные к заданиям (машина, шарики),
+                    // остаются запертыми внутри невыполненных активностей.
                     SetNotebookCollected(notebook, false);
-                    notebook.Hide(false);
+                    notebook.Hide(true);
                 }
                 catch (Exception)
                 {
@@ -2652,12 +2657,12 @@ namespace OpenCodeCheats
                 {
                     return;
                 }
-                int target = DesiredNotebookCount();
-                int extra = target - ec.notebookTotal;
-                if (extra <= 0)
+                if (extraNotebooks.Count > 0)
                 {
                     return;
                 }
+                int target = DesiredNotebookCount();
+                int extra = target;
 
                 Notebook template = null;
                 for (int i = 0; i < ec.notebooks.Count; i++)
@@ -2705,6 +2710,9 @@ namespace OpenCodeCheats
                     }
                     go.name = "OpenCodeCheats_ExtraNotebook";
                     go.hideFlags = HideFlags.DontSave;
+                    // Штатная тетрадь может лежать внутри неактивной активности:
+                    // выносим клон в корень сцены, чтобы он был активен.
+                    go.transform.SetParent(null, true);
                     Notebook nb = go.GetComponent<Notebook>();
                     if (nb == null)
                     {
@@ -2738,14 +2746,56 @@ namespace OpenCodeCheats
                     nb.activity = act;
 
                     ec.AddNotebook(nb);
-                    manager.AddNotebookTotal(1);
                     extraNotebooks.Add(nb);
                 }
 
+                // Все штатные тетради спрятаны, поэтому общий счётчик =
+                // ровно число наших копий.
+                ec.notebookTotal = extraNotebooks.Count;
                 UpdateHud(manager.FoundNotebooks, ec.notebookTotal);
             }
             catch (Exception)
             {
+            }
+        }
+
+        private static bool IsExtraNotebook(Notebook nb)
+        {
+            for (int i = 0; i < extraNotebooks.Count; i++)
+            {
+                if (extraNotebooks[i] == nb)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Активности могут снова показать «свою» тетрадь (машина, шарики).
+        // Во время погони оставляем видимыми только наши копии.
+        private static void HideForeignNotebooks()
+        {
+            if (ec == null || ec.notebooks == null)
+            {
+                return;
+            }
+            for (int i = 0; i < ec.notebooks.Count; i++)
+            {
+                Notebook nb = ec.notebooks[i];
+                if (nb == null || IsExtraNotebook(nb))
+                {
+                    continue;
+                }
+                try
+                {
+                    if (!nb.hidden)
+                    {
+                        nb.Hide(true);
+                    }
+                }
+                catch (Exception)
+                {
+                }
             }
         }
 

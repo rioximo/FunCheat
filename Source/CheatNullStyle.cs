@@ -151,6 +151,12 @@ namespace OpenCodeCheats
         private static float npcScanTimer;
         private static readonly List<Notebook> notebookRefs = new List<Notebook>();
         private static readonly List<GameObject> extraNotebookObjects = new List<GameObject>();
+
+        // Для маркеров: где лежат реально видимые тетради Null Style.
+        public static List<GameObject> ExtraNotebookObjects
+        {
+            get { return extraNotebookObjects; }
+        }
         private static readonly List<bool> notebookWasCollected = new List<bool>();
         private static readonly List<bool> notebookWasHidden = new List<bool>();
 
@@ -2744,6 +2750,7 @@ namespace OpenCodeCheats
                     if (visual != null)
                     {
                         visual.enabled = true;
+                        visual.sortingOrder = 200;
                         Color sc = visual.color;
                         sc.a = 1f;
                         visual.color = sc;
@@ -2791,6 +2798,22 @@ namespace OpenCodeCheats
                     pickup.visual = visual;
                     pickup.fallbackSprite = visual != null ? visual.sprite : FindNotebookSprite(template);
                     pickup.root = go;
+
+                    // Спрайт делаем самосветящимся, иначе в тёмной школе он тёмный.
+                    try
+                    {
+                        Shader spriteShader = Shader.Find("Sprites/Default");
+                        if (spriteShader != null && visual != null)
+                        {
+                            Material unlit = new Material(spriteShader);
+                            unlit.hideFlags = HideFlags.HideAndDontSave;
+                            visual.sharedMaterial = unlit;
+                            pickup.ownedMaterial = unlit;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
 
                     // Штатная тетрадь больше не нужна: клик обрабатываем сами.
                     if (nb != null)
@@ -5376,6 +5399,7 @@ namespace OpenCodeCheats
         public SpriteRenderer visual;
         public Sprite fallbackSprite;
         public GameObject root;
+        public Material ownedMaterial;
         private bool taken;
 
         public void Clicked(int player)
@@ -5450,6 +5474,21 @@ namespace OpenCodeCheats
             {
                 c.a = 1f;
                 visual.color = c;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (ownedMaterial != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(ownedMaterial);
+                }
+                catch (Exception)
+                {
+                }
+                ownedMaterial = null;
             }
         }
     }

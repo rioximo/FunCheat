@@ -2893,12 +2893,12 @@ namespace OpenCodeCheats
                 for (int n = 0; n < extra; n++)
                 {
                     Cell cell = null;
-                    for (int attempt = 0; attempt < 20 && cell == null; attempt++)
+                    for (int attempt = 0; attempt < 40 && cell == null; attempt++)
                     {
                         try
                         {
                             Cell candidate = ec.RandomCell(false, false, true);
-                            if (candidate != null && candidate.IsEntitySafeCell &&
+                            if (candidate != null && IsGoodEventCell(candidate) &&
                                 !usedCells.Contains(candidate))
                             {
                                 cell = candidate;
@@ -3147,10 +3147,10 @@ namespace OpenCodeCheats
                 {
                     return Vector3.zero;
                 }
-                for (int attempt = 0; attempt < 30; attempt++)
+                for (int attempt = 0; attempt < 40; attempt++)
                 {
                     Cell cell = ec.RandomCell(false, false, true);
-                    if (cell != null && cell.IsEntitySafeCell)
+                    if (cell != null && IsGoodEventCell(cell))
                     {
                         Vector3 pos = cell.CenterWorldPosition;
                         pos.y = GetPlayerFeetY() + 2f;
@@ -4725,15 +4725,15 @@ namespace OpenCodeCheats
             float feetY = GetPlayerFeetY();
             Vector3 behind = p - player.transform.forward * 14f;
             Cell cell = ec.CellFromPosition(behind);
-            if (cell == null || !cell.IsEntitySafeCell || !IsPositionReachable(cell.CenterWorldPosition))
+            if (cell == null || !IsGoodEventCell(cell))
             {
                 cell = null;
-                for (int attempt = 0; attempt < 20 && cell == null; attempt++)
+                for (int attempt = 0; attempt < 40 && cell == null; attempt++)
                 {
                     try
                     {
                         Cell cand = ec.RandomCell(false, false, true);
-                        if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                        if (cand != null && IsGoodEventCell(cand))
                         {
                             cell = cand;
                         }
@@ -4749,8 +4749,10 @@ namespace OpenCodeCheats
                 center.y = feetY;
                 return center;
             }
-            behind.y = feetY;
-            return behind;
+            // Никаких координат «за спиной» — это может быть улица.
+            Vector3 fallback = p;
+            fallback.y = feetY;
+            return fallback;
         }
 
         // Null должен стоять на полу. player.transform.position - это центр капсулы,
@@ -4820,6 +4822,37 @@ namespace OpenCodeCheats
             catch (Exception)
             {
                 return true;
+            }
+        }
+
+        // Клетка подходит для Null/тетрадей: внутри школы, не секретная,
+        // не off-limits и реально достижима игроком (не за запертой дверью).
+        private static bool IsGoodEventCell(Cell cell)
+        {
+            try
+            {
+                if (cell == null || cell.room == null)
+                {
+                    return false;
+                }
+                if (cell.offLimits || cell.hideFromMap || cell.excludeFromOpen)
+                {
+                    return false;
+                }
+                if (cell.room.category == RoomCategory.Null ||
+                    cell.room.category == RoomCategory.Buffer)
+                {
+                    return false;
+                }
+                if (!IsPositionReachable(cell.CenterWorldPosition))
+                {
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
@@ -4940,14 +4973,13 @@ namespace OpenCodeCheats
                     (nullObject.transform.position - nullSearchPos).sqrMagnitude < 4f)
                 {
                     Cell c = null;
-                    for (int attempt = 0; attempt < 12 && c == null; attempt++)
+                    for (int attempt = 0; attempt < 30 && c == null; attempt++)
                     {
                         try
                         {
                             Cell cand = ec.RandomCell(false, false, true);
-                            // Только клетки, до которых реально можно дойти
-                            // от игрока: иначе Null оказывается за школой.
-                            if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                            // Только клетки внутри школы, до которых реально можно дойти.
+                            if (cand != null && IsGoodEventCell(cand))
                             {
                                 c = cand;
                             }
@@ -5253,16 +5285,15 @@ namespace OpenCodeCheats
             Vector3 p = player.transform.position;
             Vector3 away = p - player.transform.forward * 18f;
             Cell nullCell = ec.CellFromPosition(away);
-            if (nullCell == null || !nullCell.IsEntitySafeCell ||
-                !IsPositionReachable(nullCell.CenterWorldPosition))
+            if (nullCell == null || !IsGoodEventCell(nullCell))
             {
                 nullCell = null;
-                for (int attempt = 0; attempt < 20 && nullCell == null; attempt++)
+                for (int attempt = 0; attempt < 40 && nullCell == null; attempt++)
                 {
                     try
                     {
                         Cell cand = ec.RandomCell(false, false, true);
-                        if (cand != null && IsPositionReachable(cand.CenterWorldPosition))
+                        if (cand != null && IsGoodEventCell(cand))
                         {
                             nullCell = cand;
                         }
@@ -5272,7 +5303,7 @@ namespace OpenCodeCheats
                     }
                 }
             }
-            Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : away;
+            Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : p;
             nullPos.y = GetPlayerFeetY();
             nullObject.transform.position = nullPos;
             // После переноса Null снова начинает поиск с чистого листа.

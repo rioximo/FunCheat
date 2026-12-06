@@ -468,8 +468,6 @@ namespace OpenCodeCheats
 
                     if (!nullStarted)
                     {
-                        // Держим рот ТВ в состоянии речи, пока звучит фраза.
-                        DriveMouth(dt);
                         // После окончания речи Балди подключаем голос Нулла.
                         if (timer >= voiceEndTime)
                         {
@@ -1173,34 +1171,26 @@ namespace OpenCodeCheats
                 PlayBaldiFallback(baldiClip);
             }
 
-            // Прямо включаем состояние рта на аниматоре изображения Балди.
-            SetBaldiImageVisible(true);
-            PlayTvMouth();
-            BeginMouth();
-        }
-
-        private static void BeginMouth()
-        {
-            mouthAnimatorOk = false;
-            mouthManual = false;
-            mouthProbeTime = 0.9f;
-            mouthProbeSprite = null;
-            mouthTimer = 0f;
+            // Рот анимируем сами по точным кадрам клипа BaldiTVSpeak:
+            // 12 спрайтов BaldiTVSpeech_Sheet_0..11, по 1/60 секунды на кадр,
+            // цикл 0.2 с. Так анимация всегда одинаковая и не зависит от того,
+            // смог ли родной Animator запустить состояние.
             try
             {
                 Image img = GetBaldiImage();
-                if (img != null)
+                if (img != null && mouthOriginalSprite == null)
                 {
-                    mouthProbeSprite = img.sprite;
+                    mouthOriginalSprite = img.sprite;
                 }
             }
             catch (Exception)
             {
             }
+            SetBaldiImageVisible(true);
+            StartMouthAnimation();
         }
 
-        // Резервный режим: если родной Animator ТВ почему-то не двигает рот,
-        // вручную переключаем кадры BaldiTVSpeech_Sheet_*.
+        // Прямое покадровое воспроизведение речи Балди.
         private static void StartMouthAnimation()
         {
             try
@@ -1209,7 +1199,6 @@ namespace OpenCodeCheats
                 if (frames == null || frames.Length < 2)
                 {
                     // Нечего показывать — остаёмся на родном аниматоре.
-                    mouthManual = true;
                     Debug.Log("[NullStyle] mouth frames not found: " + (frames == null ? -1 : frames.Length));
                     return;
                 }
@@ -1233,7 +1222,14 @@ namespace OpenCodeCheats
                 {
                     mouthOriginalSprite = img.sprite;
                 }
-                mouthDriver.Bind(img, frames, mouthOriginalSprite);
+                // Родной Animator может писать в тот же Sprite в LateUpdate/Update,
+                // из-за чего кадры дерутся. Пока говорим — ведём спрайт сами.
+                Animator native = GetTvAnimator();
+                if (native != null)
+                {
+                    native.enabled = false;
+                }
+                mouthDriver.Bind(img, frames, mouthOriginalSprite, native);
                 Debug.Log("[NullStyle] mouth frames: " + frames.Length +
                     ", image: " + img.name + ", sprite: " +
                     (mouthOriginalSprite == null ? "null" : mouthOriginalSprite.name));
@@ -1512,38 +1508,6 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
-        }
-
-        private static void DriveMouth(float dt)
-        {
-            // Родной аниматор уже двигает рот — не вмешиваемся.
-            if (mouthAnimatorOk || mouthManual)
-            {
-                return;
-            }
-            try
-            {
-                Image img = GetBaldiImage();
-                if (img != null && img.sprite != null && img.sprite != mouthProbeSprite)
-                {
-                    mouthAnimatorOk = true;
-                    Debug.Log("[NullStyle] mouth: native animator is animating");
-                    return;
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            mouthProbeTime -= dt;
-            if (mouthProbeTime > 0f)
-            {
-                return;
-            }
-
-            // За 0.9 с спрайт ни разу не сменился — включаем ручную анимацию.
-            mouthManual = true;
-            StartMouthAnimation();
         }
 
         private static void StopMouth()
@@ -4157,27 +4121,30 @@ namespace OpenCodeCheats
     // перекрывает спрайт, даже если аниматор ТВ не находит своё состояние.
     internal sealed class CheatMouthDriver : MonoBehaviour
     {
+        // Клип BaldiTVSpeak: 12 кадров по 1/60 c, полный цикл 0.2 c.
+        private const float FrameTime = 1f / 60f;
+        private const float ClipLength = 0.2f;
+
         private Image image;
         private Sprite[] frames;
         private Sprite original;
+        private Animator nativeAnimator;
         private int index;
-        private float timer;
+        private float time;
         private bool running;
 
-        public void Bind(Image img, Sprite[] fr, Sprite originalSprite)
+        public void Bind(Image img, Sprite[] fr, Sprite originalSprite, Animator native)
         {
             image = img;
             frames = fr;
             original = originalSprite;
+            nativeAnimator = native;
             index = 0;
-            timer = 0f;
+            time = 0f;
             running = img != null && fr != null && fr.Length > 0;
             if (running)
             {
-                if (image.sprite == null)
-                {
-                    image.sprite = frames[0];
-                }
+                image.sprite = frames[0];
                 enabled = true;
             }
         }
@@ -4195,6 +4162,18 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
+            // Возвращаем родному Animator управление спрайтом.
+            try
+            {
+                if (nativeAnimator != null)
+                {
+                    nativeAnimator.enabled = true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            nativeAnimator = null;
             enabled = false;
         }
 
@@ -4204,21 +4183,28 @@ namespace OpenCodeCheats
             {
                 return;
             }
-            timer -= Time.unscaledDeltaTime;
-            if (timer > 0f)
+            time += Time.deltaTime;
+            if (time >= ClipLength)
             {
-                return;
+                time %= ClipLength;
             }
-            timer = 0.085f;
-            index++;
-            if (index >= frames.Length)
+            int i = (int)(time / FrameTime);
+            if (i < 0)
             {
-                index = 0;
+                i = 0;
             }
-            Sprite s = frames[index];
-            if (s != null)
+            else if (i >= frames.Length)
             {
-                image.sprite = s;
+                i = frames.Length - 1;
+            }
+            if (i != index)
+            {
+                index = i;
+                Sprite s = frames[index];
+                if (s != null)
+                {
+                    image.sprite = s;
+                }
             }
         }
     }

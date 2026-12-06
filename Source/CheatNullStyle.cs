@@ -1182,9 +1182,7 @@ namespace OpenCodeCheats
                 {
                     return;
                 }
-                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                Image img = f == null ? null : f.GetValue(tv) as Image;
+                Image img = GetBaldiImage();
                 if (img == null)
                 {
                     return;
@@ -1280,14 +1278,7 @@ namespace OpenCodeCheats
         {
             try
             {
-                BaldiTV tv = GetBaldiTv();
-                if (tv == null)
-                {
-                    return;
-                }
-                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                Image img = f == null ? null : f.GetValue(tv) as Image;
+                Image img = GetBaldiImage();
                 if (img != null)
                 {
                     img.enabled = visible;
@@ -1296,6 +1287,43 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
+        }
+
+        private static Image GetBaldiImage()
+        {
+            try
+            {
+                BaldiTV tv = GetBaldiTv();
+                if (tv == null)
+                {
+                    return null;
+                }
+                // Штатное поле игры.
+                FieldInfo f = Compat.ResolveField(typeof(BaldiTV), "baldiImage",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Image img = f == null ? null : f.GetValue(tv) as Image;
+                if (img != null)
+                {
+                    return img;
+                }
+                // Резерв: ищем объект, который анимирует клип BaldiTVSpeak.
+                if (tv.transform != null)
+                {
+                    Image[] all = tv.transform.GetComponentsInChildren<Image>(true);
+                    for (int i = 0; i < all.Length; i++)
+                    {
+                        if (all[i] != null && all[i].gameObject != null &&
+                            all[i].gameObject.name.IndexOf("BaldiTVImage", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            return all[i];
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
         }
 
         private static void PlayTvMouth()

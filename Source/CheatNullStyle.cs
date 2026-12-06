@@ -4856,8 +4856,8 @@ namespace OpenCodeCheats
             }
         }
 
-        // Клетка подходит для Null/тетрадей: внутри школы, не секретная,
-        // не off-limits и реально достижима игроком (не за запертой дверью).
+        // Клетка подходит для Null/тетрадей: внутри школы,
+        // не быть off-limits/hideFromMap/excludeFromOpen и не быть комнатой Null/Buffer.
         private static bool IsGoodEventCell(Cell cell)
         {
             try
@@ -4872,10 +4872,6 @@ namespace OpenCodeCheats
                 }
                 if (cell.room.category == RoomCategory.Null ||
                     cell.room.category == RoomCategory.Buffer)
-                {
-                    return false;
-                }
-                if (!IsPositionReachable(cell.CenterWorldPosition))
                 {
                     return false;
                 }

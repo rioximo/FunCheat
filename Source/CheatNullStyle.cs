@@ -1275,7 +1275,21 @@ namespace OpenCodeCheats
                 {
                     return SpeechFrameIndex(a).CompareTo(SpeechFrameIndex(b));
                 });
-                tvSpeechFrames = frames.ToArray();
+                // В памяти может оказаться несколько копий одного кадра
+                // (атласы, повторная загрузка) — оставляем по одному на индекс.
+                List<Sprite> unique = new List<Sprite>();
+                int last = -1;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    int idx = SpeechFrameIndex(frames[i]);
+                    if (idx == last)
+                    {
+                        continue;
+                    }
+                    last = idx;
+                    unique.Add(frames[i]);
+                }
+                tvSpeechFrames = unique.ToArray();
             }
             catch (Exception)
             {

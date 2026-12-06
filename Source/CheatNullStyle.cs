@@ -1049,6 +1049,7 @@ namespace OpenCodeCheats
         {
             npcRefs.Clear();
             npcWasActive.Clear();
+            npcScanTimer = 0f;
             notebookRefs.Clear();
             notebookWasCollected.Clear();
             notebookWasHidden.Clear();
@@ -2781,7 +2782,7 @@ namespace OpenCodeCheats
                 for (int i = 0; i < envCreatedMaterials.Count; i++)
                 {
                     Material m = envCreatedMaterials[i];
-                    if (m == null || !m.HasProperty("_Color"))
+                    if (m == null)
                     {
                         continue;
                     }
@@ -2789,7 +2790,7 @@ namespace OpenCodeCheats
                     Color c;
                     if (v < 0.1f)
                     {
-                        c = new Color(0.02f, 0.03f, 0.14f, 1f);
+                        c = new Color(0.03f, 0.05f, 0.35f, 1f);
                     }
                     else if (v < 0.2f)
                     {
@@ -2797,9 +2798,20 @@ namespace OpenCodeCheats
                     }
                     else
                     {
-                        c = new Color(0.05f + Rand() * 0.12f, 0.005f, 0.005f, 1f);
+                        c = new Color(0.22f + Rand() * 0.28f, 0.01f, 0.01f, 1f);
                     }
-                    m.SetColor("_Color", c);
+                    TintMaterial(m, c);
+                    try
+                    {
+                        if (m.HasProperty("_EmissionColor"))
+                        {
+                            m.SetColor("_EmissionColor",
+                                new Color(0.15f + Rand() * 0.2f, 0f, 0f, 1f));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
             catch (Exception)
@@ -2851,6 +2863,45 @@ namespace OpenCodeCheats
 
         // ------------------------------------------------------------ posters
 
+        private static Texture GetMainTextureSafe(Material m)
+        {
+            try
+            {
+                if (m != null && m.HasProperty("_MainTex"))
+                {
+                    return m.mainTexture;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
+        }
+
+        private static readonly string[] EnvColorProps = { "_Color", "_BaseColor", "_TintColor", "_TextureColor" };
+
+        // Красит материал во все цветовые свойства, которые реально есть у шейдера.
+        private static void TintMaterial(Material m, Color c)
+        {
+            if (m == null)
+            {
+                return;
+            }
+            for (int i = 0; i < EnvColorProps.Length; i++)
+            {
+                try
+                {
+                    if (m.HasProperty(EnvColorProps[i]))
+                    {
+                        m.SetColor(EnvColorProps[i], c);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
         private static void ApplyCreepyPosters()
         {
             RestorePosters();
@@ -2886,10 +2937,10 @@ namespace OpenCodeCheats
                         {
                             for (int j = 0; j < po.material.Length; j++)
                             {
-                                Material pm = po.material[j];
-                                if (pm != null && pm.mainTexture != null)
+                                Texture pmTex = GetMainTextureSafe(po.material[j]);
+                                if (pmTex != null)
                                 {
-                                    posterTex.Add(pm.mainTexture);
+                                    posterTex.Add(pmTex);
                                 }
                             }
                         }
@@ -2930,7 +2981,8 @@ namespace OpenCodeCheats
                     }
 
                     bool isPoster = false;
-                    if (original.mainTexture != null && posterTex.Contains(original.mainTexture))
+                    Texture originalTex = GetMainTextureSafe(original);
+                    if (originalTex != null && posterTex.Contains(originalTex))
                     {
                         isPoster = true;
                     }
@@ -2971,8 +3023,14 @@ namespace OpenCodeCheats
                     }
 
                     Material copy = new Material(original);
-                    copy.mainTexture = creepy;
-                    copy.color = Color.white;
+                    if (copy.HasProperty("_MainTex"))
+                    {
+                        copy.mainTexture = creepy;
+                    }
+                    if (copy.HasProperty("_Color"))
+                    {
+                        copy.color = Color.white;
+                    }
                     r.sharedMaterial = copy;
 
                     posterRenderers.Add(r);
@@ -3072,6 +3130,14 @@ namespace OpenCodeCheats
                             {
                                 continue;
                             }
+                            if (player != null && r.transform.IsChildOf(player.transform))
+                            {
+                                continue;
+                            }
+                            if (r.GetComponentInParent<Notebook>() != null)
+                            {
+                                continue;
+                            }
                         }
                         catch (Exception)
                         {
@@ -3133,18 +3199,36 @@ namespace OpenCodeCheats
             {
                 Material m = new Material(orig);
                 m.hideFlags = HideFlags.HideAndDontSave;
-                if (m.HasProperty("_Color"))
+                Color baseCol = Color.white;
+                try
                 {
-                    Color c = m.GetColor("_Color");
-                    m.SetColor("_Color", new Color(c.r * 0.3f + 0.06f, c.g * 0.08f, c.b * 0.08f, c.a));
+                    if (m.HasProperty("_Color"))
+                    {
+                        baseCol = m.GetColor("_Color");
+                    }
                 }
-                if (m.HasProperty("_EmissionColor"))
+                catch (Exception)
                 {
-                    m.EnableKeyword("_EMISSION");
-                    m.SetColor("_EmissionColor", new Color(0.18f, 0f, 0f));
+                }
+                TintMaterial(m, new Color(baseCol.r * 0.3f + 0.06f, baseCol.g * 0.08f,
+                    baseCol.b * 0.08f, baseCol.a));
+                try
+                {
+                    if (m.HasProperty("_EmissionColor"))
+                    {
+                        m.EnableKeyword("_EMISSION");
+                        m.SetColor("_EmissionColor", new Color(0.18f, 0f, 0f));
+                    }
+                }
+                catch (Exception)
+                {
                 }
                 // Часть поверхностей получает рваную глитч-текстуру.
-                if (m.HasProperty("_MainTex") && envCreatedMaterials.Count % 4 == 0)
+                // Shader Graph-материалы не трогаем: у них _MainTex может
+                // числиться свойством, но не быть текстурой.
+                if (envCreatedMaterials.Count % 4 == 0 && m.HasProperty("_MainTex") &&
+                    m.shader != null &&
+                    m.shader.name.IndexOf("Graph", StringComparison.OrdinalIgnoreCase) < 0)
                 {
                     Texture2D tex = GetEnvGlitchTexture(envCreatedMaterials.Count % 3);
                     if (tex != null)

@@ -4750,29 +4750,76 @@ namespace OpenCodeCheats
             return go;
         }
 
+        // Веса комнат: Class и Faculty имеют наивысший приоритет (коридоры),
+        // Buffer и Null исключены фильтром IsGoodEventCell.
+        private static int RoomPriority(RoomCategory cat)
+        {
+            switch (cat)
+            {
+                case RoomCategory.Class:
+                case RoomCategory.Faculty:
+                    return 10; // Приоритетные коридоры/аудитории
+                case RoomCategory.Office:
+                    return 8;
+                case RoomCategory.Store:
+                case RoomCategory.Test:
+                    return 5;
+                default:
+                    return 1; // Остальные комнаты (меню, столовская и т.д.)
+            }
+        }
+
         private static Vector3 FindSpawnPosition()
         {
             Vector3 p = player.transform.position;
             float feetY = GetPlayerFeetY();
-            Vector3 behind = p - player.transform.forward * 14f;
-            Cell cell = ec.CellFromPosition(behind);
-            if (cell == null || !IsGoodEventCell(cell))
+
+            // Сначала пробуем найти клетку предпочтительного типа (класс/факULT)
+            Cell preferred = null;
+            for (int attempt = 0; attempt < 50 && preferred == null; attempt++)
             {
-                cell = null;
-                for (int attempt = 0; attempt < 40 && cell == null; attempt++)
+                try
                 {
-                    try
+                    Cell cand = ec.RandomCell(false, false, true);
+                    if (cand != null && IsGoodEventCell(cand))
                     {
-                        Cell cand = ec.RandomCell(false, false, true);
-                        if (cand != null && IsGoodEventCell(cand))
+                        // Предпочитаем Class/Faculty комнаты (коридоры)
+                        if (cand.room != null && 
+                            (cand.room.category == RoomCategory.Class || 
+                             cand.room.category == RoomCategory.Faculty))
                         {
-                            cell = cand;
+                            preferred = cand;
+                        }
+                        else if (preferred == null)
+                        {
+                            // Фолбэк: любая подходящая комната
+                            preferred = cand;
                         }
                     }
-                    catch (Exception)
+                }
+                catch (Exception) { }
+            }
+
+            if (preferred != null)
+            {
+                Vector3 center = preferred.CenterWorldPosition;
+                center.y = feetY;
+                return center;
+            }
+
+            // Если предпочтительные клетки не нашли, ищем любые
+            Cell cell = null;
+            for (int attempt = 0; attempt < 40 && cell == null; attempt++)
+            {
+                try
+                {
+                    Cell cand = ec.RandomCell(false, false, true);
+                    if (cand != null && IsGoodEventCell(cand))
                     {
+                        cell = cand;
                     }
                 }
+                catch (Exception) { }
             }
             if (cell != null)
             {
@@ -4780,7 +4827,8 @@ namespace OpenCodeCheats
                 center.y = feetY;
                 return center;
             }
-            // Никаких координат «за спиной» — это может быть улица.
+
+            // Фолбэк: остаёмся рядом с игроком (но не за школой)
             Vector3 fallback = p;
             fallback.y = feetY;
             return fallback;
@@ -4989,6 +5037,70 @@ namespace OpenCodeCheats
             }
             catch (Exception) { }
         }        return false;
+        }
+
+
+        // Открывает дверь, пытаясь вызвать метод Open у компонента Door
+        private static void OpenDoor(GameObject doorGo)
+        {
+            try
+            {
+                if (doorGo == null) return;
+                
+                // Способ 1: Прямой вызов метода Open через reflection
+                Door door = doorGo.GetComponent<Door>();
+                if (door != null)
+                {
+                    // Пытаемся найти метод Open
+                    System.Reflection.MethodInfo openMethod = door.GetType().GetMethod("Open");
+                    if (openMethod != null)
+                    {
+                        openMethod.Invoke(door, null);
+                        return;
+                    }
+                    
+                    // Пробуем найти методы с похожими названиями
+                    foreach (var method in door.GetType().GetMethods())
+                    {
+                        if (method.Name.ToLower().Contains("open") || method.Name.ToLower().Contains("forceopen"))
+                        {
+                            method.Invoke(door, null);
+                            return;
+                        }
+                    }
+                }
+                
+                // Способ 2: SendMessage (универсальный способ Unity)
+                // Отправляем сообщение о открытии двери
+                doorGo.SendMessage("Open", SendMessageOptions.DontRequireReceiver);
+            }
+            catch (Exception) { }
+        }
+
+        // Пытается найти дверь на пути Null и открыть её
+        private static void TryOpenDoorOnPath(Vector3 from, Vector3 to)
+        {
+            try
+            {
+                Vector3 doorPos = Vector3.zero;
+                if (IsDoorInPath(from, to, out doorPos))
+                {
+                    // Нашли дверь - пытаемся открыть
+                    // ИщемCollider дверей в радиусе 5 юнитов от точки пересечения луча
+                    Collider[] hits = Physics.OverlapSphere(doorPos, 5f);
+                    foreach (var hit in hits)
+                    {
+                        if (hit.name.Contains("Door") || hit.name.Contains("door"))
+                        {
+                            OpenDoor(hit.gameObject);
+                            // После открытия немного ждем, чтобы Null мог пройти
+                            // (не блокируем цикл, просто продолжаем движение)
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
         }
 
         private static void UpdateNull(float dt)

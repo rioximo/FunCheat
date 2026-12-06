@@ -54,6 +54,7 @@ namespace OpenCodeCheats
         private const int PatDot = 10;
         private const int PatGradient = 11;
         private const int PatFlashBlack = 12;
+        private const int PatFace = 13;
 
         private struct Screamer
         {
@@ -151,6 +152,7 @@ namespace OpenCodeCheats
         private static float npcScanTimer;
         private static readonly List<Notebook> notebookRefs = new List<Notebook>();
         private static readonly List<GameObject> extraNotebookObjects = new List<GameObject>();
+        private static readonly List<CheatNotebookPickup> collectedPickups = new List<CheatNotebookPickup>();
 
         // Для маркеров: где лежат реально видимые тетради Null Style.
         public static List<GameObject> ExtraNotebookObjects
@@ -808,12 +810,69 @@ namespace OpenCodeCheats
                     }
                     break;
 
+                case PatFace:
+                    DrawScaryFace(sx, sy, s.ColorA, s.ColorB, alpha, t);
+                    break;
+
                 default:
                     Fill(full, s.ColorA, alpha);
                     break;
             }
 
             GUI.color = Color.white;
+        }
+
+        private static void DrawScaryFace(float sx, float sy, Color dark, Color pale, float alpha, float t)
+        {
+            float w = Screen.width;
+            float h = Screen.height;
+            Fill(new Rect(sx, sy, w, h), dark, alpha);
+
+            float cx = w * 0.5f + (Rand() * 2f - 1f) * w * 0.01f;
+            float cy = h * 0.5f + (Rand() * 2f - 1f) * h * 0.01f;
+            float face = h * (0.55f + t * 0.5f);
+
+            DrawCircle(new Rect(cx - face * 0.5f, cy - face * 0.5f, face, face), pale, alpha * 0.96f);
+
+            float eyeR = face * 0.2f;
+            float dx = face * 0.2f;
+            float ey = cy - face * 0.12f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float ex = cx + side * dx;
+                DrawCircle(new Rect(ex - eyeR * 0.5f, ey - eyeR * 0.5f, eyeR, eyeR), Color.black, alpha);
+                float pupil = eyeR * 0.42f;
+                DrawCircle(new Rect(ex - pupil * 0.5f, ey - pupil * 0.5f, pupil, pupil),
+                    new Color(0.85f, 0f, 0f), alpha);
+                // Кровавые подтёки из глаз.
+                Fill(new Rect(ex - eyeR * 0.12f, ey + eyeR * 0.3f, eyeR * 0.24f,
+                    face * (0.18f + t * 0.35f)), new Color(0.45f, 0f, 0f), alpha * 0.9f);
+            }
+
+            // Рот с зубами.
+            float mw = face * 0.55f;
+            float mh = face * 0.3f;
+            float my = cy + face * 0.16f;
+            Fill(new Rect(cx - mw * 0.5f, my, mw, mh), Color.black, alpha);
+            int teeth = 9;
+            for (int i = 0; i < teeth; i++)
+            {
+                float tw = mw / teeth * 0.62f;
+                float tx = cx - mw * 0.5f + (i + 0.5f) * mw / teeth - tw * 0.5f;
+                float th = mh * (i % 2 == 0 ? 0.4f : 0.26f);
+                Fill(new Rect(tx, my, tw, th), new Color(0.92f, 0.9f, 0.82f), alpha);
+                Fill(new Rect(tx, my + mh - th, tw, th), new Color(0.92f, 0.9f, 0.82f), alpha);
+            }
+
+            // Красная пелена и рваные помехи поверх.
+            Fill(new Rect(sx, sy, w, h), new Color(0.35f, 0f, 0f), alpha * 0.25f);
+            for (int i = 0; i < 10; i++)
+            {
+                float ry = sy + Rand() * h;
+                float rh = (0.004f + Rand() * 0.02f) * h;
+                Fill(new Rect(sx + Rand() * w * 0.3f, ry, w * (0.2f + Rand() * 0.8f), rh),
+                    i % 2 == 0 ? new Color(0.9f, 0f, 0f) : Color.black, alpha * (0.2f + Rand() * 0.4f));
+            }
         }
 
         private static void DrawBattle()
@@ -1092,6 +1151,7 @@ namespace OpenCodeCheats
             notebookWasCollected.Clear();
             notebookWasHidden.Clear();
             extraNotebookObjects.Clear();
+            collectedPickups.Clear();
             ec = null;
             player = null;
             manager = null;
@@ -2878,6 +2938,89 @@ namespace OpenCodeCheats
             }
         }
 
+        // Засчитываем тетрадь без вызова BaseGameManager.CollectNotebooks:
+        // иначе игра при достижении лимита включает "бонусный режим" у машины.
+        public static void CollectNotebookForEvent(CheatNotebookPickup pickup)
+        {
+            try
+            {
+                if (pickup != null)
+                {
+                    collectedPickups.Add(pickup);
+                }
+                if (manager == null || ec == null)
+                {
+                    return;
+                }
+                int found = manager.FoundNotebooks + 1;
+                SetManagerInt("foundNotebooks", found);
+                UpdateHud(found, ec.notebookTotal);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Null забирает тетради: счёт уменьшается, а тетради снова появляются.
+        private static void StealNotebooks(int count)
+        {
+            try
+            {
+                if (manager == null || ec == null || count <= 0)
+                {
+                    return;
+                }
+                int want = Mathf.Min(count, manager.FoundNotebooks);
+                int stolen = 0;
+                while (stolen < want && collectedPickups.Count > 0)
+                {
+                    CheatNotebookPickup pickup = collectedPickups[collectedPickups.Count - 1];
+                    collectedPickups.RemoveAt(collectedPickups.Count - 1);
+                    if (pickup == null)
+                    {
+                        continue;
+                    }
+                    pickup.Reactivate(FindRandomNotebookPosition());
+                    stolen++;
+                }
+                if (stolen > 0)
+                {
+                    int found = Mathf.Max(0, manager.FoundNotebooks - stolen);
+                    SetManagerInt("foundNotebooks", found);
+                    UpdateHud(found, ec.notebookTotal);
+                    CheatUI.Notify("NULL забрал тетради: " + stolen, CheatUI.Danger);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static Vector3 FindRandomNotebookPosition()
+        {
+            try
+            {
+                if (ec == null)
+                {
+                    return Vector3.zero;
+                }
+                for (int attempt = 0; attempt < 30; attempt++)
+                {
+                    Cell cell = ec.RandomCell(false, false, true);
+                    if (cell != null && cell.IsEntitySafeCell)
+                    {
+                        Vector3 pos = cell.CenterWorldPosition;
+                        pos.y = GetPlayerFeetY() + 2f;
+                        return pos;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return player == null ? Vector3.zero : player.transform.position + player.transform.forward * 2f;
+        }
+
         private static void RemoveExtraNotebooks()
         {
             for (int i = 0; i < extraNotebookObjects.Count; i++)
@@ -2896,6 +3039,7 @@ namespace OpenCodeCheats
                 }
             }
             extraNotebookObjects.Clear();
+            collectedPickups.Clear();
         }
 
         private static Sprite FindNotebookSprite(Notebook template)
@@ -4688,9 +4832,12 @@ namespace OpenCodeCheats
             inBattle = false;
             playerHp = PlayerMaxHp;
             nullHp = NullMaxHp;
-            StartScreamer();
+            // Максимально жёсткий скример именно при поражении.
+            StartScreamer(true);
             CheatUI.Notify("NULL победил: телепорт к лифту", CheatUI.Danger);
             TeleportPlayerToElevator();
+            // Null забирает 4 тетради.
+            StealNotebooks(4);
             RelocateNull();
         }
 
@@ -4777,7 +4924,7 @@ namespace OpenCodeCheats
 
         // ------------------------------------------------------------ screamers
 
-        private static void StartScreamer()
+        private static void StartScreamer(bool scary = false)
         {
             if (screamers == null)
             {
@@ -4789,16 +4936,32 @@ namespace OpenCodeCheats
                 return;
             }
 
-            int idx = UnityEngine.Random.Range(0, screamers.Length);
-            if (screamers.Length > 1 && idx == lastScreamerIndex)
+            int idx = -1;
+            if (scary)
             {
-                idx = (idx + 1) % screamers.Length;
+                // Ищем самый жёсткий вариант с лицом.
+                for (int i = 0; i < screamers.Length; i++)
+                {
+                    if (screamers[i].Pattern == PatFace)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+            }
+            if (idx < 0)
+            {
+                idx = UnityEngine.Random.Range(0, screamers.Length);
+                if (screamers.Length > 1 && idx == lastScreamerIndex)
+                {
+                    idx = (idx + 1) % screamers.Length;
+                }
             }
             lastScreamerIndex = idx;
             screamerIndex = idx;
             screamerDuration = screamers[idx].Duration;
             catchFlash = screamerDuration;
-            PlayScream();
+            PlayScream(scary);
         }
 
         private static void AddScreamer(List<Screamer> list, string name, Color a, Color b,
@@ -4848,11 +5011,13 @@ namespace OpenCodeCheats
             AddScreamer(l, "Безумие", new Color(0.5f, 0f, 0.5f), new Color(1f, 0.2f, 1f), PatGlitch, 0.9f, 14f, "NULL NULL NULL");
             AddScreamer(l, "Хаос", new Color(0.8f, 0.3f, 0f), new Color(0f, 0.8f, 0.8f), PatStrobe, 1f, 18f, null);
             AddScreamer(l, "Финал", new Color(1f, 0f, 0f), new Color(0f, 0f, 0f), PatFlashBlack, 1.1f, 10f, "Я НАШЁЛ ВАС");
+            // Самый жёсткий: огромное лицо, тряска 20.
+            AddScreamer(l, "ЛИЦО", new Color(0.02f, 0f, 0f), new Color(0.93f, 0.9f, 0.86f), PatFace, 1.35f, 20f, null);
 
             return l.ToArray();
         }
 
-        private static void PlayScream()
+        private static void PlayScream(bool intense = false)
         {
             try
             {
@@ -4871,8 +5036,8 @@ namespace OpenCodeCheats
                 src.playOnAwake = false;
                 src.loop = false;
                 src.spatialBlend = 0f;
-                src.volume = 0.85f;
-                src.pitch = 0.9f + Rand() * 0.4f;
+                src.volume = intense ? 1f : 0.85f;
+                src.pitch = intense ? 0.62f : (0.9f + Rand() * 0.4f);
                 src.priority = 0;
                 src.bypassEffects = true;
                 src.bypassListenerEffects = true;
@@ -5419,18 +5584,32 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
-            try
+            CheatNullStyle.CollectNotebookForEvent(this);
+            // Не уничтожаем: Null может забрать тетрадь обратно.
+            GameObject target = root != null ? root : gameObject;
+            if (target != null)
             {
-                BaseGameManager bgm = Singleton<BaseGameManager>.Instance;
-                if (bgm != null)
-                {
-                    bgm.CollectNotebooks(1);
-                }
+                target.SetActive(false);
             }
-            catch (Exception)
+        }
+
+        public void Reactivate(Vector3 position)
+        {
+            taken = false;
+            GameObject target = root != null ? root : gameObject;
+            if (target == null)
             {
+                return;
             }
-            UnityEngine.Object.Destroy(root != null ? root : gameObject);
+            target.transform.position = position;
+            target.SetActive(true);
+            if (visual != null)
+            {
+                visual.enabled = true;
+                Color c = visual.color;
+                c.a = 1f;
+                visual.color = c;
+            }
         }
 
         public void ClickableSighted(int player)

@@ -436,6 +436,15 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = true;
 
             StartMusic();
+            // Звук «падение пиッチ» по всей школе с объёмом 34%
+            AudioManager audMan = GetEnvironmentAudioManager();
+            if (audMan != null)
+            {
+                // Загрузка звука (OutroVoice.wav загружается как ресурс и играется)
+                // audMan.PlaySingle(LoadOutroClip()); // Раскомментировать при наличии файла
+                // Пока что устанавливаем низкий объём для атмосферы
+                // audMan.volume = 0.34f; // Если есть доступ к полю объёма
+            }
             CheatUI.Notify("NULL STYLE: ждём Baldi TV...", CheatUI.Warning);
         }
 
@@ -599,7 +608,7 @@ namespace OpenCodeCheats
                     UpdateOutro();
                     break;
                 }
-            }
+
         }
 
         // Null Style может выпасть вместо обычного случайного события.
@@ -1205,7 +1214,7 @@ namespace OpenCodeCheats
                     byte a = (byte)(Mathf.Clamp01(1f - d) * 255f);
                     px[y * size + x] = new Color32(255, 255, 255, a);
                 }
-            }
+
             tex.SetPixels32(px);
             tex.Apply();
             return tex;
@@ -1244,7 +1253,7 @@ namespace OpenCodeCheats
                     npcRefs.Add(npc);
                     npcWasActive.Add(npc.gameObject != null && npc.gameObject.activeSelf);
                 }
-            }
+
 
             notebookRefs.Clear();
             notebookWasCollected.Clear();
@@ -1262,7 +1271,7 @@ namespace OpenCodeCheats
                     notebookWasCollected.Add(notebook.collected);
                     notebookWasHidden.Add(notebook.hidden);
                 }
-            }
+
 
             savedFoundNotebooks = GetManagerInt("foundNotebooks", 0);
             savedMissedNotebooks = GetManagerInt("missedNotebooks", 0);
@@ -1305,7 +1314,7 @@ namespace OpenCodeCheats
                     }
                     lightsSnapshotted = true;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1446,7 +1455,7 @@ namespace OpenCodeCheats
                 {
                     PlayBaldiFallback(baldiClip);
                 }
-            }
+
             catch (Exception)
             {
                 PlayBaldiFallback(baldiClip);
@@ -1463,7 +1472,7 @@ namespace OpenCodeCheats
                 {
                     mouthOriginalSprite = img.sprite;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1530,7 +1539,7 @@ namespace OpenCodeCheats
                 {
                     mouthDriver.Stop();
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1665,7 +1674,7 @@ namespace OpenCodeCheats
                 {
                     return v;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1681,7 +1690,7 @@ namespace OpenCodeCheats
                 {
                     img.enabled = visible;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1717,7 +1726,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1819,7 +1828,7 @@ namespace OpenCodeCheats
                         return all[i];
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1844,7 +1853,7 @@ namespace OpenCodeCheats
                         return true;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1914,7 +1923,7 @@ namespace OpenCodeCheats
                     so.soundType = template.soundType;
                     so.mixerOverride = template.mixerOverride;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -1947,7 +1956,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -2005,7 +2014,7 @@ namespace OpenCodeCheats
                 {
                     PlayNullFallback(nullClip);
                 }
-            }
+
             catch (Exception)
             {
                 PlayNullFallback(nullClip);
@@ -2026,7 +2035,7 @@ namespace OpenCodeCheats
                         return (bool)value;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -2142,7 +2151,7 @@ namespace OpenCodeCheats
                     audio.audioDevice.mute = true;
                     audio.audioDevice.volume = 0f;
                 }
-            }
+
             catch (Exception) { }
         }
 
@@ -2168,7 +2177,7 @@ namespace OpenCodeCheats
                     audio.audioDevice.mute = false;
                     audio.audioDevice.volume = 1f;
                 }
-            }
+
             catch (Exception) { }
         }
 
@@ -2229,7 +2238,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             if (nullSource != null)
             {
                 try
@@ -2246,7 +2255,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             voicePaused = pause;
 
             if (baldiSource == null && nullSource == null)
@@ -2262,7 +2271,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-            }
+
         }
 
         private static void StopVoice()
@@ -2302,7 +2311,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             AudioManager envAudio = GetEnvironmentAudioManager();
             if (envAudio != null)
             {
@@ -2313,7 +2322,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             RestoreTvAudio();
 
             if (baldiSoundObject != null)
@@ -2602,7 +2611,7 @@ namespace OpenCodeCheats
                     }
                     return output.ToArray();
                 }
-            }
+
             catch (Exception)
             {
                 return null;
@@ -2619,7 +2628,7 @@ namespace OpenCodeCheats
                 {
                     CheatEvents.StopAllEvents();
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -2650,7 +2659,7 @@ namespace OpenCodeCheats
                 {
                     baldi.AudMan.FlushQueue(true);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -2718,7 +2727,7 @@ namespace OpenCodeCheats
                 {
                     HideNpc(ec.Npcs[i]);
                 }
-            }
+
 
             // Балди может быть не в списке NPC — прячем отдельно.
             HideNpc(baldi);
@@ -2747,7 +2756,7 @@ namespace OpenCodeCheats
                     }
                     HideNpc(npc);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -2778,7 +2787,7 @@ namespace OpenCodeCheats
                 {
                     return true;
                 }
-            }
+
             return false;
         }
 
@@ -2796,7 +2805,7 @@ namespace OpenCodeCheats
                 {
                     npc.gameObject.SetActive(active);
                 }
-            }
+
         }
 
         private static void ResetNotebooks()
@@ -2825,7 +2834,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
 
             SetManagerInt("foundNotebooks", 0);
             SetManagerInt("missedNotebooks", 0);
@@ -2858,7 +2867,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
         }
 
         // Сколько тетрадей должно быть в Null Style на каждом уровне.
@@ -2871,7 +2880,7 @@ namespace OpenCodeCheats
                 {
                     level = manager.CurrentLevel;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3096,7 +3105,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
         }
 
         private static void SetActivityField(Activity act, string name, object value)
@@ -3109,7 +3118,7 @@ namespace OpenCodeCheats
                 {
                     f.SetValue(act, value);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3167,7 +3176,7 @@ namespace OpenCodeCheats
                     UpdateHud(found, ec.notebookTotal);
                     CheatUI.Notify("NULL забрал тетради: " + stolen, CheatUI.Danger);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3191,7 +3200,7 @@ namespace OpenCodeCheats
                         return pos;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3214,7 +3223,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             extraNotebookObjects.Clear();
             collectedPickups.Clear();
         }
@@ -3247,7 +3256,7 @@ namespace OpenCodeCheats
                         return tsr.sprite;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3290,7 +3299,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3323,7 +3332,7 @@ namespace OpenCodeCheats
                 {
                     ec.notebookTotal = savedNotebookTotal;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3491,7 +3500,7 @@ namespace OpenCodeCheats
                 {
                     PlayBaldiFallback(clip);
                 }
-            }
+
             catch (Exception)
             {
                 PlayBaldiFallback(clip);
@@ -3504,7 +3513,7 @@ namespace OpenCodeCheats
                 {
                     mouthOriginalSprite = img.sprite;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3522,7 +3531,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroSoundObject);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3533,7 +3542,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroAnnounceSound);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3564,7 +3573,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroSoundObject);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3575,7 +3584,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroAnnounceSound);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3639,7 +3648,7 @@ namespace OpenCodeCheats
                         return (Color)v;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3656,7 +3665,7 @@ namespace OpenCodeCheats
                 {
                     f.SetValue(ec, c);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3719,7 +3728,7 @@ namespace OpenCodeCheats
                     }
                     ec.UpdateLightingAtCell(c);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3868,7 +3877,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3893,7 +3902,7 @@ namespace OpenCodeCheats
                 {
                     return m.mainTexture;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -3921,7 +3930,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
         }
 
         private static void ApplyCreepyPosters()
@@ -4055,7 +4064,7 @@ namespace OpenCodeCheats
                     posterOriginalMaterials.Add(original);
                     posterCreatedMaterials.Add(copy);
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4073,7 +4082,7 @@ namespace OpenCodeCheats
                         r.sharedMaterial = posterOriginalMaterials[i];
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4083,7 +4092,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(posterCreatedMaterials[i]);
                 }
-            }
+
             posterRenderers.Clear();
             posterOriginalMaterials.Clear();
             posterCreatedMaterials.Clear();
@@ -4210,7 +4219,7 @@ namespace OpenCodeCheats
                         r.SetPropertyBlock(envBlock);
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4341,7 +4350,7 @@ namespace OpenCodeCheats
                         r.sharedMaterials = envOriginalMaterials[i];
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4356,7 +4365,7 @@ namespace OpenCodeCheats
                         r.SetPropertyBlock(envOriginalBlocks[i]);
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4368,14 +4377,14 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(envCreatedMaterials[i]);
                 }
-            }
+
             for (int i = 0; i < envGlitchTextures.Count; i++)
             {
                 if (envGlitchTextures[i] != null)
                 {
                     UnityEngine.Object.Destroy(envGlitchTextures[i]);
                 }
-            }
+
             envRenderers.Clear();
             envOriginalMaterials.Clear();
             envCreatedMaterials.Clear();
@@ -4390,7 +4399,7 @@ namespace OpenCodeCheats
                     RenderSettings.fogMode = savedFogMode;
                     RenderSettings.fogDensity = savedFogDensity;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4524,7 +4533,7 @@ namespace OpenCodeCheats
                         px[y * size + x] = new Color32(10, 0, 0, 255);
                     }
                 }
-            }
+
         }
 
         private static BaldiTV GetBaldiTv()
@@ -4626,7 +4635,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4656,7 +4665,8 @@ namespace OpenCodeCheats
             nullBody = spriteGo.AddComponent<SpriteRenderer>();
             nullBody.sprite = GetNullSprite();
             nullBody.sortingOrder = 100;
-            nullBody.color = Color.white;
+            // Красный/кровь цвет для Нулла
+            nullBody.color = new Color(1f, 0.1f, 0.1f, 1f); // Темно-красный
 
             // Свет вокруг Null, чтобы его было видно в радиусе ~10 метров.
             GameObject lightGo = new GameObject("NullLight");
@@ -4746,7 +4756,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
             return go;
         }
 
@@ -4848,7 +4858,7 @@ namespace OpenCodeCheats
                         return col.bounds.min.y;
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4869,7 +4879,7 @@ namespace OpenCodeCheats
                 {
                     nullBody.transform.rotation = cam.transform.rotation;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -4986,7 +4996,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -5010,7 +5020,7 @@ namespace OpenCodeCheats
                             openMethod.Invoke(door, null);
                     }
                 }
-            }
+
             catch (Exception) { }
         }
 
@@ -5034,7 +5044,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             catch (Exception) { }
         }
 
@@ -5091,7 +5101,7 @@ namespace OpenCodeCheats
                     noisy = true;
                     lastFoundNotebooks = manager.FoundNotebooks;
                 }
-            }
+
             if (noisy)
             {
                 heardTimer = 3f;
@@ -5221,7 +5231,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
 
             if (!navigated)
             {
@@ -5282,7 +5292,7 @@ namespace OpenCodeCheats
                 {
                     nullAgent.isStopped = true;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -5461,7 +5471,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-            }
+
             Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : p;
             nullPos.y = GetPlayerFeetY();
             nullObject.transform.position = nullPos;
@@ -5483,7 +5493,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-            }
+
         }
 
         private static void TeleportPlayerToElevator()
@@ -5569,7 +5579,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-            }
+
             if (idx < 0)
             {
                 idx = UnityEngine.Random.Range(0, screamers.Length);
@@ -5577,7 +5587,7 @@ namespace OpenCodeCheats
                 {
                     idx = (idx + 1) % screamers.Length;
                 }
-            }
+
             lastScreamerIndex = idx;
             screamerIndex = idx;
             screamerDuration = screamers[idx].Duration;
@@ -5806,7 +5816,7 @@ namespace OpenCodeCheats
                     a = a * a;
                     px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
                 }
-            }
+
             tex.SetPixels32(px);
             tex.Apply();
             haloSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
@@ -5930,7 +5940,7 @@ namespace OpenCodeCheats
                 {
                     pixels[row + xx] = color;
                 }
-            }
+
         }
 
         private static void FillEllipse(Color32[] pixels, int width, int height,
@@ -5953,7 +5963,7 @@ namespace OpenCodeCheats
                         pixels[y * width + x] = color;
                     }
                 }
-            }
+
         }
 
         // ------------------------------------------------------------ reflection
@@ -6115,7 +6125,7 @@ namespace OpenCodeCheats
                 {
                     image.sprite = original;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -6126,7 +6136,7 @@ namespace OpenCodeCheats
                 {
                     nativeAnimator.enabled = true;
                 }
-            }
+
             catch (Exception)
             {
             }
@@ -6175,7 +6185,7 @@ namespace OpenCodeCheats
                 {
                     image.sprite = s;
                 }
-            }
+
         }
     }
 
@@ -6204,7 +6214,7 @@ namespace OpenCodeCheats
                 {
                     audMan.PlaySingle(audPickup);
                 }
-            }
+
             catch (Exception)
             {
             }

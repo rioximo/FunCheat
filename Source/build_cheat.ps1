@@ -51,14 +51,36 @@ if (-not (Test-Path $outro)) { throw "Missing outro voice resource: $outro" }
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
+# WAV-ресурсы сжимаем gzip'ом (без потерь) и распаковываем уже в игре.
+# Звук остаётся бит-в-бит тем же, но DLL заметно меньше.
+$gzDir = Join-Path (Split-Path $out -Parent) 'resources_gz'
+if (Test-Path $gzDir) { Remove-Item $gzDir -Recurse -Force }
+New-Item -ItemType Directory -Path $gzDir | Out-Null
+
+function Compress-Resource([string]$Path, [string]$Name) {
+  $dst = Join-Path $gzDir ($Name + '.gz')
+  $in = [System.IO.File]::OpenRead($Path)
+  $outStream = [System.IO.File]::Create($dst)
+  $gz = New-Object System.IO.Compression.GZipStream($outStream, [System.IO.Compression.CompressionLevel]::Optimal)
+  $buf = New-Object byte[] 81920
+  while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $gz.Write($buf, 0, $n) }
+  $gz.Dispose(); $outStream.Dispose(); $in.Dispose()
+  return $dst
+}
+
+$voiceGz = Compress-Resource $voice 'NullVoice.wav'
+$baldiVoiceGz = Compress-Resource $baldiVoice 'BaldiVoice.wav'
+$musicGz = Compress-Resource $music 'NullStyleMusic.wav'
+$outroGz = Compress-Resource $outro 'OutroVoice.wav'
+
 $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
   '/codepage:65001', '/optimize+', ('/out:' + $out))
 foreach ($r in $refs) { $argList += ('/r:' + $r) }
-$argList += ('/resource:' + $voice + ',OpenCodeCheats.NullVoice.wav')
-$argList += ('/resource:' + $baldiVoice + ',OpenCodeCheats.BaldiVoice.wav')
-$argList += ('/resource:' + $music + ',OpenCodeCheats.NullStyleMusic.wav')
+$argList += ('/resource:' + $voiceGz + ',OpenCodeCheats.NullVoice.wav')
+$argList += ('/resource:' + $baldiVoiceGz + ',OpenCodeCheats.BaldiVoice.wav')
+$argList += ('/resource:' + $musicGz + ',OpenCodeCheats.NullStyleMusic.wav')
 $argList += ('/resource:' + $sprite + ',OpenCodeCheats.NullSprite.png')
-$argList += ('/resource:' + $outro + ',OpenCodeCheats.OutroVoice.wav')
+$argList += ('/resource:' + $outroGz + ',OpenCodeCheats.OutroVoice.wav')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

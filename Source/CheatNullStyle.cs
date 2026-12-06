@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
@@ -2270,6 +2271,15 @@ namespace OpenCodeCheats
                         read += chunk;
                     }
                 }
+                // Ресурс упакован gzip'ом при сборке — распаковываем без потерь.
+                if (data.Length > 2 && data[0] == 0x1f && data[1] == 0x8b)
+                {
+                    data = Gunzip(data);
+                    if (data == null)
+                    {
+                        return null;
+                    }
+                }
                 if (data.Length < 44)
                 {
                     return null;
@@ -2331,6 +2341,29 @@ namespace OpenCodeCheats
                 clip.SetData(samples, 0);
                 clipOut = clip;
                 return clip;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static byte[] Gunzip(byte[] data)
+        {
+            try
+            {
+                using (MemoryStream input = new MemoryStream(data))
+                using (GZipStream gz = new GZipStream(input, CompressionMode.Decompress))
+                using (MemoryStream output = new MemoryStream())
+                {
+                    byte[] buffer = new byte[81920];
+                    int read;
+                    while ((read = gz.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        output.Write(buffer, 0, read);
+                    }
+                    return output.ToArray();
+                }
             }
             catch (Exception)
             {
@@ -2592,7 +2625,9 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
-            switch (level)
+            // CurrentLevel нумеруется с нуля, поэтому этаж = level + 1.
+            int floor = level + 1;
+            switch (floor)
             {
                 case 1:
                     return 10;
@@ -2603,7 +2638,7 @@ namespace OpenCodeCheats
                 case 4:
                     return 17;
                 default:
-                    return level <= 1 ? 10 : 20;
+                    return floor <= 1 ? 10 : 20;
             }
         }
 

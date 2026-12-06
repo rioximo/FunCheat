@@ -173,6 +173,8 @@ namespace OpenCodeCheats
 
         // Кроваво-глитчевый вид всей школы
         private static readonly List<Renderer> envRenderers = new List<Renderer>();
+        private static readonly List<MaterialPropertyBlock> envOriginalBlocks = new List<MaterialPropertyBlock>();
+        private static MaterialPropertyBlock envBlock;
         private static readonly List<Material[]> envOriginalMaterials = new List<Material[]>();
         private static readonly List<Material> envCreatedMaterials = new List<Material>();
         private static readonly List<Texture2D> envGlitchTextures = new List<Texture2D>();
@@ -3299,6 +3301,12 @@ namespace OpenCodeCheats
 
             try
             {
+                // Периодически возвращаем базовое кровавое освещение:
+                // отдельные лампы гаснут навсегда, и школа темнела бы полностью.
+                if (Rand() < 0.15f)
+                {
+                    ApplyBloodyLights();
+                }
                 int bursts = 4 + (int)(Rand() * 5f);
                 for (int k = 0; k < bursts; k++)
                 {
@@ -3370,6 +3378,23 @@ namespace OpenCodeCheats
                     {
                     }
                 }
+
+                // Основной глитч школы: цвет стен/полов/потолков резко меняется.
+                float gv = Rand();
+                Color glitchColor;
+                if (gv < 0.15f)
+                {
+                    glitchColor = new Color(0.05f, 0.1f, 0.5f, 1f);
+                }
+                else if (gv < 0.3f)
+                {
+                    glitchColor = new Color(0.02f, 0.02f, 0.02f, 1f);
+                }
+                else
+                {
+                    glitchColor = new Color(0.2f + Rand() * 0.35f, 0.01f, 0.01f, 1f);
+                }
+                ApplyEnvGlitchColors(glitchColor);
             }
             catch (Exception)
             {
@@ -3651,6 +3676,100 @@ namespace OpenCodeCheats
                 RenderSettings.fogColor = new Color(0.06f, 0f, 0f);
                 RenderSettings.fogDensity = 0.018f;
 
+                // Перекрашиваем школу через MaterialPropertyBlock: он не создаёт
+                // материалы и не ломает шейдеры (в отличие от подмены материала).
+                GameObject[] roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    if (roots[i] == null)
+                    {
+                        continue;
+                    }
+                    Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
+                    for (int j = 0; j < rs.Length; j++)
+                    {
+                        Renderer r = rs[j];
+                        if (r == null || r is SpriteRenderer ||
+                            r is LineRenderer || r is TrailRenderer || r is SkinnedMeshRenderer)
+                        {
+                            continue;
+                        }
+                        if (r.GetType().Name.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            continue;
+                        }
+                        if (!r.gameObject.activeInHierarchy)
+                        {
+                            continue;
+                        }
+                        try
+                        {
+                            if (nullObject != null && r.transform.IsChildOf(nullObject.transform))
+                            {
+                                continue;
+                            }
+                            if (player != null && r.transform.IsChildOf(player.transform))
+                            {
+                                continue;
+                            }
+                            if (r.GetComponentInParent<Notebook>() != null)
+                            {
+                                continue;
+                            }
+                        }
+                        catch (Exception)
+                        {
+                        }
+                        MaterialPropertyBlock original = new MaterialPropertyBlock();
+                        try
+                        {
+                            r.GetPropertyBlock(original);
+                        }
+                        catch (Exception)
+                        {
+                            continue;
+                        }
+                        // Не перетираем чужие per-instance данные.
+                        if (!original.isEmpty)
+                        {
+                            continue;
+                        }
+                        envRenderers.Add(r);
+                        envOriginalBlocks.Add(original);
+                    }
+                }
+                ApplyEnvGlitchColors(new Color(0.32f, 0.02f, 0.02f));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void ApplyEnvGlitchColors(Color c)
+        {
+            if (envRenderers.Count == 0)
+            {
+                return;
+            }
+            try
+            {
+                if (envBlock == null)
+                {
+                    envBlock = new MaterialPropertyBlock();
+                }
+                envBlock.Clear();
+                envBlock.SetColor("_Color", c);
+                envBlock.SetColor("_BaseColor", c);
+                envBlock.SetColor("_TintColor", c);
+                envBlock.SetColor("_EmissionColor", new Color(c.r * 0.6f, 0f, 0f, 1f));
+                for (int i = 0; i < envRenderers.Count; i++)
+                {
+                    Renderer r = envRenderers[i];
+                    if (r != null)
+                    {
+                        r.SetPropertyBlock(envBlock);
+                    }
+                }
             }
             catch (Exception)
             {
@@ -3786,6 +3905,23 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
+            try
+            {
+                // Возвращаем исходные per-instance данные рендереров.
+                for (int i = 0; i < envRenderers.Count; i++)
+                {
+                    Renderer r = envRenderers[i];
+                    if (r != null && i < envOriginalBlocks.Count)
+                    {
+                        r.SetPropertyBlock(envOriginalBlocks[i]);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            envOriginalBlocks.Clear();
+            envBlock = null;
             for (int i = 0; i < envCreatedMaterials.Count; i++)
             {
                 if (envCreatedMaterials[i] != null)

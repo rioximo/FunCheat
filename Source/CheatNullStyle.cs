@@ -440,6 +440,7 @@ namespace OpenCodeCheats
             RemoveExtraNotebooks();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
+            SolveMathMachines();
             RestoreNpcs();
             RestoreBaldi();
             DestroyNull();
@@ -641,6 +642,7 @@ namespace OpenCodeCheats
                 RemoveExtraNotebooks();
                 RestoreNotebooksSnapshot();
                 RestoreManagerSnapshot();
+                SolveMathMachines();
                 RestoreNpcs();
                 RestoreBaldi();
                 SetLightsOff(false);
@@ -3077,6 +3079,62 @@ namespace OpenCodeCheats
             return null;
         }
 
+        // После Null Style все мат. машины считаются решёнными,
+        // а их тетради (если ещё не собраны) просто лежат и их можно забрать.
+        private static void SolveMathMachines()
+        {
+            try
+            {
+                MathMachine[] machines = Resources.FindObjectsOfTypeAll<MathMachine>();
+                for (int i = 0; i < machines.Length; i++)
+                {
+                    MathMachine mm = machines[i];
+                    if (mm == null || mm.gameObject == null || !mm.gameObject.scene.IsValid())
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        SetActivityField(mm, "completed", true);
+                        mm.SetBonusMode(false);
+                        Notebook nb = GetActivityNotebook(mm);
+                        if (nb != null && !nb.collected)
+                        {
+                            try
+                            {
+                                nb.gameObject.SetActive(true);
+                            }
+                            catch (Exception)
+                            {
+                            }
+                            SetNotebookCollected(nb, false);
+                            nb.Hide(false);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static Notebook GetActivityNotebook(Activity act)
+        {
+            try
+            {
+                FieldInfo f = typeof(Activity).GetField("notebook",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null ? null : f.GetValue(act) as Notebook;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         private static void RestoreManagerSnapshot()
         {
             SetManagerInt("foundNotebooks", savedFoundNotebooks);
@@ -3138,6 +3196,7 @@ namespace OpenCodeCheats
             RemoveExtraNotebooks();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
+            SolveMathMachines();
 
             CheatUI.Notify("Null Style завершён: все тетради собраны", CheatUI.Success);
 

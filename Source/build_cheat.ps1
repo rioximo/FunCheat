@@ -45,6 +45,9 @@ if (-not (Test-Path $music)) { throw "Missing music resource: $music" }
 $sprite = Join-Path $Src 'NullSprite.png'
 if (-not (Test-Path $sprite)) { throw "Missing sprite resource: $sprite" }
 
+$outro = Join-Path $Src 'OutroVoice.wav'
+if (-not (Test-Path $outro)) { throw "Missing outro voice resource: $outro" }
+
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
@@ -55,6 +58,7 @@ $argList += ('/resource:' + $voice + ',OpenCodeCheats.NullVoice.wav')
 $argList += ('/resource:' + $baldiVoice + ',OpenCodeCheats.BaldiVoice.wav')
 $argList += ('/resource:' + $music + ',OpenCodeCheats.NullStyleMusic.wav')
 $argList += ('/resource:' + $sprite + ',OpenCodeCheats.NullSprite.png')
+$argList += ('/resource:' + $outro + ',OpenCodeCheats.OutroVoice.wav')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

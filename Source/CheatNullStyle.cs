@@ -28,13 +28,15 @@ namespace OpenCodeCheats
 
         private const string BaldiVoiceResource = "OpenCodeCheats.BaldiVoice.wav";
         private const string NullVoiceResource = "OpenCodeCheats.NullVoice.wav";
+        private const string OutroVoiceResource = "OpenCodeCheats.OutroVoice.wav";
 
         private enum Phase
         {
             Idle,
             Voice,
             Freeze,
-            Chase
+            Chase,
+            Outro
         }
 
         // ---- Скримеры (20 вариантов) ----
@@ -103,6 +105,14 @@ namespace OpenCodeCheats
         private static AudioClip baldiClip;
         private static AudioClip nullClip;
         private static AudioClip musicClip;
+        private static AudioClip outroClip;
+        private static SoundObject outroSoundObject;
+        private static SoundObject outroAnnounceSound;
+        private static bool outroStarted;
+        private static bool outroVoiceStarted;
+        private static float outroVoiceAt;
+        private static float outroVoiceEndTime;
+        private static float outroDeadline;
         private static SoundObject baldiSoundObject;
         private static SoundObject baldiAnnounceSound;
         private static SoundObject nullSoundObject;
@@ -388,6 +398,13 @@ namespace OpenCodeCheats
             musicSource = null;
             baldiSoundObject = null;
             baldiAnnounceSound = null;
+            outroSoundObject = null;
+            outroAnnounceSound = null;
+            outroStarted = false;
+            outroVoiceStarted = false;
+            outroVoiceAt = 0f;
+            outroVoiceEndTime = 0f;
+            outroDeadline = 0f;
 
             SnapshotWorld();
             StopActiveEvents();
@@ -421,6 +438,7 @@ namespace OpenCodeCheats
             RestoreEnvironmentCorruption();
             RestoreBlockFlag();
 
+            StopOutro();
             CheatUI.Notify("Null Style остановлен", CheatUI.Success);
             ClearSnapshots();
             phase = Phase.Idle;
@@ -550,6 +568,11 @@ namespace OpenCodeCheats
                     }
                     break;
                 }
+                case Phase.Outro:
+                {
+                    UpdateOutro();
+                    break;
+                }
             }
         }
 
@@ -600,6 +623,7 @@ namespace OpenCodeCheats
             bool sameWorld = ec != null && CheatState.Ec == ec;
             StopVoice();
             StopMusic();
+            StopOutro();
             if (sameWorld)
             {
                 RemoveExtraNotebooks();
@@ -1205,11 +1229,11 @@ namespace OpenCodeCheats
             {
             }
             SetBaldiImageVisible(true);
-            StartMouthAnimation();
+            StartMouthForClip(baldiClip);
         }
 
-        // Прямое покадровое воспроизведение речи Балди.
-        private static void StartMouthAnimation()
+        // Прямое покадровое воспроизведение речи Балди под конкретный клип.
+        private static void StartMouthForClip(AudioClip clip)
         {
             try
             {
@@ -1247,7 +1271,7 @@ namespace OpenCodeCheats
                 {
                     native.enabled = false;
                 }
-                float[] envelope = BuildVoiceEnvelope(baldiClip);
+                float[] envelope = BuildVoiceEnvelope(clip);
                 mouthDriver.Bind(img, frames, mouthOriginalSprite, native, envelope);
                 Debug.Log("[NullStyle] mouth frames: " + frames.Length +
                     ", image: " + img.name + ", envelope: " +
@@ -1325,7 +1349,16 @@ namespace OpenCodeCheats
                     float v = (float)Math.Pow(env[i] / max, 0.5) * 1.25f;
                     env[i] = v > 1f ? 1f : v;
                 }
-                return env;
+                // Лёгкое сглаживание, чтобы рот не дёргался на каждом шуме.
+                float[] smooth = new float[env.Length];
+                for (int i = 0; i < env.Length; i++)
+                {
+                    float a = env[Mathf.Max(0, i - 1)];
+                    float b = env[i];
+                    float c = env[Mathf.Min(env.Length - 1, i + 1)];
+                    smooth[i] = (a + b + c) / 3f;
+                }
+                return smooth;
             }
             catch (Exception)
             {
@@ -2171,6 +2204,16 @@ namespace OpenCodeCheats
             return LoadVoiceResource(BaldiVoiceResource, ref baldiClip, "BaldiTVSpeak");
         }
 
+        private static AudioClip LoadOutroClip()
+        {
+            if (outroClip != null)
+            {
+                return outroClip;
+            }
+            // Имя как у состояния рта ТВ, чтобы не было предупреждений аниматора.
+            return LoadVoiceResource(OutroVoiceResource, ref outroClip, "BaldiTVSpeak");
+        }
+
         private static AudioClip LoadNullClip()
         {
             if (nullClip != null)
@@ -2780,8 +2823,215 @@ namespace OpenCodeCheats
             RestoreManagerSnapshot();
 
             CheatUI.Notify("Null Style завершён: все тетради собраны", CheatUI.Success);
+
+            // Мир уже восстановлен, но напоследок Baldi TV снова выезжает
+            // и произносит финальную фразу (с синхронизацией губ).
+            StartOutro();
+        }
+
+        // ------------------------------------------------------------ outro
+
+        private static void StartOutro()
+        {
+            outroStarted = false;
+            outroVoiceStarted = false;
+            outroVoiceAt = 0f;
+            outroVoiceEndTime = 0f;
+            // Страховка, чтобы ивент не завис, если ТВ недоступен.
+            outroDeadline = Time.time + 20f;
+            timer = 0f;
+            phase = Phase.Outro;
+        }
+
+        private static void UpdateOutro()
+        {
+            if (!outroStarted)
+            {
+                if (timer < 0.9f)
+                {
+                    return;
+                }
+                if (!StartOutroTv())
+                {
+                    if (Time.time > outroDeadline)
+                    {
+                        FinishOutro();
+                    }
+                    return;
+                }
+                outroStarted = true;
+                // AnnounceEvent: Exclamation(2.5с) → Static(0.25с) → BaldiSpeaks.
+                outroVoiceAt = timer + 2.75f;
+                return;
+            }
+
+            if (!outroVoiceStarted)
+            {
+                if (timer >= outroVoiceAt)
+                {
+                    PlayOutroVoice();
+                    outroVoiceStarted = true;
+                    outroVoiceEndTime = timer + (outroClip == null ? NoVoiceFreezeTime : outroClip.length) + 0.1f;
+                }
+                return;
+            }
+
+            if (timer >= outroVoiceEndTime || Time.time > outroDeadline)
+            {
+                FinishOutro();
+            }
+        }
+
+        private static bool StartOutroTv()
+        {
+            try
+            {
+                BaldiTV tv = GetBaldiTv();
+                if (tv == null)
+                {
+                    return false;
+                }
+                AudioClip clip = LoadOutroClip();
+                if (clip == null)
+                {
+                    return false;
+                }
+                if (outroSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(outroSoundObject);
+                }
+                // Без hasAnimation: рот ведём мы сами, аниматор ТВ не трогаем.
+                outroSoundObject = MakeVoiceSound(clip, false);
+                if (tv.gameObject != null && !tv.gameObject.activeSelf)
+                {
+                    tv.gameObject.SetActive(true);
+                }
+                tv.ReInit();
+                tv.AnnounceEvent(outroSoundObject);
+                MuteTvAudio();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void PlayOutroVoice()
+        {
+            AudioClip clip = LoadOutroClip();
+            if (clip == null)
+            {
+                StopMouth();
+                return;
+            }
+            try
+            {
+                if (outroAnnounceSound != null)
+                {
+                    UnityEngine.Object.Destroy(outroAnnounceSound);
+                }
+                outroAnnounceSound = MakeVoiceSound(clip, false);
+                AudioManager audMan = GetEnvironmentAudioManager();
+                if (audMan != null)
+                {
+                    audMan.PlaySingle(outroAnnounceSound);
+                }
+                else
+                {
+                    PlayBaldiFallback(clip);
+                }
+            }
+            catch (Exception)
+            {
+                PlayBaldiFallback(clip);
+            }
+
+            try
+            {
+                Image img = GetBaldiImage();
+                if (img != null && mouthOriginalSprite == null)
+                {
+                    mouthOriginalSprite = img.sprite;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            SetBaldiImageVisible(true);
+            StartMouthForClip(clip);
+        }
+
+        private static void FinishOutro()
+        {
+            StopMouth();
+            StopVoice();
+            try
+            {
+                if (outroSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(outroSoundObject);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            outroSoundObject = null;
+            try
+            {
+                if (outroAnnounceSound != null)
+                {
+                    UnityEngine.Object.Destroy(outroAnnounceSound);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            outroAnnounceSound = null;
+            outroStarted = false;
+            outroVoiceStarted = false;
             ClearSnapshots();
             phase = Phase.Idle;
+        }
+
+        // Аварийное завершение финальной сцены (ручная остановка/смена сцены).
+        private static void StopOutro()
+        {
+            if (phase != Phase.Outro && !outroStarted && !outroVoiceStarted)
+            {
+                return;
+            }
+            try
+            {
+                StopMouth();
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                if (outroSoundObject != null)
+                {
+                    UnityEngine.Object.Destroy(outroSoundObject);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            outroSoundObject = null;
+            try
+            {
+                if (outroAnnounceSound != null)
+                {
+                    UnityEngine.Object.Destroy(outroAnnounceSound);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            outroAnnounceSound = null;
+            outroStarted = false;
+            outroVoiceStarted = false;
         }
 
         private static void InvokeAllNotebooks()
@@ -4791,6 +5041,12 @@ namespace OpenCodeCheats
             if (!running || image == null || frames == null || frames.Length == 0)
             {
                 return;
+            }
+            // Игра может выключать изображение при сбросе экрана ТВ,
+            // пока мы говорим оно должно быть видно.
+            if (!image.enabled)
+            {
+                image.enabled = true;
             }
             time += Time.deltaTime;
             int i;

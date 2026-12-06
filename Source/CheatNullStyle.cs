@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -436,8 +436,7 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = true;
 
             StartMusic();
-
-            CheatUI.Notify("Null Style: эфир Baldi TV...", CheatUI.Warning);
+            CheatUI.Notify("NULL STYLE: ждём Baldi TV...", CheatUI.Warning);
         }
 
         public static void Stop()
@@ -464,7 +463,7 @@ namespace OpenCodeCheats
             RestoreBlockFlag();
 
             StopOutro();
-            CheatUI.Notify("Null Style остановлен", CheatUI.Success);
+            CheatUI.Notify("NULL STYLE пройден! Все тетради собраны.", CheatUI.Success);
             ClearSnapshots();
             phase = Phase.Idle;
         }
@@ -568,7 +567,8 @@ namespace OpenCodeCheats
                         SpawnNull();
                         phase = Phase.Chase;
                         timer = 0f;
-                        CheatUI.Notify("Null Style: собери все тетради", CheatUI.Warning);
+                        int target = DesiredNotebookCount();
+                        CheatUI.Notify("NULL STYLE: собери " + target + " тетрадей. Null охотится за тобой.", CheatUI.Danger);
                     }
                     break;
                 }
@@ -669,12 +669,38 @@ namespace OpenCodeCheats
             phase = Phase.Idle;
         }
 
+        private static void DrawNullObjective()
+        {
+            if (phase != Phase.Chase || ec == null || manager == null)
+            {
+                return;
+            }
+            EnsureOverlayTextures();
+            int target = DesiredNotebookCount();
+            int found = manager.FoundNotebooks;
+            string text = "NULL STYLE  |  Тетради: " + found + " / " + target + "  |  Null рядом - не шумите";
+            GUIStyle style = new GUIStyle(GUI.skin.label);
+            style.alignment = TextAnchor.UpperCenter;
+            style.fontSize = 18;
+            style.fontStyle = FontStyle.Bold;
+            float w = 760f;
+            float x = (Screen.width - w) * 0.5f;
+            Rect shadow = new Rect(x + 2f, 18f, w, 30f);
+            Rect rect = new Rect(x, 16f, w, 30f);
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(shadow, text, style);
+            GUI.color = new Color(1f, 0.15f, 0.15f, 0.95f);
+            GUI.Label(rect, text, style);
+            GUI.color = Color.white;
+        }
         public static void DrawOverlay()
         {
             if (inBattle)
             {
                 DrawBattle();
             }
+
+            DrawNullObjective();
 
             if (catchFlash <= 0f)
             {
@@ -2804,7 +2830,15 @@ namespace OpenCodeCheats
             SetManagerInt("foundNotebooks", 0);
             SetManagerInt("missedNotebooks", 0);
             SetManagerBool("allNotebooksFound", false);
-            UpdateHud(0, ec.notebookTotal);
+            int target = DesiredNotebookCount();
+            try
+            {
+                ec.notebookTotal = target;
+            }
+            catch (Exception)
+            {
+            }
+            UpdateHud(0, target);
         }
 
         private static void RestoreNotebooksSnapshot()
@@ -3303,20 +3337,17 @@ namespace OpenCodeCheats
                 return false;
             }
 
-            int total = manager.NotebookTotal;
+            // Во время Null Style цель задаётся нами (по этажу).
+            int total = DesiredNotebookCount();
+            if (ec != null && ec.notebookTotal > 0)
+            {
+                total = ec.notebookTotal;
+            }
             if (total <= 0)
             {
                 return false;
             }
-            if (manager.FoundNotebooks >= total)
-            {
-                return true;
-            }
-            if (ec.notebooks == null || ec.notebooks.Count == 0)
-            {
-                return false;
-            }
-            return CheatActions.NotebookCount(false) == 0;
+            return manager.FoundNotebooks >= total;
         }
 
         private static void Complete()

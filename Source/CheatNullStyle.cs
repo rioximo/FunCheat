@@ -4837,6 +4837,10 @@ namespace OpenCodeCheats
                             {
                                 continue;
                             }
+                            if (nh.collider != null && nh.collider.isTrigger)
+                            {
+                                continue;
+                            }
                             Vector3 nplace = nh.point + nh.normal * 0.03f;
                             nplace.y = feetY + 2.2f;
                             CreateWallNullDecal(tex, shader, nplace, nh.normal);
@@ -4891,6 +4895,10 @@ namespace OpenCodeCheats
                             continue;
                         }
                         if (Mathf.Abs(hit.normal.y) > 0.5f)
+                        {
+                            continue;
+                        }
+                        if (hit.collider != null && hit.collider.isTrigger)
                         {
                             continue;
                         }

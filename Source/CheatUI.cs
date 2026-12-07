@@ -601,7 +601,7 @@ namespace OpenCodeCheats
             Fill(footer, Raised);
             Fill(new Rect(footer.x, footer.y, footer.width, 1f), Line);
             GUI.Label(new Rect(footer.x + 12f, footer.y, 220f, footer.height),
-                "BALDI TOOLKIT v" + CheatState.Version, smallStyle);
+                "FUNCHEAT v" + CheatState.Version, smallStyle);
             GUI.Label(new Rect(footer.x, footer.y, footer.width, footer.height),
                 CheatLoc.T("F3 — МЕНЮ   •   1–7 — ВКЛАДКИ"), smallCenterStyle);
             GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
@@ -1661,12 +1661,26 @@ namespace OpenCodeCheats
                 for (int i = 0; i < ec.notebooks.Count; i++)
                 {
                     Notebook notebook = ec.notebooks[i];
-                    if (notebook == null || notebook.collected) continue;
+                    // Скрытые тетради (например, во время Null Style) не метим:
+                    // иначе маркер указывает в пустоту.
+                    if (notebook == null || notebook.collected || notebook.hidden) continue;
                     float distance = Vector3.Distance(origin, notebook.transform.position);
                     if (distance > range) continue;
                     Marker(cam, notebook.transform.position + Vector3.up * 1.2f,
                         CheatLoc.T("Тетрадь · ") + distance.ToString("0") + CheatLoc.T(" м"), CheatState.Accent);
                 }
+            }
+
+            // Тетради Null Style не входят в ec.notebooks, метим их отдельно.
+            List<GameObject> extraNotebooks = CheatNullStyle.ExtraNotebookObjects;
+            for (int i = 0; i < extraNotebooks.Count; i++)
+            {
+                GameObject go = extraNotebooks[i];
+                if (go == null || !go.activeInHierarchy) continue;
+                float distance = Vector3.Distance(origin, go.transform.position);
+                if (distance > range) continue;
+                Marker(cam, go.transform.position + Vector3.up * 1.2f,
+                    CheatLoc.T("Тетрадь · ") + distance.ToString("0") + CheatLoc.T(" м"), CheatState.Accent);
             }
         }
 

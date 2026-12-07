@@ -38,7 +38,7 @@ namespace OpenCodeCheats
             {
                 Logger.LogInfo("Game version " + Compat.GameVersion + " is older than 0.14; some cheats may not work.");
             }
-            Logger.LogInfo("OpenCode Cheat Menu " + CheatState.Version + " on " + Compat.Report() + ". Press F3.");
+            Logger.LogInfo("FunCheat " + CheatState.Version + " on " + Compat.Report() + ". Press F3.");
         }
 
         private void Update()

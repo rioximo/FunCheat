@@ -8,7 +8,7 @@ namespace OpenCodeCheats
     public static class CheatState
     {
         public const string Guid = "com.opencode.baldicheat";
-        public const string Name = "OpenCode Cheat Menu";
+        public const string Name = "FunCheat";
         public const string Version = "2.7.0";
 
         // Обновление из GitHub

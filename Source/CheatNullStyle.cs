@@ -4770,6 +4770,18 @@ namespace OpenCodeCheats
             return wallNullTexture;
         }
 
+        private static bool WallPhotoSpotFree(List<Vector3> placed, Vector3 p)
+        {
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if ((placed[i] - p).sqrMagnitude < 4f)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         // Ставит "фотографии" кровавого Null на стены коридоров/классов.
         private static void SpawnWallNullFaces()
         {
@@ -4806,6 +4818,7 @@ namespace OpenCodeCheats
 
                 // Сначала вешаем несколько фоток прямо рядом с игроком — чтобы
                 // их было видно сразу, а не только где-то в другом крыле школы.
+                List<Vector3> placedPos = new List<Vector3>();
                 try
                 {
                     Vector3[] nearDirs = new Vector3[]
@@ -4843,7 +4856,12 @@ namespace OpenCodeCheats
                             }
                             Vector3 nplace = nh.point + nh.normal * 0.03f;
                             nplace.y = feetY + 2.2f;
+                            if (!WallPhotoSpotFree(placedPos, nplace))
+                            {
+                                continue;
+                            }
                             CreateWallNullDecal(tex, shader, nplace, nh.normal);
+                            placedPos.Add(nplace);
                         }
                     }
                 }
@@ -4904,7 +4922,13 @@ namespace OpenCodeCheats
                         }
                         Vector3 place = hit.point + hit.normal * 0.03f;
                         place.y = feetY + 2.2f;
+                        if (!WallPhotoSpotFree(placedPos, place))
+                        {
+                            placed = true; // не зацикливаемся на этой клетке
+                            break;
+                        }
                         CreateWallNullDecal(tex, shader, place, hit.normal);
+                        placedPos.Add(place);
                         spawned++;
                         placed = true;
                     }

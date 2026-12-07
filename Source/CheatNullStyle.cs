@@ -687,38 +687,12 @@ namespace OpenCodeCheats
             phase = Phase.Idle;
         }
 
-        private static void DrawNullObjective()
-        {
-            if (phase != Phase.Chase || ec == null || manager == null)
-            {
-                return;
-            }
-            EnsureOverlayTextures();
-            int target = DesiredNotebookCount();
-            int found = manager.FoundNotebooks;
-            string text = "NULL STYLE  |  Тетради: " + found + " / " + target + "  |  Null рядом - не шумите";
-            GUIStyle style = new GUIStyle(GUI.skin.label);
-            style.alignment = TextAnchor.UpperCenter;
-            style.fontSize = 18;
-            style.fontStyle = FontStyle.Bold;
-            float w = 760f;
-            float x = (Screen.width - w) * 0.5f;
-            Rect shadow = new Rect(x + 2f, 18f, w, 30f);
-            Rect rect = new Rect(x, 16f, w, 30f);
-            GUI.color = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Label(shadow, text, style);
-            GUI.color = new Color(1f, 0.15f, 0.15f, 0.95f);
-            GUI.Label(rect, text, style);
-            GUI.color = Color.white;
-        }
         public static void DrawOverlay()
         {
             if (inBattle)
             {
                 DrawBattle();
             }
-
-            DrawNullObjective();
 
             if (catchFlash <= 0f)
             {

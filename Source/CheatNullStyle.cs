@@ -30,6 +30,7 @@ namespace OpenCodeCheats
         private const string BaldiVoiceResource = "OpenCodeCheats.BaldiVoice.wav";
         private const string NullVoiceResource = "OpenCodeCheats.NullVoice.wav";
         private const string OutroVoiceResource = "OpenCodeCheats.OutroVoice.wav";
+        private const string ScaryPitchResource = "OpenCodeCheats.ScaryPitch.wav";
 
         private enum Phase
         {
@@ -191,6 +192,17 @@ namespace OpenCodeCheats
         private static readonly List<Material> posterOriginalMaterials = new List<Material>();
         private static readonly List<Material> posterCreatedMaterials = new List<Material>();
         private static Texture2D[] creepyPosterTextures;
+
+        // Кровавые "фотки" Null на стенах коридоров
+        private static Texture2D[] bloodyNullPosters;
+        private static Texture2D wallNullTexture;
+        private static readonly List<GameObject> wallNullDecals = new List<GameObject>();
+        private static readonly List<Material> wallNullMaterials = new List<Material>();
+
+        // Школьный пугающий звук (Pitch Drop), громкость 34%
+        private static AudioClip scaryClip;
+        private static AudioSource scareSource;
+        private static float nullDoorTimer;
 
         // Кроваво-глитчевый вид всей школы
         private static readonly List<Renderer> envRenderers = new List<Renderer>();
@@ -436,15 +448,6 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = true;
 
             StartMusic();
-            // Звук «падение пиッチ» по всей школе с объёмом 34%
-            AudioManager audMan = GetEnvironmentAudioManager();
-            if (audMan != null)
-            {
-                // Загрузка звука (OutroVoice.wav загружается как ресурс и играется)
-                // audMan.PlaySingle(LoadOutroClip()); // Раскомментировать при наличии файла
-                // Пока что устанавливаем низкий объём для атмосферы
-                // audMan.volume = 0.34f; // Если есть доступ к полю объёма
-            }
             CheatUI.Notify("NULL STYLE: ждём Baldi TV...", CheatUI.Warning);
         }
 
@@ -458,6 +461,7 @@ namespace OpenCodeCheats
 
             StopVoice();
             StopMusic();
+            StopScareSound();
             RemoveExtraNotebooks();
             RestoreNotebooksSnapshot();
             RestoreManagerSnapshot();
@@ -468,6 +472,7 @@ namespace OpenCodeCheats
             SetLightsOff(false);
             RestoreLightsSnapshot();
             RestorePosters();
+            RestoreWallNullFaces();
             RestoreEnvironmentCorruption();
             RestoreBlockFlag();
 
@@ -574,6 +579,7 @@ namespace OpenCodeCheats
                         ResetNotebooks();
                         AddExtraNotebooks();
                         SpawnNull();
+                        StartScareSound();
                         phase = Phase.Chase;
                         timer = 0f;
                         int target = DesiredNotebookCount();
@@ -592,6 +598,7 @@ namespace OpenCodeCheats
                         bloodyApplied = true;
                         ApplyBloodyLights();
                         ApplyCreepyPosters();
+                        SpawnWallNullFaces();
                         ApplyEnvironmentCorruption();
                     }
                     UpdateSchoolGlitch(dt);
@@ -608,7 +615,7 @@ namespace OpenCodeCheats
                     UpdateOutro();
                     break;
                 }
-
+            }
         }
 
         // Null Style может выпасть вместо обычного случайного события.
@@ -658,6 +665,7 @@ namespace OpenCodeCheats
             bool sameWorld = ec != null && CheatState.Ec == ec;
             StopVoice();
             StopMusic();
+            StopScareSound();
             StopOutro();
             if (sameWorld)
             {
@@ -670,6 +678,7 @@ namespace OpenCodeCheats
                 SetLightsOff(false);
                 RestoreLightsSnapshot();
                 RestorePosters();
+                RestoreWallNullFaces();
                 RestoreEnvironmentCorruption();
             }
             DestroyNull();
@@ -1214,7 +1223,7 @@ namespace OpenCodeCheats
                     byte a = (byte)(Mathf.Clamp01(1f - d) * 255f);
                     px[y * size + x] = new Color32(255, 255, 255, a);
                 }
-
+            }
             tex.SetPixels32(px);
             tex.Apply();
             return tex;
@@ -1253,7 +1262,7 @@ namespace OpenCodeCheats
                     npcRefs.Add(npc);
                     npcWasActive.Add(npc.gameObject != null && npc.gameObject.activeSelf);
                 }
-
+            }
 
             notebookRefs.Clear();
             notebookWasCollected.Clear();
@@ -1271,7 +1280,7 @@ namespace OpenCodeCheats
                     notebookWasCollected.Add(notebook.collected);
                     notebookWasHidden.Add(notebook.hidden);
                 }
-
+            }
 
             savedFoundNotebooks = GetManagerInt("foundNotebooks", 0);
             savedMissedNotebooks = GetManagerInt("missedNotebooks", 0);
@@ -1314,7 +1323,7 @@ namespace OpenCodeCheats
                     }
                     lightsSnapshotted = true;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1455,7 +1464,7 @@ namespace OpenCodeCheats
                 {
                     PlayBaldiFallback(baldiClip);
                 }
-
+            }
             catch (Exception)
             {
                 PlayBaldiFallback(baldiClip);
@@ -1472,7 +1481,7 @@ namespace OpenCodeCheats
                 {
                     mouthOriginalSprite = img.sprite;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1539,7 +1548,7 @@ namespace OpenCodeCheats
                 {
                     mouthDriver.Stop();
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1674,7 +1683,7 @@ namespace OpenCodeCheats
                 {
                     return v;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1690,7 +1699,7 @@ namespace OpenCodeCheats
                 {
                     img.enabled = visible;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1726,7 +1735,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1828,7 +1837,7 @@ namespace OpenCodeCheats
                         return all[i];
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1853,7 +1862,7 @@ namespace OpenCodeCheats
                         return true;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1923,7 +1932,7 @@ namespace OpenCodeCheats
                     so.soundType = template.soundType;
                     so.mixerOverride = template.mixerOverride;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -1956,7 +1965,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -2014,7 +2023,7 @@ namespace OpenCodeCheats
                 {
                     PlayNullFallback(nullClip);
                 }
-
+            }
             catch (Exception)
             {
                 PlayNullFallback(nullClip);
@@ -2035,7 +2044,7 @@ namespace OpenCodeCheats
                         return (bool)value;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -2151,7 +2160,7 @@ namespace OpenCodeCheats
                     audio.audioDevice.mute = true;
                     audio.audioDevice.volume = 0f;
                 }
-
+            }
             catch (Exception) { }
         }
 
@@ -2177,7 +2186,7 @@ namespace OpenCodeCheats
                     audio.audioDevice.mute = false;
                     audio.audioDevice.volume = 1f;
                 }
-
+            }
             catch (Exception) { }
         }
 
@@ -2238,7 +2247,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
             if (nullSource != null)
             {
                 try
@@ -2255,7 +2264,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
             voicePaused = pause;
 
             if (baldiSource == null && nullSource == null)
@@ -2271,7 +2280,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-
+            }
         }
 
         private static void StopVoice()
@@ -2311,7 +2320,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
             AudioManager envAudio = GetEnvironmentAudioManager();
             if (envAudio != null)
             {
@@ -2322,7 +2331,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
             RestoreTvAudio();
 
             if (baldiSoundObject != null)
@@ -2480,6 +2489,78 @@ namespace OpenCodeCheats
             return LoadVoiceResource(NullStyleMusicResource, ref musicClip, "OpenCodeCheats_NullStyleMusic");
         }
 
+        // Пугающий звук "Pitch Drop", который слышно по всей школе (2D, 34%).
+        private static AudioClip LoadScaryClip()
+        {
+            if (scaryClip != null)
+            {
+                return scaryClip;
+            }
+            return LoadVoiceResource(ScaryPitchResource, ref scaryClip, "OpenCodeCheats_ScaryPitch");
+        }
+
+        private static void StartScareSound()
+        {
+            if (scareSource != null)
+            {
+                return;
+            }
+            if (scaryClip == null)
+            {
+                LoadScaryClip();
+            }
+            if (scaryClip == null)
+            {
+                return;
+            }
+            try
+            {
+                GameObject go = new GameObject("OpenCodeCheats_NullScare");
+                go.hideFlags = HideFlags.HideAndDontSave;
+                scareSource = go.AddComponent<AudioSource>();
+                scareSource.clip = scaryClip;
+                scareSource.playOnAwake = false;
+                scareSource.loop = true;
+                scareSource.spatialBlend = 0f; // на всю школу, без затухания
+                scareSource.volume = 0.34f;    // 34% как просил пользователь
+                scareSource.pitch = 1f;
+                scareSource.priority = 0;
+                scareSource.bypassEffects = false;
+                scareSource.bypassListenerEffects = false;
+                scareSource.bypassReverbZones = false;
+                scareSource.ignoreListenerPause = true;
+                AddReverbFilter(scareSource);
+                scareSource.Play();
+            }
+            catch (Exception)
+            {
+                scareSource = null;
+            }
+        }
+
+        private static void StopScareSound()
+        {
+            if (scareSource == null)
+            {
+                return;
+            }
+            try
+            {
+                scareSource.Stop();
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                UnityEngine.Object.Destroy(scareSource.gameObject);
+            }
+            catch (Exception)
+            {
+            }
+            scareSource = null;
+        }
+
         private static AudioClip LoadVoiceResource(string resourceName, ref AudioClip clipOut, string clipName)
         {
             try
@@ -2611,7 +2692,7 @@ namespace OpenCodeCheats
                     }
                     return output.ToArray();
                 }
-
+            }
             catch (Exception)
             {
                 return null;
@@ -2628,7 +2709,7 @@ namespace OpenCodeCheats
                 {
                     CheatEvents.StopAllEvents();
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -2659,7 +2740,7 @@ namespace OpenCodeCheats
                 {
                     baldi.AudMan.FlushQueue(true);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -2727,7 +2808,7 @@ namespace OpenCodeCheats
                 {
                     HideNpc(ec.Npcs[i]);
                 }
-
+            }
 
             // Балди может быть не в списке NPC — прячем отдельно.
             HideNpc(baldi);
@@ -2756,7 +2837,7 @@ namespace OpenCodeCheats
                     }
                     HideNpc(npc);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -2787,7 +2868,7 @@ namespace OpenCodeCheats
                 {
                     return true;
                 }
-
+            }
             return false;
         }
 
@@ -2805,7 +2886,7 @@ namespace OpenCodeCheats
                 {
                     npc.gameObject.SetActive(active);
                 }
-
+            }
         }
 
         private static void ResetNotebooks()
@@ -2834,7 +2915,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
 
             SetManagerInt("foundNotebooks", 0);
             SetManagerInt("missedNotebooks", 0);
@@ -2867,7 +2948,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
         }
 
         // Сколько тетрадей должно быть в Null Style на каждом уровне.
@@ -2880,7 +2961,7 @@ namespace OpenCodeCheats
                 {
                     level = manager.CurrentLevel;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3105,7 +3186,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
         }
 
         private static void SetActivityField(Activity act, string name, object value)
@@ -3118,7 +3199,7 @@ namespace OpenCodeCheats
                 {
                     f.SetValue(act, value);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3176,7 +3257,7 @@ namespace OpenCodeCheats
                     UpdateHud(found, ec.notebookTotal);
                     CheatUI.Notify("NULL забрал тетради: " + stolen, CheatUI.Danger);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3200,7 +3281,7 @@ namespace OpenCodeCheats
                         return pos;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3223,7 +3304,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
             extraNotebookObjects.Clear();
             collectedPickups.Clear();
         }
@@ -3256,7 +3337,7 @@ namespace OpenCodeCheats
                         return tsr.sprite;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3299,7 +3380,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3332,7 +3413,7 @@ namespace OpenCodeCheats
                 {
                     ec.notebookTotal = savedNotebookTotal;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3363,12 +3444,14 @@ namespace OpenCodeCheats
         {
             StopVoice();
             StopMusic();
+            StopScareSound();
             RestoreNpcs();
             RestoreBaldi();
             DestroyNull();
             SetLightsOff(false);
             RestoreLightsSnapshot();
             RestorePosters();
+            RestoreWallNullFaces();
             RestoreEnvironmentCorruption();
             RestoreBlockFlag();
 
@@ -3500,7 +3583,7 @@ namespace OpenCodeCheats
                 {
                     PlayBaldiFallback(clip);
                 }
-
+            }
             catch (Exception)
             {
                 PlayBaldiFallback(clip);
@@ -3513,7 +3596,7 @@ namespace OpenCodeCheats
                 {
                     mouthOriginalSprite = img.sprite;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3531,7 +3614,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroSoundObject);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3542,7 +3625,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroAnnounceSound);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3573,7 +3656,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroSoundObject);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3584,7 +3667,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(outroAnnounceSound);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3648,7 +3731,7 @@ namespace OpenCodeCheats
                         return (Color)v;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3665,7 +3748,7 @@ namespace OpenCodeCheats
                 {
                     f.SetValue(ec, c);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3728,7 +3811,7 @@ namespace OpenCodeCheats
                     }
                     ec.UpdateLightingAtCell(c);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3877,7 +3960,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3902,7 +3985,7 @@ namespace OpenCodeCheats
                 {
                     return m.mainTexture;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -3930,7 +4013,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
         }
 
         private static void ApplyCreepyPosters()
@@ -4043,7 +4126,7 @@ namespace OpenCodeCheats
                     }
 
                     int variant = posterRenderers.Count % 4;
-                    Texture2D creepy = GetCreepyPosterTexture(variant);
+                    Texture2D creepy = GetBloodyNullPoster(variant);
                     if (creepy == null)
                     {
                         continue;
@@ -4064,7 +4147,7 @@ namespace OpenCodeCheats
                     posterOriginalMaterials.Add(original);
                     posterCreatedMaterials.Add(copy);
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4082,7 +4165,7 @@ namespace OpenCodeCheats
                         r.sharedMaterial = posterOriginalMaterials[i];
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4092,7 +4175,7 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(posterCreatedMaterials[i]);
                 }
-
+            }
             posterRenderers.Clear();
             posterOriginalMaterials.Clear();
             posterCreatedMaterials.Clear();
@@ -4219,7 +4302,7 @@ namespace OpenCodeCheats
                         r.SetPropertyBlock(envBlock);
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4350,7 +4433,7 @@ namespace OpenCodeCheats
                         r.sharedMaterials = envOriginalMaterials[i];
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4365,7 +4448,7 @@ namespace OpenCodeCheats
                         r.SetPropertyBlock(envOriginalBlocks[i]);
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4377,14 +4460,14 @@ namespace OpenCodeCheats
                 {
                     UnityEngine.Object.Destroy(envCreatedMaterials[i]);
                 }
-
+            }
             for (int i = 0; i < envGlitchTextures.Count; i++)
             {
                 if (envGlitchTextures[i] != null)
                 {
                     UnityEngine.Object.Destroy(envGlitchTextures[i]);
                 }
-
+            }
             envRenderers.Clear();
             envOriginalMaterials.Clear();
             envCreatedMaterials.Clear();
@@ -4399,7 +4482,7 @@ namespace OpenCodeCheats
                     RenderSettings.fogMode = savedFogMode;
                     RenderSettings.fogDensity = savedFogDensity;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4533,7 +4616,366 @@ namespace OpenCodeCheats
                         px[y * size + x] = new Color32(10, 0, 0, 255);
                     }
                 }
+            }
+        }
 
+        // ---------------------------------------------------------- bloody Null photos
+        // Кровавая "фотка" Null: берём реальный спрайт Null из PNG, красим всё в
+        // кроваво-красный, добавляем подтёки крови и тёмный фон. Эти текстуры
+        // натягиваются на постеры и на собственные фотографии на стенах коридоров.
+
+        private static Texture2D GetBloodyNullPoster(int variant)
+        {
+            if (bloodyNullPosters == null)
+            {
+                bloodyNullPosters = new Texture2D[4];
+            }
+            int v = Mathf.Abs(variant) % 4;
+            if (bloodyNullPosters[v] == null)
+            {
+                bloodyNullPosters[v] = BuildBloodyNullPoster(v);
+            }
+            return bloodyNullPosters[v];
+        }
+
+        private static Texture2D BuildBloodyNullPoster(int variant)
+        {
+            try
+            {
+                const int size = 256;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                Color32[] px = new Color32[size * size];
+
+                // Фон: тёмная кровавая "фотография" с потёками и виньеткой.
+                int seed = variant * 131 + 7;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float n = Hash01(x * 13 + y * 7 + seed);
+                        float cx = (x - size * 0.5f) / (size * 0.5f);
+                        float cy = (y - size * 0.5f) / (size * 0.5f);
+                        float dist = Mathf.Sqrt(cx * cx + cy * cy);
+                        float vign = Mathf.Clamp01(1.15f - dist * 0.7f);
+                        int r = (int)((26f + n * 64f) * vign);
+                        int g = (int)((n * 12f) * vign);
+                        int b = (int)((n * 10f) * vign);
+                        px[y * size + x] = new Color32((byte)r, (byte)g, (byte)b, 255);
+                    }
+                }
+
+                // Наносим сам спрайт Null, перекрашивая его в кровь.
+                GetNullSprite();
+                Texture2D src = nullSpriteTexture;
+                bool drew = false;
+                if (src != null)
+                {
+                    try
+                    {
+                        Color32[] sp = src.GetPixels32();
+                        int sw = src.width;
+                        int sh = src.height;
+                        if (sp != null && sw > 0 && sh > 0)
+                        {
+                            float fit = size * 0.86f / (float)sh;
+                            int dw = Mathf.Max(1, (int)(sw * fit));
+                            int dh = Mathf.Max(1, (int)(sh * fit));
+                            int ox = (size - dw) / 2;
+                            int oy = (int)(size * 0.06f);
+                            for (int y = 0; y < dh; y++)
+                            {
+                                int sy = y * sh / dh;
+                                for (int x = 0; x < dw; x++)
+                                {
+                                    int sx = x * sw / dw;
+                                    Color32 s = sp[sy * sw + sx];
+                                    if (s.a < 40)
+                                    {
+                                        continue;
+                                    }
+                                    int lum = (s.r + s.g + s.b) / 3;
+                                    int rr = (int)Mathf.Clamp(110f + lum * 0.85f, 0f, 255f);
+                                    int gg = (int)Mathf.Clamp(lum * 0.14f, 0f, 255f);
+                                    int bb = (int)Mathf.Clamp(lum * 0.12f, 0f, 255f);
+                                    int pxx = ox + x;
+                                    int pyy = oy + y;
+                                    if (pxx >= 0 && pyy >= 0 && pxx < size && pyy < size)
+                                    {
+                                        px[pyy * size + pxx] = new Color32((byte)rr, (byte)gg, (byte)bb, 255);
+                                    }
+                                }
+                            }
+                            drew = true;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                if (!drew)
+                {
+                    // Запасной вариант: рисуем кровавую голову с глазами.
+                    int cxp = size / 2;
+                    int cyp = size * 9 / 16;
+                    FillEllipse(px, size, size, cxp, cyp, size / 4, size / 3, new Color32(140, 12, 12, 255));
+                    FillEllipse(px, size, size, cxp - size / 12, cyp + size / 12, size / 26, size / 20, new Color32(20, 0, 0, 255));
+                    FillEllipse(px, size, size, cxp + size / 12, cyp + size / 12, size / 26, size / 20, new Color32(20, 0, 0, 255));
+                }
+
+                // Кровавые подтёки сверху вниз по всей фотке.
+                int drips = 10 + (variant % 3) * 3;
+                for (int i = 0; i < drips; i++)
+                {
+                    int x = (int)(Hash01(i * 37 + seed) * size);
+                    int top = (int)(Hash01(i * 53 + 11) * size * 0.7f) + size / 6;
+                    int len = (int)(Hash01(i * 17 + 5) * size * 0.5f) + 6;
+                    int w = 1 + (int)(Hash01(i * 7 + 2) * 3f);
+                    for (int y = 0; y < len; y++)
+                    {
+                        int yy = top - y;
+                        if (yy < 0)
+                        {
+                            break;
+                        }
+                        for (int dx = 0; dx < w; dx++)
+                        {
+                            int xx = x + dx;
+                            if (xx >= 0 && xx < size)
+                            {
+                                px[yy * size + xx] = new Color32((byte)(95 + (int)(Hash01(yy * 3 + i) * 40f)), 0, 0, 255);
+                            }
+                        }
+                    }
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Texture2D GetBloodyWallTexture()
+        {
+            if (wallNullTexture == null)
+            {
+                wallNullTexture = GetBloodyNullPoster(0);
+            }
+            return wallNullTexture;
+        }
+
+        // Ставит "фотографии" кровавого Null на стены коридоров/классов.
+        private static void SpawnWallNullFaces()
+        {
+            if (wallNullDecals.Count > 0)
+            {
+                return;
+            }
+            try
+            {
+                if (ec == null || player == null)
+                {
+                    return;
+                }
+                Texture2D tex = GetBloodyWallTexture();
+                if (tex == null)
+                {
+                    return;
+                }
+                Shader shader = Shader.Find("Unlit/Texture");
+                if (shader == null)
+                {
+                    shader = Shader.Find("Sprites/Default");
+                }
+                if (shader == null)
+                {
+                    return;
+                }
+
+                float feetY = GetPlayerFeetY();
+                Vector3[] dirs = new Vector3[]
+                {
+                    Vector3.forward, Vector3.back, Vector3.left, Vector3.right
+                };
+
+                // Сначала вешаем несколько фоток прямо рядом с игроком — чтобы
+                // их было видно сразу, а не только где-то в другом крыле школы.
+                try
+                {
+                    Vector3[] nearDirs = new Vector3[]
+                    {
+                        Vector3.forward, Vector3.back, Vector3.left, Vector3.right,
+                        new Vector3(1f, 0f, 1f).normalized, new Vector3(-1f, 0f, 1f).normalized,
+                        new Vector3(1f, 0f, -1f).normalized, new Vector3(-1f, 0f, -1f).normalized
+                    };
+                    Vector3 origin = player.transform.position;
+                    origin.y = feetY + 2.2f;
+                    for (int h = 0; h < 2; h++)
+                    {
+                        Vector3 o = origin + Vector3.up * (h * 1.1f);
+                        for (int i = 0; i < nearDirs.Length; i++)
+                        {
+                            RaycastHit nh;
+                            try
+                            {
+                                if (!Physics.Raycast(o, nearDirs[i], out nh, 18f))
+                                {
+                                    continue;
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                continue;
+                            }
+                            if (nh.distance < 0.8f || Mathf.Abs(nh.normal.y) > 0.5f)
+                            {
+                                continue;
+                            }
+                            Vector3 nplace = nh.point + nh.normal * 0.03f;
+                            nplace.y = feetY + 2.2f;
+                            CreateWallNullDecal(tex, shader, nplace, nh.normal);
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                }
+
+                int spawned = wallNullDecals.Count;
+                int target = 96;
+                int attempts = 0;
+                while (spawned < target && attempts < 320)
+                {
+                    attempts++;
+                    Cell c = null;
+                    try
+                    {
+                        c = ec.RandomCell(false, false, true);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    if (c == null || !IsGoodEventCell(c))
+                    {
+                        continue;
+                    }
+                    bool placed = false;
+                    for (int d = 0; d < dirs.Length && !placed; d++)
+                    {
+                        Vector3 org;
+                        try
+                        {
+                            org = c.CenterWorldPosition;
+                        }
+                        catch (Exception)
+                        {
+                            break;
+                        }
+                        org.y = feetY + 2.2f;
+                        RaycastHit hit;
+                        try
+                        {
+                            if (!Physics.Raycast(org, dirs[d], out hit, 10f))
+                            {
+                                continue;
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            continue;
+                        }
+                        if (Mathf.Abs(hit.normal.y) > 0.5f)
+                        {
+                            continue;
+                        }
+                        Vector3 place = hit.point + hit.normal * 0.03f;
+                        place.y = feetY + 2.2f;
+                        CreateWallNullDecal(tex, shader, place, hit.normal);
+                        spawned++;
+                        placed = true;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void CreateWallNullDecal(Texture2D tex, Shader shader, Vector3 pos, Vector3 normal)
+        {
+            try
+            {
+                // Две квада спина к спине: фотка гарантированно видна с обеих
+                // сторон, даже если ориентация Quad в Unity отличается.
+                CreateWallNullDecalFace(tex, shader, pos + normal * 0.02f, normal);
+                CreateWallNullDecalFace(tex, shader, pos + normal * 0.04f, -normal);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void CreateWallNullDecalFace(Texture2D tex, Shader shader, Vector3 pos, Vector3 facing)
+        {
+            try
+            {
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = "OpenCodeCheats_NullWallPhoto";
+                go.hideFlags = HideFlags.HideAndDontSave;
+                Collider col = go.GetComponent<Collider>();
+                if (col != null)
+                {
+                    UnityEngine.Object.Destroy(col);
+                }
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+                go.transform.localScale = new Vector3(2.7f, 2.7f, 1f);
+                Renderer r = go.GetComponent<Renderer>();
+                if (r == null)
+                {
+                    UnityEngine.Object.Destroy(go);
+                    return;
+                }
+                Material m = new Material(shader);
+                m.mainTexture = tex;
+                if (m.HasProperty("_Color"))
+                {
+                    m.color = Color.white;
+                }
+                r.sharedMaterial = m;
+                wallNullDecals.Add(go);
+                wallNullMaterials.Add(m);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void RestoreWallNullFaces()
+        {
+            for (int i = 0; i < wallNullDecals.Count; i++)
+            {
+                if (wallNullDecals[i] != null)
+                {
+                    UnityEngine.Object.Destroy(wallNullDecals[i]);
+                }
+            }
+            wallNullDecals.Clear();
+            for (int i = 0; i < wallNullMaterials.Count; i++)
+            {
+                if (wallNullMaterials[i] != null)
+                {
+                    UnityEngine.Object.Destroy(wallNullMaterials[i]);
+                }
+            }
+            wallNullMaterials.Clear();
+            wallNullTexture = null;
         }
 
         private static BaldiTV GetBaldiTv()
@@ -4635,7 +5077,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4665,8 +5107,7 @@ namespace OpenCodeCheats
             nullBody = spriteGo.AddComponent<SpriteRenderer>();
             nullBody.sprite = GetNullSprite();
             nullBody.sortingOrder = 100;
-            // Красный/кровь цвет для Нулла
-            nullBody.color = new Color(1f, 0.1f, 0.1f, 1f); // Темно-красный
+            nullBody.color = new Color(1f, 0.15f, 0.15f, 1f); // кроваво-красный Null
 
             // Свет вокруг Null, чтобы его было видно в радиусе ~10 метров.
             GameObject lightGo = new GameObject("NullLight");
@@ -4756,80 +5197,33 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
-            return go;
-        }
-
-        // Веса комнат: Class и Faculty имеют наивысший приоритет (коридоры),
-        // Buffer и Null исключены фильтром IsGoodEventCell.
-        private static int RoomPriority(RoomCategory cat)
-        {
-            switch (cat)
-            {
-                case RoomCategory.Class:
-                case RoomCategory.Faculty:
-                    return 10; // Приоритетные коридоры/аудитории
-                case RoomCategory.Office:
-                    return 8;
-                case RoomCategory.Store:
-                case RoomCategory.Test:
-                    return 5;
-                default:
-                    return 1; // Остальные комнаты (меню, столовская и т.д.)
             }
+            return go;
         }
 
         private static Vector3 FindSpawnPosition()
         {
             Vector3 p = player.transform.position;
             float feetY = GetPlayerFeetY();
-
-            // Сначала пробуем найти клетку предпочтительного типа (класс/факULT)
-            Cell preferred = null;
-            for (int attempt = 0; attempt < 50 && preferred == null; attempt++)
+            Vector3 behind = p - player.transform.forward * 14f;
+            Cell cell = ec.CellFromPosition(behind);
+            if (cell == null || !IsGoodEventCell(cell))
             {
-                try
+                cell = null;
+                for (int attempt = 0; attempt < 40 && cell == null; attempt++)
                 {
-                    Cell cand = ec.RandomCell(false, false, true);
-                    if (cand != null && IsGoodEventCell(cand))
+                    try
                     {
-                        // Предпочитаем Class/Faculty комнаты (коридоры)
-                        if (cand.room != null && 
-                            (cand.room.category == RoomCategory.Class || 
-                             cand.room.category == RoomCategory.Faculty))
+                        Cell cand = ec.RandomCell(false, false, true);
+                        if (cand != null && IsGoodEventCell(cand))
                         {
-                            preferred = cand;
-                        }
-                        else if (preferred == null)
-                        {
-                            // Фолбэк: любая подходящая комната
-                            preferred = cand;
+                            cell = cand;
                         }
                     }
-                }
-                catch (Exception) { }
-            }
-
-            if (preferred != null)
-            {
-                Vector3 center = preferred.CenterWorldPosition;
-                center.y = feetY;
-                return center;
-            }
-
-            // Если предпочтительные клетки не нашли, ищем любые
-            Cell cell = null;
-            for (int attempt = 0; attempt < 40 && cell == null; attempt++)
-            {
-                try
-                {
-                    Cell cand = ec.RandomCell(false, false, true);
-                    if (cand != null && IsGoodEventCell(cand))
+                    catch (Exception)
                     {
-                        cell = cand;
                     }
                 }
-                catch (Exception) { }
             }
             if (cell != null)
             {
@@ -4837,8 +5231,7 @@ namespace OpenCodeCheats
                 center.y = feetY;
                 return center;
             }
-
-            // Фолбэк: остаёмся рядом с игроком (но не за школой)
+            // Никаких координат «за спиной» — это может быть улица.
             Vector3 fallback = p;
             fallback.y = feetY;
             return fallback;
@@ -4858,7 +5251,7 @@ namespace OpenCodeCheats
                         return col.bounds.min.y;
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4879,7 +5272,7 @@ namespace OpenCodeCheats
                 {
                     nullBody.transform.rotation = cam.transform.rotation;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -4996,14 +5389,58 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-
+            }
             catch (Exception)
             {
             }
-    
+            return false;
+        }
 
+        // Null открывает двери на своём пути (как Baldi), чтобы не застревать.
+        private static void OpenDoorsNearNull(float dt)
+        {
+            nullDoorTimer += dt;
+            if (nullDoorTimer < 0.5f)
+            {
+                return;
+            }
+            nullDoorTimer = 0f;
+            try
+            {
+                if (ec == null || nullObject == null || ec.standardDoors == null)
+                {
+                    return;
+                }
+                Vector3 p = nullObject.transform.position;
+                int count = ec.standardDoors.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    Door d = ec.standardDoors[i];
+                    if (d == null)
+                    {
+                        continue;
+                    }
+                    Vector3 dp = d.transform.position;
+                    float dx = dp.x - p.x;
+                    float dz = dp.z - p.z;
+                    if (dx * dx + dz * dz <= 30f)
+                    {
+                        try
+                        {
+                            d.Unlock();
+                            d.Open(true, false);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
 
-        // Открывает дверь, пытаясь вызвать метод Open у компонента Door
         private static void UpdateNull(float dt)
         {
             if (nullObject == null || player == null)
@@ -5012,6 +5449,9 @@ namespace OpenCodeCheats
             }
 
             UpdateNullVisual();
+
+            // Открываем двери рядом с Null, чтобы он мог проходить сквозь них.
+            OpenDoorsNearNull(dt);
 
             if (nullStunTime > 0f)
             {
@@ -5055,7 +5495,7 @@ namespace OpenCodeCheats
                     noisy = true;
                     lastFoundNotebooks = manager.FoundNotebooks;
                 }
-
+            }
             if (noisy)
             {
                 heardTimer = 3f;
@@ -5185,7 +5625,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
 
             if (!navigated)
             {
@@ -5246,7 +5686,7 @@ namespace OpenCodeCheats
                 {
                     nullAgent.isStopped = true;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -5425,7 +5865,7 @@ namespace OpenCodeCheats
                     {
                     }
                 }
-
+            }
             Vector3 nullPos = nullCell != null ? nullCell.CenterWorldPosition : p;
             nullPos.y = GetPlayerFeetY();
             nullObject.transform.position = nullPos;
@@ -5447,7 +5887,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
-
+            }
         }
 
         private static void TeleportPlayerToElevator()
@@ -5533,7 +5973,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-
+            }
             if (idx < 0)
             {
                 idx = UnityEngine.Random.Range(0, screamers.Length);
@@ -5541,7 +5981,7 @@ namespace OpenCodeCheats
                 {
                     idx = (idx + 1) % screamers.Length;
                 }
-
+            }
             lastScreamerIndex = idx;
             screamerIndex = idx;
             screamerDuration = screamers[idx].Duration;
@@ -5770,7 +6210,7 @@ namespace OpenCodeCheats
                     a = a * a;
                     px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
                 }
-
+            }
             tex.SetPixels32(px);
             tex.Apply();
             haloSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
@@ -5894,7 +6334,7 @@ namespace OpenCodeCheats
                 {
                     pixels[row + xx] = color;
                 }
-
+            }
         }
 
         private static void FillEllipse(Color32[] pixels, int width, int height,
@@ -5917,7 +6357,7 @@ namespace OpenCodeCheats
                         pixels[y * width + x] = color;
                     }
                 }
-
+            }
         }
 
         // ------------------------------------------------------------ reflection
@@ -6079,7 +6519,7 @@ namespace OpenCodeCheats
                 {
                     image.sprite = original;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -6090,7 +6530,7 @@ namespace OpenCodeCheats
                 {
                     nativeAnimator.enabled = true;
                 }
-
+            }
             catch (Exception)
             {
             }
@@ -6139,7 +6579,7 @@ namespace OpenCodeCheats
                 {
                     image.sprite = s;
                 }
-
+            }
         }
     }
 
@@ -6168,7 +6608,7 @@ namespace OpenCodeCheats
                 {
                     audMan.PlaySingle(audPickup);
                 }
-
+            }
             catch (Exception)
             {
             }

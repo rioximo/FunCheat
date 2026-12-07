@@ -48,6 +48,9 @@ if (-not (Test-Path $sprite)) { throw "Missing sprite resource: $sprite" }
 $outro = Join-Path $Src 'OutroVoice.wav'
 if (-not (Test-Path $outro)) { throw "Missing outro voice resource: $outro" }
 
+$scary = Join-Path $Src 'ScaryPitch.wav'
+if (-not (Test-Path $scary)) { throw "Missing scary sound resource: $scary" }
+
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
@@ -72,6 +75,7 @@ $voiceGz = Compress-Resource $voice 'NullVoice.wav'
 $baldiVoiceGz = Compress-Resource $baldiVoice 'BaldiVoice.wav'
 $musicGz = Compress-Resource $music 'NullStyleMusic.wav'
 $outroGz = Compress-Resource $outro 'OutroVoice.wav'
+$scaryGz = Compress-Resource $scary 'ScaryPitch.wav'
 
 $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
   '/codepage:65001', '/optimize+', ('/out:' + $out))
@@ -81,6 +85,7 @@ $argList += ('/resource:' + $baldiVoiceGz + ',OpenCodeCheats.BaldiVoice.wav')
 $argList += ('/resource:' + $musicGz + ',OpenCodeCheats.NullStyleMusic.wav')
 $argList += ('/resource:' + $sprite + ',OpenCodeCheats.NullSprite.png')
 $argList += ('/resource:' + $outroGz + ',OpenCodeCheats.OutroVoice.wav')
+$argList += ('/resource:' + $scaryGz + ',OpenCodeCheats.ScaryPitch.wav')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

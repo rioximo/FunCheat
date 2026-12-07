@@ -11,7 +11,7 @@ $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if ([string]::IsNullOrEmpty($Src)) { $Src = $PSScriptRoot }
 if ([string]::IsNullOrEmpty($Out)) { $Out = Split-Path $PSScriptRoot -Parent }
 if (-not (Test-Path $Out)) { New-Item -ItemType Directory -Path $Out | Out-Null }
-$out = Join-Path $Out 'BaldiCheatMenu.dll'
+$out = Join-Path $Out 'FunCheat.dll'
 
 $refs = @(
   (Join-Path $core 'BepInEx.dll'),

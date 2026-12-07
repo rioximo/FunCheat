@@ -1,2 +1,2 @@
 version=2.7.0
-url=https://github.com/s49712165-hash/BaldiCheatMenu/releases/download/v2.7.0/BaldiCheatMenu.dll
+url=https://github.com/s49712165-hash/FunCheat/releases/download/v2.7.0/FunCheat.dll

@@ -14,16 +14,16 @@ namespace OpenCodeCheats
     public static class CheatUpdate
     {
         public const string Owner = "s49712165-hash";
-        public const string Repo = "BaldiCheatMenu";
+        public const string Repo = "FunCheat";
         public const string Branch = "main";
-        public const string ManifestUrl = "https://raw.githubusercontent.com/s49712165-hash/BaldiCheatMenu/main/update.txt";
-        public const string PageUrl = "https://github.com/s49712165-hash/BaldiCheatMenu";
-        public const string DllName = "BaldiCheatMenu.dll";
-        public const string PendingName = "BaldiCheatMenu.dll.new";
+        public const string ManifestUrl = "https://raw.githubusercontent.com/s49712165-hash/FunCheat/main/update.txt";
+        public const string PageUrl = "https://github.com/s49712165-hash/FunCheat";
+        public const string DllName = "FunCheat.dll";
+        public const string PendingName = "FunCheat.dll.new";
         public const string ScriptName = "apply_update.cmd";
 
         private const int TimeoutMs = 12000;
-        private const long MaxDllBytes = 16L * 1024L * 1024L;
+        private const long MaxDllBytes = 64L * 1024L * 1024L;
 
         static CheatUpdate()
         {

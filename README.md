@@ -3,7 +3,7 @@ FunCheat 2.7.0 — Baldi's Basics Plus 0.14+
 
 Установка
 ---------
-BepInEx\plugins\BaldiCheatMenu\BaldiCheatMenu.dll
+BepInEx\plugins\FunCheat\FunCheat.dll
 
 Нужна BepInEx 5 (проверено на 5.4.23.6). Это отдельный плагин:
 Logus Cheats и старый плагин не изменяются и не заменяются.
@@ -92,7 +92,7 @@ Noclip  WASD, Space — вверх, Ctrl — вниз, Shift — быстрее
   читаемым. Иконки — единый набор 8×8 пиктограмм, нарисованные средствами
   IMGUI.
 • Обновления: приложение читает update.txt из ветки main репозитория
-  s49712165-hash/BaldiCheatMenu и при необходимости скачивает DLL с
+  s49712165-hash/FunCheat и при необходимости скачивает DLL с
   прикреплённого тега. Установка применяется после перезапуска игры.
 
 Новое в 2.7.0
@@ -128,7 +128,7 @@ Noclip  WASD, Space — вверх, Ctrl — вниз, Shift — быстрее
 Source\build_cheat.ps1 — csc.exe .NET Framework 4.0, C# 5,
 /nologo /target:library /platform:anycpu /langversion:5 /codepage:65001
 /optimize+. Без параметров скрипт берёт исходники из своей папки Source
-и кладёт DLL в родительскую папку BaldiCheatMenu; для другой версии игры
+и кладёт DLL в родительскую папку FunCheat; для другой версии игры
 передавайте -Game и -Out.
 
 Прогоны 2.7.0: чистые копии 0.14.6 и 0.14.3 с BepInEx 5.4.23.6 и Harness.

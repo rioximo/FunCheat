@@ -31,6 +31,9 @@ namespace OpenCodeCheats
         private static float maintainTimer;
         private static float npcTimer;
         private static float prepHideTimer;
+        private static float pitWatchTimer;
+        private static float pitWatchStart = -1f;
+        private static bool pitRecovery;
 
         private static bool secretPrepared;
         private static bool secretActive;
@@ -376,6 +379,7 @@ namespace OpenCodeCheats
                     }
                 }
                 CheatState.CloseRequested = true;
+                pitRecovery = true;
                 CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
             }
             catch (Exception ex)
@@ -453,6 +457,7 @@ namespace OpenCodeCheats
             try
             {
                 UpdatePendingTitle();
+                UpdatePitstopWatch();
                 UpdateSecretFloor();
             }
             catch (Exception)
@@ -529,6 +534,84 @@ namespace OpenCodeCheats
                 {
                     textProperty.SetValue(tmp, pendingTitle, null);
                 }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void UpdatePitstopWatch()
+        {
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            bool inPitstop = manager is PitstopGameManager;
+            if (!inPitstop)
+            {
+                pitWatchStart = -1f;
+                pitRecovery = false;
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (pitWatchStart < 0f)
+            {
+                pitWatchStart = now;
+                pitWatchTimer = now - 1f;
+            }
+            if (now - pitWatchStart > 45f || now - pitWatchTimer < 1f)
+            {
+                return;
+            }
+            pitWatchTimer = now;
+
+            try
+            {
+                CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                bool paused = core != null && core.Paused;
+                PlayerManager player = CheatState.Player;
+                Entity entity = player == null || player.plm == null ? null : player.plm.Entity;
+
+                string state = "ts=" + Time.timeScale.ToString("0.##") + " paused=" + paused;
+                if (entity != null)
+                {
+                    state = state + " frozen=" + entity.Frozen + " interactionOff=" + entity.InteractionDisabled +
+                            " visible=" + entity.Visible + " inBounds=" + entity.InBounds;
+                }
+
+                // Мягкое восстановление после перехода через меню читов: в
+                // лобби лифта мир должен идти, а игрок - двигаться. Если игра
+                // не на паузе, а timeScale застрял на нуле - возвращаем 1.
+                // Если игрок заморожен/скрыт при идущем мире - снимаем по
+                // одному разу за тик, чтобы не трогать чужие счётчики.
+                if (pitRecovery)
+                {
+                    if (!paused && Time.timeScale <= 0f)
+                    {
+                        Time.timeScale = 1f;
+                    }
+                    if (entity != null && !paused && Time.timeScale > 0f)
+                    {
+                        if (entity.Frozen)
+                        {
+                            entity.SetFrozen(false);
+                        }
+                        if (entity.InteractionDisabled)
+                        {
+                            entity.SetInteractionState(true);
+                        }
+                        if (!entity.Visible)
+                        {
+                            entity.SetVisible(true);
+                        }
+                    }
+                }
+
+                Debug.Log("[FunCheat] pitstop watch " + state +
+                    " | after: ts=" + Time.timeScale.ToString("0.##") +
+                    (entity == null ? "" : " frozen=" + entity.Frozen + " interactionOff=" + entity.InteractionDisabled +
+                                          " visible=" + entity.Visible) +
+                    " manager=" + (manager == null ? "null" : manager.GetType().Name) +
+                    " ready=" + (manager != null && manager.GameReady) +
+                    " cursor=" + Cursor.lockState);
             }
             catch (Exception)
             {

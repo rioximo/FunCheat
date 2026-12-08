@@ -1268,7 +1268,7 @@ namespace OpenCodeCheats
             {
                 try
                 {
-                    Cell cell = ec.RandomCell(false, true, true);
+                    Cell cell = ec.RandomCell(false, false, true);
                     if (cell == null)
                     {
                         continue;

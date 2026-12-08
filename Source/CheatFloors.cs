@@ -1100,10 +1100,18 @@ namespace OpenCodeCheats
                 {
                 }
 
-                if (nb != null)
+                // Убираем все игровые компоненты Notebook: иначе клон сам
+                // засчитает тетрадь при касании и вызовет AllNotebooks раньше времени.
+                Notebook[] notebookComponents = go.GetComponentsInChildren<Notebook>(true);
+                for (int i = 0; i < notebookComponents.Length; i++)
                 {
-                    nb.enabled = false;
-                    UnityEngine.Object.Destroy(nb);
+                    Notebook extra = notebookComponents[i];
+                    if (extra == null)
+                    {
+                        continue;
+                    }
+                    extra.enabled = false;
+                    UnityEngine.Object.Destroy(extra);
                 }
 
                 notebookObjects.Add(go);

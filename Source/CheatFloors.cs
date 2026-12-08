@@ -569,6 +569,7 @@ namespace OpenCodeCheats
                 {
                     prepHideTimer = Time.unscaledTime;
                     HideAllSceneNpcs();
+                    HideHappyBaldi();
                     try
                     {
                         ec.SetAllLights(true);
@@ -621,6 +622,7 @@ namespace OpenCodeCheats
 
             ClearNpcQueues(ec);
             HideAllSceneNpcs();
+            HideHappyBaldi();
             HideForeignNotebooks(ec);
             UpdateHud(0, SecretNotebookTarget);
 
@@ -655,6 +657,7 @@ namespace OpenCodeCheats
                 npcTimer = now;
                 ClearNpcQueues(secretEc);
                 HideAllSceneNpcs();
+                HideHappyBaldi();
                 HideForeignNotebooks(secretEc);
                 if (musicSource != null && !musicSource.isPlaying)
                 {
@@ -817,6 +820,40 @@ namespace OpenCodeCheats
                     {
                         npc.gameObject.SetActive(false);
                     }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Happy Baldi - это не NPC, а отдельный объект, который встречает
+        // игрока у лифта, проигрывает вступление и запускает погоню.
+        // На секретном этаже его быть не должно.
+        private static void HideHappyBaldi()
+        {
+            try
+            {
+                Type happyType = Compat.ResolveType("HappyBaldi");
+                if (happyType == null)
+                {
+                    return;
+                }
+                UnityEngine.Object[] all = Resources.FindObjectsOfTypeAll(happyType);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Component component = all[i] as Component;
+                    if (component == null)
+                    {
+                        continue;
+                    }
+                    GameObject go = component.gameObject;
+                    if (go == null || !go.scene.IsValid())
+                    {
+                        continue;
+                    }
+                    go.SetActive(false);
+                    SafeDestroy(go);
                 }
             }
             catch (Exception)

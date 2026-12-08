@@ -34,6 +34,7 @@ namespace OpenCodeCheats
 
         private static bool secretPrepared;
         private static bool secretActive;
+        private static bool secretExitOpened;
         private static EnvironmentController secretEc;
         private static BaseGameManager secretManager;
         private static int secretFound;
@@ -41,6 +42,7 @@ namespace OpenCodeCheats
         private static AudioClip musicClip;
 
         private static FieldInfo elevatorFloorField;
+        private static FieldInfo elevatorStateField;
         private static PropertyInfo textProperty;
 
         public static bool SecretActive
@@ -183,6 +185,10 @@ namespace OpenCodeCheats
                         {
                             continue;
                         }
+                        if (scene == secretScene || (scene.hideFlags & HideFlags.DontSave) != 0)
+                        {
+                            continue;
+                        }
                         if (!seen.ContainsKey(scene.levelNo))
                         {
                             seen[scene.levelNo] = scene;
@@ -221,7 +227,8 @@ namespace OpenCodeCheats
                     guard = 0;
                     while (cursor != null && guard < 16)
                     {
-                        if (cursor.levelNo >= 0 && cursor.levelNo < 32)
+                        if (cursor != secretScene && (cursor.hideFlags & HideFlags.DontSave) == 0 &&
+                            cursor.levelNo >= 0 && cursor.levelNo < 32)
                         {
                             floors.Add(cursor);
                         }
@@ -238,17 +245,16 @@ namespace OpenCodeCheats
         private static SceneObject SceneForFloor(int floor)
         {
             RefreshFloors();
-            if (floor >= 1 && floor <= floors.Count)
-            {
-                return floors[floor - 1];
-            }
+            int levelNo = floor - 1;
             for (int i = 0; i < floors.Count; i++)
             {
-                if (floors[i] != null && floors[i].levelNo == floor - 1)
+                if (floors[i] != null && floors[i].levelNo == levelNo)
                 {
                     return floors[i];
                 }
             }
+            // Позиционный резерв опасен: при пропущенном этаже он вернёт
+            // чужую сцену. Лучше честно сказать "недоступно".
             return null;
         }
 
@@ -597,6 +603,7 @@ namespace OpenCodeCheats
         {
             secretPrepared = true;
             secretActive = true;
+            secretExitOpened = false;
             secretManager = manager;
             secretEc = ec;
             secretFound = 0;
@@ -629,6 +636,27 @@ namespace OpenCodeCheats
             try
             {
                 ec.SetAllLights(true);
+            }
+            catch (Exception)
+            {
+            }
+
+            // На секретном этаже не должно быть случайных событий: они могут
+            // снова заспавнить NPC, выключить свет или запустить погоню.
+            try
+            {
+                ec.StopEvents();
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                if (ec.mainHall != null)
+                {
+                    ec.mainHall.SetPower(true);
+                }
             }
             catch (Exception)
             {
@@ -681,9 +709,43 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
+                try
+                {
+                    secretEc.StopEvents();
+                }
+                catch (Exception)
+                {
+                }
+                try
+                {
+                    if (secretEc.mainHall != null)
+                    {
+                        secretEc.mainHall.SetPower(true);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+                try
+                {
+                    // Секретный этаж - не гонка со временем. Если таймер
+                    // подходит к нулю, продлеваем лимит: иначе игра запускает
+                    // событие TimeOut (свет гаснет, начинается погоня).
+                    if (secretEc.RemainingTime < 120)
+                    {
+                        secretEc.SetTimeLimit(secretEc.SurpassedGameTime + 1800f);
+                    }
+                }
+                catch (Exception)
+                {
+                }
                 SetManagerInt("foundNotebooks", secretFound);
                 SetManagerBool("allNotebooksFound", secretFound >= SecretNotebookTarget);
                 UpdateHud(secretFound, SecretNotebookTarget);
+                if (secretFound >= SecretNotebookTarget)
+                {
+                    OpenSecretExit();
+                }
             }
         }
 
@@ -692,6 +754,7 @@ namespace OpenCodeCheats
             bool wasActive = secretActive;
             secretPrepared = false;
             secretActive = false;
+            secretExitOpened = false;
             secretManager = null;
             secretEc = null;
             secretFound = 0;
@@ -953,73 +1016,145 @@ namespace OpenCodeCheats
 
         private static void SpawnSecretNotebooks(EnvironmentController ec)
         {
-            if (ec.notebooks == null || ec.notebooks.Count == 0)
-            {
-                return;
-            }
-            Notebook template = null;
-            for (int i = 0; i < ec.notebooks.Count; i++)
-            {
-                if (ec.notebooks[i] != null)
-                {
-                    template = ec.notebooks[i];
-                    break;
-                }
-            }
+            Notebook template = FindNotebookTemplate(ec);
             if (template == null)
             {
+                CheatUI.Notify("F6: не найдена модель тетради", CheatUI.Danger);
                 return;
             }
 
             HashSet<Cell> used = new HashSet<Cell>();
-            for (int n = 0; n < SecretNotebookTarget; n++)
+            int spawned = 0;
+            int guard = 0;
+            int maxAttempts = SecretNotebookTarget * 16;
+            while (spawned < SecretNotebookTarget && guard < maxAttempts)
             {
+                guard++;
                 Cell cell = null;
-                for (int attempt = 0; attempt < 50 && cell == null; attempt++)
+                try
                 {
-                    try
+                    // Сначала ищем уникальные безопасные клетки, затем
+                    // разрешаем клетки с объектами, чтобы точно набрать 19.
+                    for (int attempt = 0; attempt < 40 && cell == null; attempt++)
                     {
-                        Cell candidate = ec.RandomCell(false, false, true);
+                        Cell candidate = ec.RandomCell(false, attempt >= 24, true);
                         if (candidate != null && !used.Contains(candidate))
                         {
                             cell = candidate;
                         }
                     }
-                    catch (Exception)
-                    {
-                    }
+                }
+                catch (Exception)
+                {
+                }
+
+                if (cell == null)
+                {
+                    // Крайний случай: ставим тетрадь рядом с игроком, чтобы
+                    // цель точно оставалась достижимой.
+                    cell = PlayerCell(ec);
                 }
                 if (cell == null)
                 {
                     continue;
                 }
-                used.Add(cell);
-                SpawnOneNotebook(ec, template, cell);
+
+                if (SpawnOneNotebook(ec, template, cell.CenterWorldPosition))
+                {
+                    used.Add(cell);
+                    spawned++;
+                }
+            }
+
+            if (spawned < SecretNotebookTarget)
+            {
+                CheatUI.Notify("F6: удалось создать только " + spawned + " тетрадей",
+                    CheatUI.Danger);
             }
         }
 
-        private static void SpawnOneNotebook(EnvironmentController ec, Notebook template, Cell cell)
+        private static Notebook FindNotebookTemplate(EnvironmentController ec)
+        {
+            try
+            {
+                if (ec != null && ec.notebooks != null)
+                {
+                    for (int i = 0; i < ec.notebooks.Count; i++)
+                    {
+                        Notebook notebook = ec.notebooks[i];
+                        if (notebook != null)
+                        {
+                            return notebook;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            // На некоторых этажах игра может не сгенерировать ни одной
+            // тетради (тогда ec.notebooks пуст). Берём префаб notebookPre
+            // или любую загруженную тетрадь, включая неактивные объекты.
+            try
+            {
+                Notebook[] all = Resources.FindObjectsOfTypeAll<Notebook>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Notebook notebook = all[i];
+                    if (notebook != null && notebook.gameObject != null)
+                    {
+                        return notebook;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
+        }
+
+        private static Cell PlayerCell(EnvironmentController ec)
+        {
+            try
+            {
+                PlayerManager player = CheatState.Player;
+                if (player != null)
+                {
+                    return ec.CellFromPosition(player.transform.position);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                return ec.RandomCell(false, true, true);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static bool SpawnOneNotebook(EnvironmentController ec, Notebook template, Vector3 spawnPos)
         {
             try
             {
                 GameObject go = UnityEngine.Object.Instantiate(template.gameObject) as GameObject;
                 if (go == null)
                 {
-                    return;
+                    return false;
                 }
                 go.name = "OpenCodeCheats_Floor6Notebook";
                 go.hideFlags = HideFlags.DontSave;
                 go.transform.SetParent(null, true);
                 go.SetActive(true);
 
-                Vector3 pos = cell.CenterWorldPosition;
-                float feet = CheatState.Player == null ? pos.y : CheatState.Player.transform.position.y;
-                float y = template.transform.position.y;
-                if (y < feet + 0.8f || y > feet + 4.5f)
-                {
-                    y = feet + 2f;
-                }
-                pos.y = y;
+                // Vanilla notebooks лежат на уровне пола (y клетки), поэтому
+                // не поднимаем их на два метра вверх, как раньше.
+                Vector3 pos = spawnPos;
+                pos.y = spawnPos.y + 0.02f;
                 go.transform.position = pos;
                 go.transform.rotation = template.transform.rotation;
 
@@ -1034,7 +1169,18 @@ namespace OpenCodeCheats
 
                 Notebook nb = go.GetComponent<Notebook>();
                 SoundObject pickupSound = nb == null ? null : nb.audPickup;
-                SpriteRenderer visual = go.GetComponentInChildren<SpriteRenderer>(true);
+                Animator anim = NotebookMember<Animator>(nb, "animator");
+                if (anim == null)
+                {
+                    anim = go.GetComponentInChildren<Animator>(true);
+                }
+                // Берём именно лист тетради из Notebook, а не первый попавшийся
+                // SpriteRenderer: иначе можно схватить иконку карты.
+                SpriteRenderer visual = NotebookMember<SpriteRenderer>(nb, "spriteRenderer");
+                if (visual == null)
+                {
+                    visual = go.GetComponentInChildren<SpriteRenderer>(true);
+                }
                 if (visual != null)
                 {
                     visual.enabled = true;
@@ -1048,7 +1194,6 @@ namespace OpenCodeCheats
                     }
                 }
 
-                Animator anim = go.GetComponentInChildren<Animator>(true);
                 if (anim != null)
                 {
                     try
@@ -1067,13 +1212,20 @@ namespace OpenCodeCheats
                     }
                 }
 
-                SphereCollider sphere = go.GetComponentInChildren<SphereCollider>(true);
+                SphereCollider sphere = NotebookMember<SphereCollider>(nb, "sphereCollider");
+                if (sphere == null)
+                {
+                    sphere = go.GetComponentInChildren<SphereCollider>(true);
+                }
                 GameObject clickGo = sphere != null ? sphere.gameObject : go;
                 if (sphere == null)
                 {
                     sphere = clickGo.AddComponent<SphereCollider>();
                     sphere.radius = 0.6f;
-                    clickGo.layer = go.layer;
+                    // Слой должен быть тем же, что у кликабельной сферы оригинала,
+                    // иначе луч игрока не увидит тетрадь.
+                    SphereCollider templateSphere = template.GetComponentInChildren<SphereCollider>(true);
+                    clickGo.layer = templateSphere != null ? templateSphere.gameObject.layer : go.layer;
                 }
                 sphere.enabled = true;
 
@@ -1115,9 +1267,11 @@ namespace OpenCodeCheats
                 }
 
                 notebookObjects.Add(go);
+                return true;
             }
             catch (Exception)
             {
+                return false;
             }
         }
 
@@ -1133,7 +1287,116 @@ namespace OpenCodeCheats
             UpdateHud(secretFound, SecretNotebookTarget);
             if (secretFound >= SecretNotebookTarget)
             {
+                OpenSecretExit();
                 CheatUI.Notify("Все 19 тетрадей собраны!", CheatUI.Success);
+            }
+        }
+
+        // После 19 тетрадей обычный AllNotebooks() не вызывается, поэтому
+        // лифты остаются закрытыми, а кнопка выхода обесточенной. Повторяем
+        // ключевую часть AllNotebooks без побочных эффектов (голос Балди,
+        // порча заданий): обнуляем "сломанные" лифты и переводим все кабины
+        // в OpenForExit. Именно OpenForExit (3), а не Open (2) включает
+        // кнопку лифта и разрешает выйти с этажа.
+        private static void OpenSecretExit()
+        {
+            if (secretEc == null)
+            {
+                return;
+            }
+            try
+            {
+                ElevatorManager manager = secretEc.ElevatorManager;
+                if (manager == null)
+                {
+                    return;
+                }
+                manager.SetTotalOutOfOrderElevators(0);
+                if (!secretExitOpened)
+                {
+                    manager.SetAllElevators(ElevatorState.OpenForExit);
+                }
+
+                // Держим питание главного зала включённым: иначе
+                // ElevatorManager.Update переведёт лифты в NoPower и закроет
+                // двери. SetPower сам по себе безопасен и не мигает, если
+                // питание уже включено.
+                try
+                {
+                    if (secretEc.mainHall != null)
+                    {
+                        secretEc.mainHall.SetPower(true);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+
+                // SetAllElevators не трогает сломанные кабины, поэтому
+                // выставляем состояние напрямую. Проверяем текущее значение,
+                // чтобы не перезапускать анимацию дверей каждый тик.
+                List<Elevator> elevators = secretEc.Elevators;
+                if (elevators != null)
+                {
+                    for (int i = 0; i < elevators.Count; i++)
+                    {
+                        Elevator elevator = elevators[i];
+                        if (elevator == null)
+                        {
+                            continue;
+                        }
+                        if (ElevatorStateOf(elevator) != (int)ElevatorState.OpenForExit)
+                        {
+                            elevator.SetState(ElevatorState.OpenForExit);
+                        }
+                    }
+                }
+                secretExitOpened = true;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static int ElevatorStateOf(Elevator elevator)
+        {
+            try
+            {
+                if (elevatorStateField == null)
+                {
+                    elevatorStateField = typeof(Elevator).GetField("currentState",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                }
+                if (elevatorStateField == null)
+                {
+                    return -1;
+                }
+                object state = elevatorStateField.GetValue(elevator);
+                return state == null ? -1 : Convert.ToInt32(state);
+            }
+            catch (Exception)
+            {
+                return -1;
+            }
+        }
+
+        // Поля Notebook (spriteRenderer, sphereCollider, animator) закрытые,
+        // поэтому читаем их через reflection.
+        private static T NotebookMember<T>(Notebook notebook, string field) where T : class
+        {
+            if (notebook == null)
+            {
+                return null;
+            }
+            try
+            {
+                FieldInfo f = typeof(Notebook).GetField(field,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null ? null : f.GetValue(notebook) as T;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

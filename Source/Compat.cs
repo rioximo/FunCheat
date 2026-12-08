@@ -180,6 +180,11 @@ namespace OpenCodeCheats
 
             Type itemManager = ResolveType("ItemManager");
             TryPatch(harmony, itemManager, "Update", "PrefixSkipMenuOnly", null, NoArgs, "ItemManager.Update");
+            // Базовая игра бросает NullReferenceException в ItemManager.Update при
+            // смене сцены (переход в лифт-питстоп). Ошибка кратковременная и
+            // безвредная, но засоряет экран и лог - подавляем её финализатором.
+            TryPatchFinalizer(harmony, itemManager, "Update", "FinalizerItemUpdate",
+                NoArgs, "ItemManager.Update(finalizer)");
             TryPatch(harmony, itemManager, "RemoveItem", "PrefixInfiniteItems", null,
                 new Type[] { typeof(int) }, "ItemManager.RemoveItem");
 
@@ -243,6 +248,33 @@ namespace OpenCodeCheats
                 return;
             }
             TryPatchMethod(harmony, method, prefix, postfix, label);
+        }
+
+        private static void TryPatchFinalizer(Harmony harmony, Type target, string methodName,
+            string finalizer, Type[] signature, string label)
+        {
+            MethodInfo method = ResolveMethod(target, methodName, signature);
+            if (method == null)
+            {
+                Unavailable.Add(label);
+                return;
+            }
+            try
+            {
+                MethodInfo finMethod = finalizer == null ? null : typeof(CheatPatches).GetMethod(finalizer, Any);
+                if (finalizer != null && finMethod == null)
+                {
+                    throw new MissingMethodException("CheatPatches." + finalizer);
+                }
+                HarmonyMethod fin = finMethod == null ? null : new HarmonyMethod(finMethod);
+                // Шесть аргументов, чтобы взять новый overload (5-аргументный помечен obsolete).
+                harmony.Patch(method, null, null, null, fin, null);
+            }
+            catch (Exception ex)
+            {
+                Unavailable.Add(label);
+                Debug.LogWarning("Compat patch warning " + label + ": " + ex.Message);
+            }
         }
 
         private static void TryPatchMethod(Harmony harmony, MethodInfo method,

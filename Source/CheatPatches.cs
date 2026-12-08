@@ -58,6 +58,18 @@ namespace OpenCodeCheats
             return !CheatFloors.SuppressNpcs;
         }
 
+        // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:
+        // подавляем только NullReferenceException, остальные исключения
+        // пробрасываем дальше без изменений.
+        public static Exception FinalizerItemUpdate(Exception __exception)
+        {
+            if (__exception is NullReferenceException)
+            {
+                return null;
+            }
+            return __exception;
+        }
+
         private static IEnumerator EmptyRoutine()
         {
             yield break;

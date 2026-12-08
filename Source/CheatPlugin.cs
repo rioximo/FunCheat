@@ -218,7 +218,18 @@ namespace OpenCodeCheats
             bool wasPaused = pausedByMenu && savedTimeScale <= 0f;
             if (pausedByMenu)
             {
-                Time.timeScale = savedTimeScale;
+                float restore = savedTimeScale;
+                // Меню могли открыть в момент, когда игра сама держала
+                // timeScale = 0 (экран лифта, переход между этажами). После
+                // смены сцены возвращать этот старый 0 нельзя: новая сцена уже
+                // запустилась, и игра «зависает» - персонаж не ходит.
+                // Возвращаем 0 только если пауза игры действительно активна.
+                if (restore <= 0f && !GamePaused())
+                {
+                    restore = 1f;
+                }
+                Time.timeScale = restore;
+                wasPaused = restore <= 0f;
                 pausedByMenu = false;
             }
             if (disablePauseSaved)
@@ -254,9 +265,25 @@ namespace OpenCodeCheats
             LockGameCursor();
         }
 
-        private static void ApplyCursor(bool lockCursor)
+        private static bool GamePaused()
         {
-            CursorManager cursorManager = Singleton<CursorManager>.Instance;
+            try
+            {
+                CoreGameManager core = CheatState.Core;
+                if (core == null)
+                {
+                    return false;
+                }
+                return core.Paused;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void ApplyCursor(bool lockCursor)
+        {            CursorManager cursorManager = Singleton<CursorManager>.Instance;
             if (cursorManager != null)
             {
                 if (lockCursor)

@@ -40,7 +40,7 @@ namespace OpenCodeCheats
 
         public static readonly string[] TabNames = new string[]
         {
-            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Настройки"
+            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Настройки"
         };
 
         // One inline icon set: 8x8 monochrome glyphs, drawn with primitives.
@@ -111,7 +111,7 @@ namespace OpenCodeCheats
         public static float MenuAnim;
         public static string ItemSearch = "";
         public static ItemObject SelectedSpawnItem;
-        public static Vector2[] Scrolls = new Vector2[7];
+        public static Vector2[] Scrolls = new Vector2[TabNames.Length];
 
 
         public static string HoverTip = "";
@@ -603,7 +603,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(footer.x + 12f, footer.y, 220f, footer.height),
                 "FUNCHEAT v" + CheatState.Version, smallStyle);
             GUI.Label(new Rect(footer.x, footer.y, footer.width, footer.height),
-                CheatLoc.T("F3 — МЕНЮ   •   1–7 — ВКЛАДКИ"), smallCenterStyle);
+                CheatLoc.T("F3 — МЕНЮ   •   1–8 — ВКЛАДКИ"), smallCenterStyle);
             GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
                 CheatLoc.T("CRT-ТЕРМИНАЛ // BBP"), smallRightStyle);
         }
@@ -699,7 +699,8 @@ namespace OpenCodeCheats
                 case 3: DrawWorldTab(); break;
                 case 4: DrawGameTab(); break;
                 case 5: DrawEventsTab(); break;
-                case 6: DrawSettingsTab(); break;
+                case 6: DrawFloorsTab(); break;
+                case 7: DrawSettingsTab(); break;
                 default: DrawPlayerTab(); break;
             }
 
@@ -1030,6 +1031,44 @@ namespace OpenCodeCheats
                 CheatEvents.EventInfo info = list[i];
                 if (CheatState.EventsOnlyAvailable && !info.Available) continue;
                 EventRow(info);
+            }
+        }
+
+        private static void DrawFloorsTab()
+        {
+            Section("ЭТАЖИ");
+            int current = CheatFloors.CurrentFloor();
+            string currentText = current <= 0 ? "—" : (current == CheatFloors.SecretFloor ? "F6" : "F" + current);
+            Stat("Текущий", currentText);
+            Small("Переход работает через лифт: игрок окажется в кабине нужного этажа.");
+
+            for (int floor = 1; floor <= CheatFloors.FloorCount; floor++)
+            {
+                int f = floor;
+                bool secret = floor == CheatFloors.SecretFloor;
+                bool here = floor == current;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(secret ? "F6   " + CheatLoc.T("секретный") : "F" + floor,
+                    bodyStyle, GUILayout.Width(cw - 132f), GUILayout.Height(30f));
+                if (Btn(here ? "Вы здесь" : "Перейти", 120f, 30f, secret, here))
+                {
+                    if (!here)
+                    {
+                        CheatFloors.GoToFloor(f);
+                    }
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            Section("СЕКРЕТНЫЙ ЭТАЖ");
+            if (CheatFloors.SecretActive)
+            {
+                Stat("Статус", "активен");
+                Stat("Собрано", CheatFloors.SecretFound.ToString() + " / " + CheatFloors.SecretTarget.ToString());
+            }
+            else
+            {
+                Small("Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится.");
             }
         }
 
@@ -1733,7 +1772,8 @@ namespace OpenCodeCheats
                 case 3: return IcWorld;
                 case 4: return IcGame;
                 case 5: return IcEvents;
-                case 6: return IcGear;
+                case 6: return IcLevel;
+                case 7: return IcGear;
                 default: return IcStyle;
             }
         }
@@ -1762,6 +1802,7 @@ namespace OpenCodeCheats
                 case "ВРЕМЯ": return IcTime;
                 case "ТЕТРАДИ": return IcMap;
                 case "УРОВЕНЬ": return IcLevel;
+                case "ЭТАЖИ": return IcLevel;
                 case "СТАТУС": return IcStatus;
                 case "СОБЫТИЯ": return IcEvents;
                 case "ОФОРМЛЕНИЕ": return IcStyle;

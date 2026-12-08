@@ -223,6 +223,12 @@ namespace OpenCodeCheats
             {
                 Unavailable.Add("EnvironmentController.EventTimer");
             }
+
+            if (environment != null)
+            {
+                TryPatch(harmony, environment, "SpawnNPCs", "PrefixSecretFloorSpawn", null,
+                    NoArgs, "EnvironmentController.SpawnNPCs");
+            }
         }
 
         private static readonly Type[] NoArgs = new Type[0];

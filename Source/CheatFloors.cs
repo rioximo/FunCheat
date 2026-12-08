@@ -1,0 +1,1702 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Text;
+using UnityEngine;
+
+namespace OpenCodeCheats
+{
+    // Вкладка "Этажи": переключение между этажами и секретный шестой этаж.
+    internal static class CheatFloors
+    {
+        public const int FloorCount = 6;
+        public const int SecretFloor = 6;
+        public const int SecretNotebookTarget = 19;
+        private const float SecretMusicVolume = 0.56f;
+        private const string MusicResource = "OpenCodeCheats.Floor6Music.wav";
+
+        private static readonly List<SceneObject> floors = new List<SceneObject>();
+        private static readonly List<GameObject> spawnedObjects = new List<GameObject>();
+        private static readonly List<GameObject> notebookObjects = new List<GameObject>();
+        private static readonly List<Material> ownedMaterials = new List<Material>();
+        private static readonly List<Texture2D> ownedTextures = new List<Texture2D>();
+
+        private static SceneObject secretScene;
+        private static SceneObject pendingTarget;
+        private static string pendingTitle;
+        private static float pendingAt;
+        private static float refreshAt;
+        private static float maintainTimer;
+        private static float npcTimer;
+        private static float prepHideTimer;
+
+        private static bool secretPrepared;
+        private static bool secretActive;
+        private static EnvironmentController secretEc;
+        private static BaseGameManager secretManager;
+        private static int secretFound;
+        private static AudioSource musicSource;
+        private static AudioClip musicClip;
+
+        private static FieldInfo elevatorFloorField;
+        private static PropertyInfo textProperty;
+
+        public static bool SecretActive
+        {
+            get { return secretActive; }
+        }
+
+        public static bool SecretPrepared
+        {
+            get { return secretPrepared; }
+        }
+
+        public static int SecretFound
+        {
+            get { return secretFound; }
+        }
+
+        public static int SecretTarget
+        {
+            get { return SecretNotebookTarget; }
+        }
+
+        // Пока игра грузит секретный этаж (или игрок уже на нём),
+        // EnvironmentController.SpawnNPCs не должен создавать персонажей.
+        public static bool SuppressNpcs
+        {
+            get
+            {
+                try
+                {
+                    CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                    return core != null && secretScene != null && core.sceneObject == secretScene;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+        }
+
+        public static int CurrentFloor()
+        {
+            try
+            {
+                CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                if (core == null)
+                {
+                    return 0;
+                }
+                SceneObject current = core.sceneObject;
+                if (current != null && secretScene != null && current == secretScene)
+                {
+                    return SecretFloor;
+                }
+                if (pendingTarget != null && current != pendingTarget)
+                {
+                    return FloorOf(pendingTarget);
+                }
+                if (current == null)
+                {
+                    return 0;
+                }
+                int no = current.levelNo;
+                if (no < 0 || no >= 32)
+                {
+                    return 0;
+                }
+                return Mathf.Clamp(no + 1, 1, 5);
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        public static bool FloorAvailable(int floor)
+        {
+            RefreshFloors();
+            if (floor < 1 || floor > FloorCount)
+            {
+                return false;
+            }
+            if (floor == SecretFloor)
+            {
+                return true;
+            }
+            return SceneForFloor(floor) != null;
+        }
+
+        // ------------------------------------------------------------------ floors
+
+        private static void RefreshFloors()
+        {
+            try
+            {
+                float now = Time.unscaledTime;
+                if (now < refreshAt && floors.Count > 0)
+                {
+                    return;
+                }
+                refreshAt = now + 3f;
+                floors.Clear();
+
+                LevelListObject list = null;
+                GameLoader[] loaders = Resources.FindObjectsOfTypeAll<GameLoader>();
+                for (int i = 0; i < loaders.Length; i++)
+                {
+                    GameLoader loader = loaders[i];
+                    if (loader == null || loader.list == null)
+                    {
+                        continue;
+                    }
+                    if (loader.gameObject != null && !loader.gameObject.scene.IsValid())
+                    {
+                        continue;
+                    }
+                    list = loader.list;
+                    break;
+                }
+                if (list == null)
+                {
+                    for (int i = 0; i < loaders.Length; i++)
+                    {
+                        if (loaders[i] != null && loaders[i].list != null)
+                        {
+                            list = loaders[i].list;
+                            break;
+                        }
+                    }
+                }
+
+                if (list != null && list.scenes != null)
+                {
+                    SceneObject[] scenes = list.scenes;
+                    Dictionary<int, SceneObject> seen = new Dictionary<int, SceneObject>();
+                    for (int i = 0; i < scenes.Length; i++)
+                    {
+                        SceneObject scene = scenes[i];
+                        if (scene == null || scene.levelNo < 0 || scene.levelNo >= 32)
+                        {
+                            continue;
+                        }
+                        if (!seen.ContainsKey(scene.levelNo))
+                        {
+                            seen[scene.levelNo] = scene;
+                        }
+                    }
+                    for (int no = 0; no < 5; no++)
+                    {
+                        SceneObject scene;
+                        if (seen.TryGetValue(no, out scene) && scene != null)
+                        {
+                            floors.Add(scene);
+                        }
+                    }
+                }
+
+                if (floors.Count == 0)
+                {
+                    // Резерв: идём по цепочке уровней от текущего.
+                    CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                    SceneObject cursor = core == null ? null : core.sceneObject;
+                    SceneObject first = cursor;
+                    int guard = 0;
+                    while (cursor != null && cursor.previousLevels != null &&
+                           cursor.previousLevels.Length > 0 && guard < 16)
+                    {
+                        SceneObject prev = cursor.previousLevels[0];
+                        if (prev == null || prev == cursor)
+                        {
+                            break;
+                        }
+                        first = prev;
+                        cursor = prev;
+                        guard++;
+                    }
+                    cursor = first;
+                    guard = 0;
+                    while (cursor != null && guard < 16)
+                    {
+                        if (cursor.levelNo >= 0 && cursor.levelNo < 32)
+                        {
+                            floors.Add(cursor);
+                        }
+                        cursor = cursor.nextLevel;
+                        guard++;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static SceneObject SceneForFloor(int floor)
+        {
+            RefreshFloors();
+            if (floor >= 1 && floor <= floors.Count)
+            {
+                return floors[floor - 1];
+            }
+            for (int i = 0; i < floors.Count; i++)
+            {
+                if (floors[i] != null && floors[i].levelNo == floor - 1)
+                {
+                    return floors[i];
+                }
+            }
+            return null;
+        }
+
+        private static int FloorOf(SceneObject scene)
+        {
+            if (scene == null)
+            {
+                return 0;
+            }
+            if (secretScene != null && scene == secretScene)
+            {
+                return SecretFloor;
+            }
+            if (scene.levelNo >= 0 && scene.levelNo < 32)
+            {
+                return Mathf.Clamp(scene.levelNo + 1, 1, 5);
+            }
+            return 0;
+        }
+
+        private static SceneObject GetSecretScene()
+        {
+            if (secretScene != null)
+            {
+                return secretScene;
+            }
+            try
+            {
+                RefreshFloors();
+                SceneObject template = null;
+                for (int i = 0; i < floors.Count; i++)
+                {
+                    SceneObject candidate = floors[i];
+                    if (candidate != null && (template == null || candidate.levelNo > template.levelNo))
+                    {
+                        template = candidate;
+                    }
+                }
+                if (template == null)
+                {
+                    CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                    template = core == null ? null : core.sceneObject;
+                }
+                if (template == null)
+                {
+                    return null;
+                }
+
+                secretScene = UnityEngine.Object.Instantiate(template) as SceneObject;
+                if (secretScene == null)
+                {
+                    return null;
+                }
+                secretScene.name = "OpenCodeCheats_Floor6";
+                secretScene.hideFlags = HideFlags.DontSave;
+                secretScene.levelNo = template.levelNo;
+                secretScene.levelTitle = "F6";
+                secretScene.nameKey = "F6";
+                // Чтобы кнопка лифта на шестом этаже не привела в пустоту.
+                SceneObject back = SceneForFloor(1);
+                secretScene.nextLevel = back != null ? back : template;
+            }
+            catch (Exception)
+            {
+                secretScene = null;
+            }
+            return secretScene;
+        }
+
+        public static void GoToFloor(int floor)
+        {
+            if (floor < 1 || floor > FloorCount)
+            {
+                return;
+            }
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            if (core == null || manager == null || CheatState.Player == null || !manager.GameReady)
+            {
+                CheatUI.Notify("Сначала начните игру", CheatUI.Warning);
+                return;
+            }
+            if (AdditiveSceneManager.Instance != null && AdditiveSceneManager.Instance.Busy)
+            {
+                CheatUI.Notify("Идёт загрузка, подождите", CheatUI.Warning);
+                return;
+            }
+
+            SceneObject target = floor == SecretFloor ? GetSecretScene() : SceneForFloor(floor);
+            if (target == null)
+            {
+                CheatUI.Notify("Этаж недоступен", CheatUI.Warning);
+                return;
+            }
+
+            try
+            {
+                pendingTarget = target;
+                pendingTitle = floor == SecretFloor ? "F6" : ("F" + floor);
+                pendingAt = Time.unscaledTime;
+                core.nextLevel = target;
+
+                if (manager is PitstopGameManager)
+                {
+                    // Уже в лифте: обычная кнопка лифта везёт на нужный этаж.
+                    manager.LoadNextLevel();
+                }
+                else
+                {
+                    // Кладём игрока в лифт с панелью нужного этажа.
+                    if (!LoadPitstop(manager, target))
+                    {
+                        // Резерв: обычный переход через экран результатов.
+                        if (core.sceneObject != null)
+                        {
+                            core.sceneObject.nextLevel = target;
+                        }
+                        manager.LoadNextLevel();
+                    }
+                }
+                CheatState.CloseRequested = true;
+                CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
+            }
+            catch (Exception ex)
+            {
+                pendingTarget = null;
+                pendingTitle = null;
+                CheatUI.Notify("Не удалось сменить этаж: " + ex.Message, CheatUI.Danger);
+            }
+        }
+
+        private static bool LoadPitstop(BaseGameManager manager, SceneObject target)
+        {
+            MainGameManager main = manager as MainGameManager;
+            if (main == null || target == null)
+            {
+                return false;
+            }
+            bool restoreFinal = false;
+            bool finalValue = false;
+            try
+            {
+                if (main.levelObject != null && main.levelObject.finalLevel)
+                {
+                    finalValue = true;
+                    main.levelObject.finalLevel = false;
+                    restoreFinal = true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                MethodInfo load = typeof(MainGameManager).GetMethod("LoadSceneObject",
+                    BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new Type[] { typeof(SceneObject), typeof(bool) }, null);
+                if (load == null)
+                {
+                    load = typeof(BaseGameManager).GetMethod("LoadSceneObject",
+                        BindingFlags.Instance | BindingFlags.NonPublic, null,
+                        new Type[] { typeof(SceneObject), typeof(bool) }, null);
+                }
+                if (load == null)
+                {
+                    return false;
+                }
+                // MainGameManager.LoadSceneObject сам выставит nextLevel = target
+                // и загрузит сцену лифта (pitstop).
+                load.Invoke(main, new object[] { target, false });
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                if (restoreFinal)
+                {
+                    try
+                    {
+                        main.levelObject.finalLevel = finalValue;
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ update
+
+        public static void Update()
+        {
+            try
+            {
+                UpdatePendingTitle();
+                UpdateSecretFloor();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public static void LateUpdate()
+        {
+            try
+            {
+                UpdatePendingTitle();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void UpdatePendingTitle()
+        {
+            if (pendingTarget == null)
+            {
+                return;
+            }
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            if (core == null)
+            {
+                return;
+            }
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            if (core.sceneObject == pendingTarget && manager != null && manager.GameReady)
+            {
+                pendingTarget = null;
+                pendingTitle = null;
+                return;
+            }
+            if (Time.unscaledTime - pendingAt > 45f)
+            {
+                pendingTarget = null;
+                pendingTitle = null;
+                return;
+            }
+            if (string.IsNullOrEmpty(pendingTitle))
+            {
+                return;
+            }
+            try
+            {
+                ElevatorScreen screen = Singleton<ElevatorScreen>.Instance;
+                if (screen == null)
+                {
+                    return;
+                }
+                if (elevatorFloorField == null)
+                {
+                    elevatorFloorField = Compat.ResolveField(typeof(ElevatorScreen), "floorText",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                }
+                if (elevatorFloorField == null)
+                {
+                    return;
+                }
+                object tmp = elevatorFloorField.GetValue(screen);
+                if (tmp == null)
+                {
+                    return;
+                }
+                if (textProperty == null || textProperty.DeclaringType != tmp.GetType())
+                {
+                    textProperty = tmp.GetType().GetProperty("text",
+                        BindingFlags.Instance | BindingFlags.Public);
+                }
+                if (textProperty != null)
+                {
+                    textProperty.SetValue(tmp, pendingTitle, null);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void UpdateSecretFloor()
+        {
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            if (core == null || secretScene == null)
+            {
+                return;
+            }
+
+            if (core.sceneObject != secretScene)
+            {
+                if (secretPrepared || secretActive)
+                {
+                    DeactivateSecretFloor();
+                }
+                return;
+            }
+
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            EnvironmentController ec = manager == null ? null : manager.Ec;
+
+            // Пока уровень генерируется, не даём игре заспавнить персонажей.
+            if (!secretPrepared && manager != null)
+            {
+                try
+                {
+                    manager.spawnNpcsOnInit = false;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            if (!secretPrepared && ec != null)
+            {
+                ClearNpcQueues(ec);
+                // Пока идёт вступление/загрузка, патч SpawnNPCs может быть недоступен:
+                // прячем уже созданных персонажей вручную.
+                if (Time.unscaledTime - prepHideTimer > 0.05f)
+                {
+                    prepHideTimer = Time.unscaledTime;
+                    HideAllSceneNpcs();
+                    try
+                    {
+                        ec.SetAllLights(true);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+
+            if (!secretPrepared && manager != null && manager.GameReady && ec != null)
+            {
+                PrepareSecretFloor(manager, ec);
+            }
+
+            if (secretActive)
+            {
+                MaintainSecretFloor();
+            }
+        }
+
+        // -------------------------------------------------------- secret floor setup
+
+        private static void PrepareSecretFloor(BaseGameManager manager, EnvironmentController ec)
+        {
+            secretPrepared = true;
+            secretActive = true;
+            secretManager = manager;
+            secretEc = ec;
+            secretFound = 0;
+
+            try
+            {
+                manager.spawnNpcsOnInit = false;
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                ec.notebookTotal = SecretNotebookTarget;
+            }
+            catch (Exception)
+            {
+            }
+            SetManagerInt("foundNotebooks", 0);
+            SetManagerInt("missedNotebooks", 0);
+            SetManagerBool("allNotebooksFound", false);
+
+            ClearNpcQueues(ec);
+            HideAllSceneNpcs();
+            HideForeignNotebooks(ec);
+            UpdateHud(0, SecretNotebookTarget);
+
+            try
+            {
+                ec.SetAllLights(true);
+            }
+            catch (Exception)
+            {
+            }
+
+            SpawnSecretNotebooks(ec);
+            BuildCorruption(ec);
+            StartMusic();
+
+            CheatUI.Notify("F6: сломанная школа. Соберите 19 тетрадей.", CheatUI.Danger);
+        }
+
+        private static void MaintainSecretFloor()
+        {
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            if (core == null || secretScene == null || core.sceneObject != secretScene ||
+                secretEc == null || secretManager == null)
+            {
+                DeactivateSecretFloor();
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (now - npcTimer > 0.35f)
+            {
+                npcTimer = now;
+                ClearNpcQueues(secretEc);
+                HideAllSceneNpcs();
+                HideForeignNotebooks(secretEc);
+                if (musicSource != null && !musicSource.isPlaying)
+                {
+                    try
+                    {
+                        musicSource.Play();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+
+            if (now - maintainTimer > 1.2f)
+            {
+                maintainTimer = now;
+                try
+                {
+                    secretEc.SetAllLights(true);
+                }
+                catch (Exception)
+                {
+                }
+                SetManagerInt("foundNotebooks", secretFound);
+                SetManagerBool("allNotebooksFound", secretFound >= SecretNotebookTarget);
+                UpdateHud(secretFound, SecretNotebookTarget);
+            }
+        }
+
+        private static void DeactivateSecretFloor()
+        {
+            bool wasActive = secretActive;
+            secretPrepared = false;
+            secretActive = false;
+            secretManager = null;
+            secretEc = null;
+            secretFound = 0;
+
+            StopMusic();
+
+            for (int i = 0; i < notebookObjects.Count; i++)
+            {
+                SafeDestroy(notebookObjects[i]);
+            }
+            notebookObjects.Clear();
+
+            for (int i = 0; i < spawnedObjects.Count; i++)
+            {
+                SafeDestroy(spawnedObjects[i]);
+            }
+            spawnedObjects.Clear();
+
+            for (int i = 0; i < ownedMaterials.Count; i++)
+            {
+                if (ownedMaterials[i] != null)
+                {
+                    UnityEngine.Object.Destroy(ownedMaterials[i]);
+                }
+            }
+            ownedMaterials.Clear();
+
+            for (int i = 0; i < ownedTextures.Count; i++)
+            {
+                if (ownedTextures[i] != null)
+                {
+                    UnityEngine.Object.Destroy(ownedTextures[i]);
+                }
+            }
+            ownedTextures.Clear();
+
+            if (wasActive)
+            {
+                CheatUI.Notify("Секретный этаж покинут", CheatUI.Success);
+            }
+        }
+
+        public static void Cleanup()
+        {
+            pendingTarget = null;
+            pendingTitle = null;
+            DeactivateSecretFloor();
+            if (secretScene != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(secretScene);
+                }
+                catch (Exception)
+                {
+                }
+                secretScene = null;
+            }
+            if (musicClip != null)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(musicClip);
+                }
+                catch (Exception)
+                {
+                }
+                musicClip = null;
+            }
+            floors.Clear();
+        }
+
+        // ------------------------------------------------------------- notifications
+
+        private static void ClearNpcQueues(EnvironmentController ec)
+        {
+            if (ec == null)
+            {
+                return;
+            }
+            try
+            {
+                if (ec.npcsToSpawn != null)
+                {
+                    ec.npcsToSpawn.Clear();
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                FieldInfo left = Compat.ResolveField(typeof(EnvironmentController), "npcsLeftToSpawn",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (left != null)
+                {
+                    List<NPC> list = left.GetValue(ec) as List<NPC>;
+                    if (list != null)
+                    {
+                        list.Clear();
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void HideAllSceneNpcs()
+        {
+            try
+            {
+                NPC[] all = Resources.FindObjectsOfTypeAll<NPC>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    NPC npc = all[i];
+                    if (npc == null || npc.gameObject == null)
+                    {
+                        continue;
+                    }
+                    if (!npc.gameObject.scene.IsValid())
+                    {
+                        continue;
+                    }
+                    if (npc.gameObject.activeSelf)
+                    {
+                        npc.gameObject.SetActive(false);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void HideForeignNotebooks(EnvironmentController ec)
+        {
+            if (ec == null || ec.notebooks == null)
+            {
+                return;
+            }
+            for (int i = 0; i < ec.notebooks.Count; i++)
+            {
+                Notebook nb = ec.notebooks[i];
+                if (nb == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    nb.Hide(true);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static void SetManagerInt(string field, int value)
+        {
+            try
+            {
+                BaseGameManager manager = secretManager != null ? secretManager : Singleton<BaseGameManager>.Instance;
+                if (manager == null)
+                {
+                    return;
+                }
+                FieldInfo f = Compat.ResolveField(typeof(BaseGameManager), field,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null)
+                {
+                    f.SetValue(manager, value);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void SetManagerBool(string field, bool value)
+        {
+            try
+            {
+                BaseGameManager manager = secretManager != null ? secretManager : Singleton<BaseGameManager>.Instance;
+                if (manager == null)
+                {
+                    return;
+                }
+                FieldInfo f = Compat.ResolveField(typeof(BaseGameManager), field,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null)
+                {
+                    f.SetValue(manager, value);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void UpdateHud(int found, int total)
+        {
+            try
+            {
+                CoreGameManager core = Singleton<CoreGameManager>.Instance;
+                if (core == null)
+                {
+                    return;
+                }
+                HudManager hud = core.GetHud(0);
+                if (hud == null)
+                {
+                    return;
+                }
+                int max = Mathf.Max(total, found);
+                hud.UpdateNotebookText(0, found.ToString() + "/" + max.ToString(), false);
+                hud.SetNotebookDisplay(true);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // ----------------------------------------------------------------- notebooks
+
+        private static void SpawnSecretNotebooks(EnvironmentController ec)
+        {
+            if (ec.notebooks == null || ec.notebooks.Count == 0)
+            {
+                return;
+            }
+            Notebook template = null;
+            for (int i = 0; i < ec.notebooks.Count; i++)
+            {
+                if (ec.notebooks[i] != null)
+                {
+                    template = ec.notebooks[i];
+                    break;
+                }
+            }
+            if (template == null)
+            {
+                return;
+            }
+
+            HashSet<Cell> used = new HashSet<Cell>();
+            for (int n = 0; n < SecretNotebookTarget; n++)
+            {
+                Cell cell = null;
+                for (int attempt = 0; attempt < 50 && cell == null; attempt++)
+                {
+                    try
+                    {
+                        Cell candidate = ec.RandomCell(false, false, true);
+                        if (candidate != null && !used.Contains(candidate))
+                        {
+                            cell = candidate;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+                if (cell == null)
+                {
+                    continue;
+                }
+                used.Add(cell);
+                SpawnOneNotebook(ec, template, cell);
+            }
+        }
+
+        private static void SpawnOneNotebook(EnvironmentController ec, Notebook template, Cell cell)
+        {
+            try
+            {
+                GameObject go = UnityEngine.Object.Instantiate(template.gameObject) as GameObject;
+                if (go == null)
+                {
+                    return;
+                }
+                go.name = "OpenCodeCheats_Floor6Notebook";
+                go.hideFlags = HideFlags.DontSave;
+                go.transform.SetParent(null, true);
+                go.SetActive(true);
+
+                Vector3 pos = cell.CenterWorldPosition;
+                float feet = CheatState.Player == null ? pos.y : CheatState.Player.transform.position.y;
+                float y = template.transform.position.y;
+                if (y < feet + 0.8f || y > feet + 4.5f)
+                {
+                    y = feet + 2f;
+                }
+                pos.y = y;
+                go.transform.position = pos;
+                go.transform.rotation = template.transform.rotation;
+
+                Transform[] trs = go.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < trs.Length; i++)
+                {
+                    if (trs[i] != null && !trs[i].gameObject.activeSelf)
+                    {
+                        trs[i].gameObject.SetActive(true);
+                    }
+                }
+
+                Notebook nb = go.GetComponent<Notebook>();
+                SoundObject pickupSound = nb == null ? null : nb.audPickup;
+                SpriteRenderer visual = go.GetComponentInChildren<SpriteRenderer>(true);
+                if (visual != null)
+                {
+                    visual.enabled = true;
+                    visual.sortingOrder = 220;
+                    Color sc = visual.color;
+                    sc.a = 1f;
+                    visual.color = sc;
+                    if (visual.sprite == null)
+                    {
+                        visual.sprite = FindNotebookSprite(template);
+                    }
+                }
+
+                Animator anim = go.GetComponentInChildren<Animator>(true);
+                if (anim != null)
+                {
+                    try
+                    {
+                        FieldInfo colorField = typeof(Notebook).GetField("color",
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        string[] colors = colorField == null ? null : colorField.GetValue(template) as string[];
+                        if (colors != null && colors.Length > 0)
+                        {
+                            string colorName = colors[UnityEngine.Random.Range(0, colors.Length)];
+                            anim.Play("NotebookAnim_" + colorName, -1, UnityEngine.Random.value);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                SphereCollider sphere = go.GetComponentInChildren<SphereCollider>(true);
+                GameObject clickGo = sphere != null ? sphere.gameObject : go;
+                if (sphere == null)
+                {
+                    sphere = clickGo.AddComponent<SphereCollider>();
+                    sphere.radius = 0.6f;
+                    clickGo.layer = go.layer;
+                }
+                sphere.enabled = true;
+
+                CheatNotebookPickup pickup = clickGo.AddComponent<CheatNotebookPickup>();
+                pickup.audPickup = pickupSound;
+                pickup.audMan = GetEnvironmentAudioManager(ec);
+                pickup.visual = visual;
+                pickup.fallbackSprite = visual != null ? visual.sprite : FindNotebookSprite(template);
+                pickup.root = go;
+                pickup.onClick = OnSecretNotebookClicked;
+
+                try
+                {
+                    Shader spriteShader = Shader.Find("Sprites/Default");
+                    if (spriteShader != null && visual != null)
+                    {
+                        Material unlit = new Material(spriteShader);
+                        unlit.hideFlags = HideFlags.HideAndDontSave;
+                        visual.sharedMaterial = unlit;
+                        pickup.ownedMaterial = unlit;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+
+                if (nb != null)
+                {
+                    nb.enabled = false;
+                    UnityEngine.Object.Destroy(nb);
+                }
+
+                notebookObjects.Add(go);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void OnSecretNotebookClicked(CheatNotebookPickup pickup)
+        {
+            if (!secretActive)
+            {
+                return;
+            }
+            secretFound = Mathf.Min(SecretNotebookTarget, secretFound + 1);
+            SetManagerInt("foundNotebooks", secretFound);
+            SetManagerBool("allNotebooksFound", secretFound >= SecretNotebookTarget);
+            UpdateHud(secretFound, SecretNotebookTarget);
+            if (secretFound >= SecretNotebookTarget)
+            {
+                CheatUI.Notify("Все 19 тетрадей собраны!", CheatUI.Success);
+            }
+        }
+
+        private static Sprite FindNotebookSprite(Notebook template)
+        {
+            try
+            {
+                Sprite[] all = Resources.FindObjectsOfTypeAll<Sprite>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name == "Notebooks")
+                    {
+                        return all[i];
+                    }
+                }
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name != null &&
+                        all[i].name.StartsWith("NotebookAnim_Sheet_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return all[i];
+                    }
+                }
+                if (template != null)
+                {
+                    SpriteRenderer renderer = template.GetComponentInChildren<SpriteRenderer>(true);
+                    if (renderer != null)
+                    {
+                        return renderer.sprite;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return null;
+        }
+
+        private static AudioManager GetEnvironmentAudioManager(EnvironmentController ec)
+        {
+            try
+            {
+                FieldInfo f = Compat.ResolveField(typeof(EnvironmentController), "audMan",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return f == null ? null : f.GetValue(ec) as AudioManager;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // ------------------------------------------------------------- broken visuals
+
+        private static void BuildCorruption(EnvironmentController ec)
+        {
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+            {
+                return;
+            }
+            Texture2D crack = BuildCrackTexture(128);
+            Texture2D voidTex = BuildMissingWallTexture(128);
+            Texture2D hole = BuildHoleTexture(128);
+            if (crack != null)
+            {
+                ownedTextures.Add(crack);
+            }
+            if (voidTex != null)
+            {
+                ownedTextures.Add(voidTex);
+            }
+            if (hole != null)
+            {
+                ownedTextures.Add(hole);
+            }
+
+            int cracks = 0;
+            int voids = 0;
+            int holes = 0;
+            try
+            {
+                List<RoomController> rooms = ec.rooms;
+                int count = rooms == null ? 0 : rooms.Count;
+                if (count > 0)
+                {
+                    int start = UnityEngine.Random.Range(0, count);
+                    for (int i = 0; i < count && (cracks < 8 || voids < 5); i++)
+                    {
+                        RoomController room = rooms[(start + i) % count];
+                        if (room == null)
+                        {
+                            continue;
+                        }
+                        Vector3 center;
+                        try
+                        {
+                            center = ec.RealRoomMid(room);
+                        }
+                        catch (Exception)
+                        {
+                            continue;
+                        }
+                        for (int d = 0; d < 4; d++)
+                        {
+                            Vector3 dir = Quaternion.Euler(0f, d * 90f + i * 19f, 0f) * Vector3.forward;
+                            RaycastHit hit;
+                            if (!Physics.Raycast(center + Vector3.up * 1.6f, dir, out hit, 14f))
+                            {
+                                continue;
+                            }
+                            if (Mathf.Abs(hit.normal.y) > 0.4f)
+                            {
+                                continue;
+                            }
+                            if (cracks < 8 && crack != null)
+                            {
+                                SpawnWallDecal(crack, shader, hit.point + hit.normal * 0.04f, hit.normal, 2.6f, 1.9f);
+                                cracks++;
+                            }
+                            else if (voids < 5 && voidTex != null)
+                            {
+                                SpawnWallDecal(voidTex, shader, hit.point + hit.normal * 0.06f, hit.normal, 3.3f, 3.0f);
+                                voids++;
+                            }
+                            if (cracks >= 8 && voids >= 5)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            // Пара "дыр" в полу.
+            for (int attempt = 0; attempt < 24 && holes < 2 && hole != null; attempt++)
+            {
+                try
+                {
+                    Cell cell = ec.RandomCell(false, true, true);
+                    if (cell == null)
+                    {
+                        continue;
+                    }
+                    Vector3 center = cell.CenterWorldPosition;
+                    RaycastHit hit;
+                    if (!Physics.Raycast(center + Vector3.up * 2.5f, Vector3.down, out hit, 8f))
+                    {
+                        continue;
+                    }
+                    if (hit.normal.y < 0.6f)
+                    {
+                        continue;
+                    }
+                    SpawnFloorDecal(hole, shader, hit.point + Vector3.up * 0.035f, 2.8f);
+                    holes++;
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static void SpawnWallDecal(Texture2D tex, Shader shader, Vector3 pos, Vector3 normal,
+            float width, float height)
+        {
+            try
+            {
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = "OpenCodeCheats_Floor6Decal";
+                go.hideFlags = HideFlags.DontSave;
+                Collider col = go.GetComponent<Collider>();
+                if (col != null)
+                {
+                    UnityEngine.Object.Destroy(col);
+                }
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.LookRotation(normal, Vector3.up);
+                go.transform.localScale = new Vector3(width, height, 1f);
+                Renderer r = go.GetComponent<Renderer>();
+                if (r == null)
+                {
+                    UnityEngine.Object.Destroy(go);
+                    return;
+                }
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                Material m = new Material(shader);
+                m.hideFlags = HideFlags.HideAndDontSave;
+                m.mainTexture = tex;
+                if (m.HasProperty("_Color"))
+                {
+                    m.color = Color.white;
+                }
+                r.sharedMaterial = m;
+                ownedMaterials.Add(m);
+                spawnedObjects.Add(go);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void SpawnFloorDecal(Texture2D tex, Shader shader, Vector3 pos, float size)
+        {
+            try
+            {
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = "OpenCodeCheats_Floor6Hole";
+                go.hideFlags = HideFlags.DontSave;
+                Collider col = go.GetComponent<Collider>();
+                if (col != null)
+                {
+                    UnityEngine.Object.Destroy(col);
+                }
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.Euler(90f, UnityEngine.Random.Range(0f, 360f), 0f);
+                go.transform.localScale = new Vector3(size, size, 1f);
+                Renderer r = go.GetComponent<Renderer>();
+                if (r == null)
+                {
+                    UnityEngine.Object.Destroy(go);
+                    return;
+                }
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                Material m = new Material(shader);
+                m.hideFlags = HideFlags.HideAndDontSave;
+                m.mainTexture = tex;
+                if (m.HasProperty("_Color"))
+                {
+                    m.color = Color.white;
+                }
+                r.sharedMaterial = m;
+                ownedMaterials.Add(m);
+                spawnedObjects.Add(go);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static float Noise(int seed, int x)
+        {
+            float v = Mathf.Sin((x * 12.9898f + seed * 78.233f)) * 43758.5453f;
+            return v - Mathf.Floor(v);
+        }
+
+        private static Texture2D BuildCrackTexture(int size)
+        {
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                Color32[] px = new Color32[size * size];
+                Color32 clear = new Color32(0, 0, 0, 0);
+                for (int i = 0; i < px.Length; i++)
+                {
+                    px[i] = clear;
+                }
+
+                for (int line = 0; line < 5; line++)
+                {
+                    float x = Noise(line * 7 + 3, 1) * size;
+                    float y = size * (0.08f + 0.84f * Noise(line * 11 + 5, 2));
+                    int steps = 26 + (int)(Noise(line * 13 + 7, 3) * 34f);
+                    float angle = -1.1f + Noise(line * 17 + 9, 4) * 2.2f;
+                    for (int s = 0; s < steps; s++)
+                    {
+                        angle += (Noise(line * 23 + s, 5) - 0.5f) * 0.55f;
+                        x += Mathf.Cos(angle) * 1.35f;
+                        y += Mathf.Sin(angle) * 1.35f;
+                        if (x < 1f || x > size - 2f || y < 1f || y > size - 2f)
+                        {
+                            break;
+                        }
+                        int ix = (int)x;
+                        int iy = (int)y;
+                        int idx = iy * size + ix;
+                        px[idx] = new Color32(6, 5, 5, 235);
+                        if (ix + 1 < size)
+                        {
+                            px[idx + 1] = new Color32(10, 8, 8, 170);
+                        }
+                        if (iy + 1 < size)
+                        {
+                            px[idx + size] = new Color32(8, 7, 7, 150);
+                        }
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply(false, false);
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Texture2D BuildMissingWallTexture(int size)
+        {
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                Color32[] px = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float edge = 0.22f + 0.34f * Noise(17, x);
+                        bool inside = (float)y / size < edge || Noise(31, x * 3 + y * 5) > 0.94f;
+                        if (inside)
+                        {
+                            float shade = 0.01f + 0.03f * Noise(41, x + y);
+                            px[y * size + x] = new Color32(
+                                (byte)(shade * 20f), (byte)(shade * 18f), (byte)(shade * 16f), 255);
+                        }
+                        else
+                        {
+                            px[y * size + x] = new Color32(0, 0, 0, 0);
+                        }
+                    }
+                }
+                // Трещины, уходящие от "дыры" в стену.
+                for (int line = 0; line < 4; line++)
+                {
+                    int x = (int)(Noise(line * 5 + 1, 7) * size);
+                    int y = (int)(size * 0.32f);
+                    for (int step = 0; step < 34; step++)
+                    {
+                        x += Noise(line * 9 + step, 8) > 0.5f ? 1 : 0;
+                        y += 1;
+                        if (x < 0 || x >= size || y < 0 || y >= size)
+                        {
+                            break;
+                        }
+                        px[y * size + x] = new Color32(4, 4, 4, 210);
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply(false, false);
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Texture2D BuildHoleTexture(int size)
+        {
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                Color32[] px = new Color32[size * size];
+                float cx = size * 0.5f;
+                float cy = size * 0.5f;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = x - cx;
+                        float dy = y - cy;
+                        float angle = Mathf.Atan2(dy, dx);
+                        float wobble = 0.72f + 0.22f * Mathf.Sin(angle * 3.1f) +
+                                       0.08f * Mathf.Sin(angle * 7.7f + 1.3f);
+                        float r = Mathf.Sqrt(dx * dx + dy * dy) / (size * 0.5f * wobble);
+                        if (r < 0.82f)
+                        {
+                            float shade = 0.0f + 0.02f * Noise(53, x * 2 + y);
+                            px[y * size + x] = new Color32(
+                                (byte)(shade * 12f), (byte)(shade * 10f), (byte)(shade * 9f), 255);
+                        }
+                        else if (r < 1f)
+                        {
+                            byte a = (byte)(200f * (1f - (r - 0.82f) / 0.18f));
+                            px[y * size + x] = new Color32(3, 3, 3, a);
+                        }
+                        else
+                        {
+                            px[y * size + x] = new Color32(0, 0, 0, 0);
+                        }
+                    }
+                }
+                tex.SetPixels32(px);
+                tex.Apply(false, false);
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // --------------------------------------------------------------------- audio
+
+        private static void StartMusic()
+        {
+            if (musicSource != null)
+            {
+                return;
+            }
+            if (musicClip == null)
+            {
+                musicClip = LoadMusicClip();
+            }
+            if (musicClip == null)
+            {
+                return;
+            }
+            try
+            {
+                GameObject go = new GameObject("OpenCodeCheats_Floor6Music");
+                go.hideFlags = HideFlags.HideAndDontSave;
+                musicSource = go.AddComponent<AudioSource>();
+                musicSource.clip = musicClip;
+                musicSource.playOnAwake = false;
+                musicSource.loop = true;
+                musicSource.spatialBlend = 0f;
+                musicSource.volume = SecretMusicVolume;
+                musicSource.pitch = 1f;
+                musicSource.priority = 0;
+                musicSource.ignoreListenerPause = true;
+                musicSource.Play();
+            }
+            catch (Exception)
+            {
+                musicSource = null;
+            }
+        }
+
+        private static void StopMusic()
+        {
+            if (musicSource == null)
+            {
+                return;
+            }
+            try
+            {
+                musicSource.Stop();
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                UnityEngine.Object.Destroy(musicSource.gameObject);
+            }
+            catch (Exception)
+            {
+            }
+            musicSource = null;
+        }
+
+        private static AudioClip LoadMusicClip()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                Stream stream = asm.GetManifestResourceStream(MusicResource);
+                if (stream == null)
+                {
+                    string[] names = asm.GetManifestResourceNames();
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        if (names[i].EndsWith("Floor6Music.wav", StringComparison.OrdinalIgnoreCase))
+                        {
+                            stream = asm.GetManifestResourceStream(names[i]);
+                            break;
+                        }
+                    }
+                }
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                byte[] data;
+                using (stream)
+                {
+                    data = new byte[stream.Length];
+                    int read = 0;
+                    while (read < data.Length)
+                    {
+                        int chunk = stream.Read(data, read, data.Length - read);
+                        if (chunk <= 0)
+                        {
+                            break;
+                        }
+                        read += chunk;
+                    }
+                }
+                if (data.Length > 2 && data[0] == 0x1f && data[1] == 0x8b)
+                {
+                    data = Gunzip(data);
+                    if (data == null)
+                    {
+                        return null;
+                    }
+                }
+                if (data.Length < 44)
+                {
+                    return null;
+                }
+
+                int channels = 1;
+                int sampleRate = 44100;
+                int bits = 16;
+                int dataOffset = 44;
+                int dataSize = data.Length - 44;
+                int pos = 12;
+                while (pos + 8 <= data.Length)
+                {
+                    string id = Encoding.ASCII.GetString(data, pos, 4);
+                    int size = BitConverter.ToInt32(data, pos + 4);
+                    if (size < 0)
+                    {
+                        break;
+                    }
+                    if (id == "fmt " && pos + 24 <= data.Length)
+                    {
+                        channels = BitConverter.ToInt16(data, pos + 10);
+                        sampleRate = BitConverter.ToInt32(data, pos + 12);
+                        bits = BitConverter.ToInt16(data, pos + 22);
+                    }
+                    else if (id == "data")
+                    {
+                        dataOffset = pos + 8;
+                        dataSize = Math.Min(size, data.Length - dataOffset);
+                        break;
+                    }
+                    pos += 8 + size + (size & 1);
+                }
+                if (channels <= 0 || sampleRate <= 0 || bits != 16 || dataSize <= 1)
+                {
+                    return null;
+                }
+                int frameCount = dataSize / (2 * channels);
+                if (frameCount <= 0)
+                {
+                    return null;
+                }
+                float[] samples = new float[frameCount];
+                for (int i = 0; i < frameCount; i++)
+                {
+                    int index = dataOffset + i * 2 * channels;
+                    int sum = 0;
+                    for (int c = 0; c < channels; c++)
+                    {
+                        sum += BitConverter.ToInt16(data, index + c * 2);
+                    }
+                    samples[i] = (sum / (float)channels) / 32768f;
+                }
+                AudioClip clip = AudioClip.Create("OpenCodeCheats_Floor6Music", frameCount, 1, sampleRate, false);
+                clip.SetData(samples, 0);
+                return clip;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static byte[] Gunzip(byte[] data)
+        {
+            try
+            {
+                using (MemoryStream input = new MemoryStream(data))
+                using (GZipStream gz = new GZipStream(input, CompressionMode.Decompress))
+                using (MemoryStream output = new MemoryStream())
+                {
+                    byte[] buffer = new byte[81920];
+                    int read;
+                    while ((read = gz.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        output.Write(buffer, 0, read);
+                    }
+                    return output.ToArray();
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void SafeDestroy(GameObject go)
+        {
+            if (go == null)
+            {
+                return;
+            }
+            try
+            {
+                UnityEngine.Object.Destroy(go);
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+}

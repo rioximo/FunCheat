@@ -6599,6 +6599,7 @@ namespace OpenCodeCheats
         public Sprite fallbackSprite;
         public GameObject root;
         public Material ownedMaterial;
+        public Action<CheatNotebookPickup> onClick;
         private bool taken;
 
         public void Clicked(int player)
@@ -6618,7 +6619,14 @@ namespace OpenCodeCheats
             catch (Exception)
             {
             }
-            CheatNullStyle.CollectNotebookForEvent(this);
+            if (onClick != null)
+            {
+                onClick(this);
+            }
+            else
+            {
+                CheatNullStyle.CollectNotebookForEvent(this);
+            }
             // Не уничтожаем: Null может забрать тетрадь обратно.
             GameObject target = root != null ? root : gameObject;
             if (target != null)

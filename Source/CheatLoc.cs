@@ -450,6 +450,24 @@ namespace OpenCodeCheats
             d["Null Style остановлен"] = "Null Style stopped";
             d["Голос Null Style не загружен"] = "Null Style voice failed to load";
             d["Балди замирает на полуслове, все персонажи исчезают, тетради сбрасываются. Собери все тетради, чтобы вернуть всё."] = "Baldi freezes mid-sentence, all characters vanish, and notebooks reset. Collect every notebook to bring everything back.";
+
+            // Floors
+            d["Этажи"] = "Floors";
+            d["ЭТАЖИ"] = "FLOORS";
+            d["Текущий"] = "Current";
+            d["Вы здесь"] = "You are here";
+            d["секретный"] = "secret";
+            d["СЕКРЕТНЫЙ ЭТАЖ"] = "SECRET FLOOR";
+            d["Переход работает через лифт: игрок окажется в кабине нужного этажа."] = "Travel uses the elevator: you will appear in the cabin on the chosen floor.";
+            d["Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится."] = "Sixth floor: an empty broken school, 19 notebooks, nobody chases you.";
+            d["Секретный этаж покинут"] = "Left the secret floor";
+            d["F6: сломанная школа. Соберите 19 тетрадей."] = "F6: broken school. Collect 19 notebooks.";
+            d["Все 19 тетрадей собраны!"] = "All 19 notebooks collected!";
+            d["Переход на этаж "] = "Traveling to floor ";
+            d["Этаж недоступен"] = "Floor unavailable";
+            d["Идёт загрузка, подождите"] = "Loading, please wait";
+            d["Сначала начните игру"] = "Start a game first";
+            d["Не удалось сменить этаж: "] = "Could not change floor: ";
             return d;
         }
 

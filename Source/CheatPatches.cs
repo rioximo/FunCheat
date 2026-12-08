@@ -52,6 +52,12 @@ namespace OpenCodeCheats
             CheatEvents.RegisterTimer(__0, __result);
         }
 
+        // Секретный шестой этаж пустой: не даём игре заспавнить персонажей.
+        public static bool PrefixSecretFloorSpawn()
+        {
+            return !CheatFloors.SuppressNpcs;
+        }
+
         private static IEnumerator EmptyRoutine()
         {
             yield break;

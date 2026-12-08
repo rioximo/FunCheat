@@ -1,0 +1,79 @@
+﻿Compiling against: C:\Users\sererererererererer\Desktop\Baldi's Basics Plus 0.14.3
+CheatNullStyle.cs(612,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1221,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1283,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1321,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1481,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1546,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1682,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1697,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1734,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1836,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1861,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1931,10): error CS1513: ожидалась }
+CheatNullStyle.cs(1964,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2022,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2043,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2156,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2182,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2275,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2370,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2619,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2635,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2678,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2763,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2792,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2809,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2851,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2871,10): error CS1513: ожидалась }
+CheatNullStyle.cs(2902,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3109,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3125,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3183,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3208,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3229,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3264,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3306,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3340,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3522,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3554,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3594,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3656,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3672,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3735,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3893,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3910,10): error CS1513: ожидалась }
+CheatNullStyle.cs(3934,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4071,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4099,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4226,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4407,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4537,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4642,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4761,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4866,10): error CS1513: ожидалась }
+CheatNullStyle.cs(4886,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5002,14): error CS1513: ожидалась }
+CheatNullStyle.cs(5207,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5254,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5451,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5550,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5778,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5898,10): error CS1513: ожидалась }
+CheatNullStyle.cs(5921,10): error CS1513: ожидалась }
+CheatNullStyle.cs(6099,10): error CS1513: ожидалась }
+CheatNullStyle.cs(6182,10): error CS1513: ожидалась }
+CheatNullStyle.cs(6262,2): error CS1513: ожидалась }
+powershell : csc failed with code 1
+строка:1 знак:57
++ ... v_v200\src; powershell -NoProfile -ExecutionPolicy Bypass -File '.\bu ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (csc failed with code 1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+C:\Users\sererererererererer\Desktop\OCDev_v200\src\build_cheat.ps1:88 знак:28
++ ...  ($LASTEXITCODE -ne 0) { throw "csc failed with code $LASTEXITCODE" }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (csc failed with code 1:String) [], RuntimeException
+    + FullyQualifiedErrorId : csc failed with code 1
+ 

@@ -1144,57 +1144,125 @@ namespace OpenCodeCheats
             Notebook template = FindNotebookTemplate(ec);
             if (template == null)
             {
-                CheatUI.Notify("F6: РЅРµ РЅР°Р№РґРµРЅР° РјРѕРґРµР»СЊ С‚РµС‚СЂР°РґРё", CheatUI.Danger);
+                CheatUI.Notify("F6: НЕТ ТЕМПЛЕЙТА ТЕТРАДИ", CheatUI.Danger);
                 return;
             }
 
-            HashSet<Cell> used = new HashSet<Cell>();
-            int spawned = 0;
-            int guard = 0;
-            int maxAttempts = SecretNotebookTarget * 16;
-            while (spawned < SecretNotebookTarget && guard < maxAttempts)
+            // Собираем все комнаты кроме служебных (холл с лифтом, null-комната)
+            List<RoomController> allRooms = new List<RoomController>();
+            try
             {
-                guard++;
+                if (ec != null && ec.rooms != null)
+                {
+                    foreach (RoomController rc in ec.rooms)
+                    {
+                        if (rc == null) continue;
+                        if (rc == ec.mainHall) continue; // холл с лифтом
+                        if (rc.cells == null || rc.cells.Count == 0) continue;
+                        // Пропускаем nullRoom (приватное поле, проверяем через рефлексию)
+                        try
+                        {
+                            FieldInfo nullRoomField = Compat.ResolveField(typeof(EnvironmentController), "nullRoom",
+                                BindingFlags.Instance | BindingFlags.NonPublic);
+                            if (nullRoomField != null)
+                            {
+                                object nr = nullRoomField.GetValue(ec);
+                                if (nr != null && nr == rc) continue;
+                            }
+                        }
+                        catch (Exception) { }
+                        allRooms.Add(rc);
+                    }
+                }
+            }
+            catch (Exception) { }
+
+            // Перемешиваем комнаты (Fisher-Yates) для рандомного выбора
+            try
+            {
+                for (int i = allRooms.Count - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    RoomController tmp = allRooms[i];
+                    allRooms[i] = allRooms[j];
+                    allRooms[j] = tmp;
+                }
+            }
+            catch (Exception) { }
+
+            HashSet<RoomController> usedRooms = new HashSet<RoomController>();
+            int spawned = 0;
+            int roomIdx = 0;
+
+            // Спавним по одной тетради в 19 разных комнатах
+            while (spawned < SecretNotebookTarget && roomIdx < allRooms.Count)
+            {
+                RoomController room = allRooms[roomIdx];
+                roomIdx++;
+                if (room == null || usedRooms.Contains(room)) continue;
+
                 Cell cell = null;
                 try
                 {
-                    // РЎРЅР°С‡Р°Р»Р° РёС‰РµРј СѓРЅРёРєР°Р»СЊРЅС‹Рµ Р±РµР·РѕРїР°СЃРЅС‹Рµ РєР»РµС‚РєРё, Р·Р°С‚РµРј
-                    // СЂР°Р·СЂРµС€Р°РµРј РєР»РµС‚РєРё СЃ РѕР±СЉРµРєС‚Р°РјРё, С‡С‚РѕР±С‹ С‚РѕС‡РЅРѕ РЅР°Р±СЂР°С‚СЊ 19.
-                    for (int attempt = 0; attempt < 40 && cell == null; attempt++)
+                    // Пытаемся взять безопасную клетку из комнаты
+                    cell = room.RandomEntitySafeCellNoGarbage();
+                    if (cell == null && room.cells != null && room.cells.Count > 0)
                     {
-                        Cell candidate = ec.RandomCell(false, attempt >= 24, true);
-                        if (candidate != null && !used.Contains(candidate))
-                        {
-                            cell = candidate;
-                        }
+                        int ci = UnityEngine.Random.Range(0, room.cells.Count);
+                        cell = room.cells[ci];
                     }
                 }
-                catch (Exception)
-                {
-                }
+                catch (Exception) { }
 
-                if (cell == null)
-                {
-                    // РљСЂР°Р№РЅРёР№ СЃР»СѓС‡Р°Р№: СЃС‚Р°РІРёРј С‚РµС‚СЂР°РґСЊ СЂСЏРґРѕРј СЃ РёРіСЂРѕРєРѕРј, С‡С‚РѕР±С‹
-                    // С†РµР»СЊ С‚РѕС‡РЅРѕ РѕСЃС‚Р°РІР°Р»Р°СЃСЊ РґРѕСЃС‚РёР¶РёРјРѕР№.
-                    cell = PlayerCell(ec);
-                }
-                if (cell == null)
-                {
-                    continue;
-                }
+                if (cell == null) continue;
 
+                usedRooms.Add(room);
                 if (SpawnOneNotebook(ec, template, cell.CenterWorldPosition))
                 {
-                    used.Add(cell);
                     spawned++;
+                }
+            }
+
+            // Fallback: если не хватило комнат, доспавним в случайных клетках уровня
+            if (spawned < SecretNotebookTarget)
+            {
+                HashSet<Cell> used = new HashSet<Cell>();
+                int guard = 0;
+                int maxAttempts = SecretNotebookTarget * 16;
+                while (spawned < SecretNotebookTarget && guard < maxAttempts)
+                {
+                    guard++;
+                    Cell cell = null;
+                    try
+                    {
+                        for (int attempt = 0; attempt < 40 && cell == null; attempt++)
+                        {
+                            Cell candidate = ec.RandomCell(false, attempt >= 24, true);
+                            if (candidate != null && !used.Contains(candidate))
+                            {
+                                cell = candidate;
+                            }
+                        }
+                    }
+                    catch (Exception) { }
+
+                    if (cell == null)
+                    {
+                        cell = PlayerCell(ec);
+                    }
+                    if (cell == null) continue;
+
+                    if (SpawnOneNotebook(ec, template, cell.CenterWorldPosition))
+                    {
+                        used.Add(cell);
+                        spawned++;
+                    }
                 }
             }
 
             if (spawned < SecretNotebookTarget)
             {
-                CheatUI.Notify("F6: СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ С‚РѕР»СЊРєРѕ " + spawned + " С‚РµС‚СЂР°РґРµР№",
-                    CheatUI.Danger);
+                CheatUI.Notify("F6: Не хватило комнат для тетрадей: " + spawned + " из 19", CheatUI.Danger);
             }
         }
 

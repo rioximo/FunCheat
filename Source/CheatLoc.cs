@@ -76,6 +76,14 @@ namespace OpenCodeCheats
             d["ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS"] = "CHEATS & SETTINGS FOR BALDI'S BASICS PLUS";
             d["МОДУЛЬ АКТИВЕН"] = "MODULE ACTIVE";
             d["ПАНЕЛЬ УПРАВЛЕНИЯ // BBP"] = "CONTROL PANEL // BBP";
+            d["Скорость, здоровье, прыжок и телепорт"] = "Speed, health, jump and teleport";
+            d["Инвентарь, выбор и создание предметов"] = "Inventory, selection and item spawning";
+            d["Управление персонажами и их спавн"] = "Character control and spawning";
+            d["Освещение, карта, двери и ориентиры"] = "Lighting, map, doors and markers";
+            d["Жизни, таймер, тетради и статус уровня"] = "Lives, timer, notebooks and level status";
+            d["Случайные события и управление ими"] = "Random events and event controls";
+            d["Переходы между этажами; F6 — секретный"] = "Floor travel; F6 is the secret floor";
+            d["Язык, оформление, обновления и пресеты"] = "Language, appearance, updates and presets";
             d["+1 мин"] = "+1 min";
             d["+5 мин"] = "+5 min";
             d["+Злость"] = "+Anger";

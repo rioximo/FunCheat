@@ -43,6 +43,18 @@ namespace OpenCodeCheats
             "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Настройки"
         };
 
+        private static readonly string[] TabDescriptions = new string[]
+        {
+            "Скорость, здоровье, прыжок и телепорт",
+            "Инвентарь, выбор и создание предметов",
+            "Управление персонажами и их спавн",
+            "Освещение, карта, двери и ориентиры",
+            "Жизни, таймер, тетради и статус уровня",
+            "Случайные события и управление ими",
+            "Переходы между этажами; F6 — секретный",
+            "Язык, оформление, обновления и пресеты"
+        };
+
         // One inline icon set: 8x8 monochrome glyphs, drawn with primitives.
         private const int IcMark = 0;
         private const int IcPlayer = 1;
@@ -254,31 +266,31 @@ namespace OpenCodeCheats
             if (textFont == null) textFont = GUI.skin.font;
             if (semiboldFont == null) semiboldFont = textFont;
 
-            titleStyle = MakeLabel(15, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            brandStyle = MakeLabel(21, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            titleStyle = MakeLabel(16, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            brandStyle = MakeLabel(23, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
             Color brandHalo = CheatState.Accent;
             brandHalo.a = 0.18f;
-            brandGlowStyle = MakeLabel(21, FontStyle.Bold, brandHalo, TextAnchor.MiddleLeft, semiboldFont);
+            brandGlowStyle = MakeLabel(23, FontStyle.Bold, brandHalo, TextAnchor.MiddleLeft, semiboldFont);
             brandSubStyle = MakeLabel(12, FontStyle.Bold, CheatState.Accent, TextAnchor.MiddleLeft, textFont);
-            captionStyle = MakeLabel(10, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
-            tabStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
-            tabActiveStyle = MakeLabel(12, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            navStyle = MakeLabel(13, FontStyle.Bold, Muted, TextAnchor.MiddleLeft, textFont);
-            navActiveStyle = MakeLabel(13, FontStyle.Bold, Surface, TextAnchor.MiddleLeft, semiboldFont);
-            sectionStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            bodyStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
-            bodyWrapStyle = MakeLabel(12, FontStyle.Normal, Ink, TextAnchor.UpperLeft, textFont);
+            captionStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            tabStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            tabActiveStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            navStyle = MakeLabel(14, FontStyle.Bold, Muted, TextAnchor.MiddleLeft, textFont);
+            navActiveStyle = MakeLabel(14, FontStyle.Bold, Surface, TextAnchor.MiddleLeft, semiboldFont);
+            sectionStyle = MakeLabel(15, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            bodyStyle = MakeLabel(14, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            bodyWrapStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.UpperLeft, textFont);
             bodyWrapStyle.wordWrap = true;
-            smallStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
-            smallRightStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.MiddleRight, textFont);
-            smallCenterStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, textFont);
-            valueStyle = MakeLabel(12, FontStyle.Bold, Ink, TextAnchor.MiddleRight, semiboldFont);
-            buttonStyle = MakeLabel(12, FontStyle.Bold, Ink, TextAnchor.MiddleCenter, semiboldFont);
-            buttonAccentStyle = MakeLabel(12, FontStyle.Bold, CheatState.Accent, TextAnchor.MiddleCenter, semiboldFont);
-            buttonDangerStyle = MakeLabel(12, FontStyle.Bold, Danger, TextAnchor.MiddleCenter, semiboldFont);
-            statusStyle = MakeLabel(10, FontStyle.Bold, Muted, TextAnchor.MiddleRight, semiboldFont);
-            infoStyle = MakeLabel(12, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
-            logStyle = MakeLabel(10, FontStyle.Normal, Muted, TextAnchor.UpperLeft, textFont);
+            smallStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            smallRightStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleRight, textFont);
+            smallCenterStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, textFont);
+            valueStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleRight, semiboldFont);
+            buttonStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleCenter, semiboldFont);
+            buttonAccentStyle = MakeLabel(13, FontStyle.Bold, CheatState.Accent, TextAnchor.MiddleCenter, semiboldFont);
+            buttonDangerStyle = MakeLabel(13, FontStyle.Bold, Danger, TextAnchor.MiddleCenter, semiboldFont);
+            statusStyle = MakeLabel(11, FontStyle.Bold, Muted, TextAnchor.MiddleRight, semiboldFont);
+            infoStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            logStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.UpperLeft, textFont);
             logStyle.wordWrap = true;
 
             scrollbarStyle = GUI.skin.verticalScrollbar != null
@@ -666,20 +678,28 @@ namespace OpenCodeCheats
 
         private static void DrawContent(Rect content)
         {
-            // Вертикальный скроллбар всегда занимает место внутри ScrollView.
-            // Если строить вёрстку по полной ширине, правые кнопки оказываются под ним.
+            // Scrollbar width is reserved so row controls never slip beneath it.
+            Rect pageHeader = new Rect(content.x, content.y, content.width, 42f);
+            Fill(pageHeader, Raised);
+            Frame(pageHeader, LineSoft, 1f);
+            Icon(new Rect(pageHeader.x + 10f, pageHeader.y + 11f, 20f, 20f), TabIcon(Tab), CheatState.Accent);
+            GUI.Label(new Rect(pageHeader.x + 40f, pageHeader.y + 3f, pageHeader.width - 50f, 20f),
+                CheatLoc.T(TabNames[Tab]), sectionStyle);
+            GUI.Label(new Rect(pageHeader.x + 40f, pageHeader.y + 22f, pageHeader.width - 50f, 16f),
+                CheatLoc.T(TabDescriptions[Tab]), smallStyle);
+
+            Rect workspace = new Rect(content.x, content.y + 48f, content.width, Mathf.Max(40f, content.height - 48f));
             float scrollW = scrollbarStyle != null ? scrollbarStyle.fixedWidth : 16f;
-            cw = Mathf.Max(120f, content.width - scrollW - 2f);
+            cw = Mathf.Max(120f, workspace.width - scrollW - 2f);
             float total2 = cw - 8f;
             wideA = total2 * 0.62f;
             wideB = total2 - wideA;
-
             float total3 = cw - 16f;
             thirdA = total3 * 0.42f;
             thirdB = total3 * 0.30f;
             thirdC = total3 - thirdA - thirdB;
 
-            GUILayout.BeginArea(content);
+            GUILayout.BeginArea(workspace);
             GUIStyle oldThumb = GUI.skin.verticalScrollbarThumb;
             GUI.skin.verticalScrollbarThumb = scrollThumbStyle;
             Scrolls[Tab] = GUILayout.BeginScrollView(Scrolls[Tab], false, true,
@@ -710,7 +730,6 @@ namespace OpenCodeCheats
 
         private static void DrawPlayerTab()
         {
-            Section("ИГРОК");
             Toggle("Бессмертие (Балди)", ref CheatState.GodMode);
             Toggle("Выносливость ∞", ref CheatState.InfiniteStamina);
             Slider("Лимит выносливости", ref CheatState.StaminaMax, 50f, 1000f, "0");
@@ -778,7 +797,6 @@ namespace OpenCodeCheats
 
         private static void DrawItemsTab()
         {
-            Section("ПРЕДМЕТЫ");
             Search("Поиск", ItemSearch, 0x5EAF21, delegate(string v) { ItemSearch = v; });
             Toggle("Бесконечные", ref CheatState.InfiniteItems);
             Slider("Инвентарь", ref CheatState.InventorySize, 1f, 9f, "0");
@@ -915,7 +933,6 @@ namespace OpenCodeCheats
 
         private static void DrawWorldTab()
         {
-            Section("МИР");
             Toggle("Яркость", ref CheatState.LightEverywhere);
             if (CheatState.LightEverywhere) Slider("Свет", ref CheatState.LightIntensity, 0.2f, 8f, "0.0");
             Toggle("Без тумана", ref CheatState.NoFog);
@@ -953,7 +970,6 @@ namespace OpenCodeCheats
 
         private static void DrawGameTab()
         {
-            Section("ИГРА");
             Toggle("Жизни ∞", ref CheatState.InfiniteLives);
             Toggle("Таймер ∞", ref CheatState.NoTimeLimit);
             Toggle("YTP ∞", ref CheatState.InfiniteYtp);
@@ -1010,7 +1026,6 @@ namespace OpenCodeCheats
 
         private static void DrawEventsTab()
         {
-            Section("СОБЫТИЯ");
             Stat("Активно", CheatEvents.ActiveCount().ToString());
             Toggle("Блокировка", ref CheatState.BlockRandomEvents, null, delegate(bool v) { CheatEvents.SetBlockRandomEvents(v); });
             Toggle("Доступные", ref CheatState.EventsOnlyAvailable);
@@ -1031,7 +1046,6 @@ namespace OpenCodeCheats
 
         private static void DrawFloorsTab()
         {
-            Section("ЭТАЖИ");
             int current = CheatFloors.CurrentFloor();
             string currentText = current <= 0 ? "—" : (current == CheatFloors.SecretFloor ? "F6" : "F" + current);
             Stat("Текущий", currentText);

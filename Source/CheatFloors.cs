@@ -318,6 +318,7 @@ namespace OpenCodeCheats
                 }
                 secretScene.name = "OpenCodeCheats_Floor6";
                 secretScene.hideFlags = HideFlags.DontSave;
+                ConfigureSecretClassroomGeneration(secretScene);
                 secretScene.levelNo = template.levelNo;
                 secretScene.levelTitle = "F6";
                 secretScene.nameKey = "F6";
@@ -330,6 +331,192 @@ namespace OpenCodeCheats
                 secretScene = null;
             }
             return secretScene;
+        }
+
+        private static bool ConfigureSecretClassroomGeneration(SceneObject scene)
+        {
+            if (scene == null || scene.levelObject == null)
+            {
+                return false;
+            }
+            try
+            {
+                LevelObject configured = UnityEngine.Object.Instantiate(scene.levelObject) as LevelObject;
+                if (configured == null)
+                {
+                    return false;
+                }
+
+                List<WeightedRoomAsset> mathClassrooms = new List<WeightedRoomAsset>();
+                HashSet<RoomAsset> uniqueAssets = new HashSet<RoomAsset>();
+                RoomGroup[] originalGroups = scene.levelObject.roomGroup;
+                RoomGroup templateGroup = null;
+                List<RoomGroup> adjustedGroups = new List<RoomGroup>();
+
+                if (originalGroups != null)
+                {
+                    for (int i = 0; i < originalGroups.Length; i++)
+                    {
+                        RoomGroup source = originalGroups[i];
+                        if (source == null)
+                        {
+                            continue;
+                        }
+
+                        List<WeightedRoomAsset> remaining = new List<WeightedRoomAsset>();
+                        if (source.potentialRooms != null)
+                        {
+                            for (int j = 0; j < source.potentialRooms.Length; j++)
+                            {
+                                WeightedRoomAsset weighted = source.potentialRooms[j];
+                                RoomAsset roomAsset = weighted == null ? null : weighted.selection;
+                                if (IsMathMachineClassroom(roomAsset))
+                                {
+                                    if (uniqueAssets.Add(roomAsset))
+                                    {
+                                        mathClassrooms.Add(weighted);
+                                    }
+                                    if (templateGroup == null)
+                                    {
+                                        templateGroup = source;
+                                    }
+                                }
+                                else if (roomAsset == null || roomAsset.category != RoomCategory.Class)
+                                {
+                                    remaining.Add(weighted);
+                                }
+                            }
+                        }
+
+                        RoomGroup copy = CopyRoomGroup(source, remaining.ToArray());
+                        if (copy.potentialRooms.Length == 0)
+                        {
+                            copy.minRooms = 0;
+                            copy.maxRooms = 0;
+                        }
+                        adjustedGroups.Add(copy);
+                    }
+                }
+
+                // Some builds store classroom assets outside the regular room groups.
+                if (mathClassrooms.Count == 0)
+                {
+                    RoomAsset[] assets = Resources.FindObjectsOfTypeAll<RoomAsset>();
+                    for (int i = 0; i < assets.Length; i++)
+                    {
+                        RoomAsset asset = assets[i];
+                        if (IsMathMachineClassroom(asset) && uniqueAssets.Add(asset))
+                        {
+                            WeightedRoomAsset weighted = new WeightedRoomAsset();
+                            weighted.selection = asset;
+                            weighted.weight = 1;
+                            mathClassrooms.Add(weighted);
+                        }
+                    }
+                    if (templateGroup == null && originalGroups != null && originalGroups.Length > 0)
+                    {
+                        templateGroup = originalGroups[0];
+                    }
+                }
+
+                if (mathClassrooms.Count == 0 || templateGroup == null)
+                {
+                    Debug.LogWarning("[FunCheat] F6 has no classroom RoomAsset with MathMachine activity");
+                    return false;
+                }
+
+                RoomGroup mathGroup = CopyRoomGroup(templateGroup, mathClassrooms.ToArray());
+                mathGroup.name = "FunCheat F6 MathMachine Classrooms";
+                mathGroup.minRooms = SecretNotebookTarget;
+                mathGroup.maxRooms = SecretNotebookTarget;
+                adjustedGroups.Add(mathGroup);
+                configured.roomGroup = adjustedGroups.ToArray();
+
+                // Enlarge only this private F6 LevelObject so 19 actual classroom
+                // assets have enough space; normal floors keep their original data.
+                configured.minSize = new IntVector2(Mathf.Max(configured.minSize.x, 48),
+                    Mathf.Max(configured.minSize.z, 48));
+                configured.maxSize = new IntVector2(Mathf.Max(configured.maxSize.x, 64),
+                    Mathf.Max(configured.maxSize.z, 64));
+                configured.minPlots = Mathf.Max(configured.minPlots, 4);
+                configured.maxPlots = Mathf.Max(configured.maxPlots, configured.minPlots);
+                configured.potentialSpecialRooms = WithoutClassRooms(configured.potentialSpecialRooms);
+                configured.potentialPrePlotSpecialHalls = WithoutClassRooms(configured.potentialPrePlotSpecialHalls);
+                configured.potentialPostPlotSpecialHalls = WithoutClassRooms(configured.potentialPostPlotSpecialHalls);
+                configured.forcedNpcs = new NPC[0];
+
+                // No NPC room placements: the F6 room count comes only from the
+                // dedicated classroom room group above.
+                if (scene.potentialNPCs == null)
+                {
+                    scene.potentialNPCs = new List<WeightedNPC>();
+                }
+                else
+                {
+                    scene.potentialNPCs.Clear();
+                }
+                scene.forcedNpcs = new NPC[0];
+                scene.additionalNPCs = 0;
+                scene.levelObject = configured;
+                scene.randomizedLevelObject = new WeightedLevelObject[1];
+                scene.randomizedLevelObject[0] = new WeightedLevelObject();
+                scene.randomizedLevelObject[0].selection = configured;
+                scene.randomizedLevelObject[0].weight = 1;
+                scene.previousLevels = new SceneObject[0];
+
+                Debug.Log("[FunCheat] F6 generation set to exactly 19 MathMachine classrooms; templates=" +
+                    mathClassrooms.Count);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[FunCheat] F6 classroom generation setup failed: " + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool IsMathMachineClassroom(RoomAsset room)
+        {
+            return room != null && room.category == RoomCategory.Class && room.type == RoomType.Room &&
+                   room.hasActivity && room.activity != null && room.activity.prefab is MathMachine;
+        }
+
+        private static RoomGroup CopyRoomGroup(RoomGroup source, WeightedRoomAsset[] rooms)
+        {
+            RoomGroup copy = new RoomGroup();
+            copy.name = source.name;
+            copy.potentialRooms = rooms;
+            copy.wallTexture = source.wallTexture;
+            copy.floorTexture = source.floorTexture;
+            copy.ceilingTexture = source.ceilingTexture;
+            copy.light = source.light;
+            copy.stickToHallChance = source.stickToHallChance;
+            copy.centerWeightMultiplier = source.centerWeightMultiplier;
+            copy.dijkstraWeightValueMultiplier = source.dijkstraWeightValueMultiplier;
+            copy.dijkstraWeightPower = source.dijkstraWeightPower;
+            copy.minRooms = source.minRooms;
+            copy.maxRooms = source.maxRooms;
+            copy.overridePositionWeighting = source.overridePositionWeighting;
+            return copy;
+        }
+
+        private static WeightedRoomAsset[] WithoutClassRooms(WeightedRoomAsset[] rooms)
+        {
+            if (rooms == null || rooms.Length == 0)
+            {
+                return new WeightedRoomAsset[0];
+            }
+            List<WeightedRoomAsset> kept = new List<WeightedRoomAsset>();
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                WeightedRoomAsset weighted = rooms[i];
+                if (weighted == null || weighted.selection == null ||
+                    weighted.selection.category != RoomCategory.Class)
+                {
+                    kept.Add(weighted);
+                }
+            }
+            return kept.ToArray();
         }
 
         public static void GoToFloor(int floor)
@@ -1250,7 +1437,6 @@ namespace OpenCodeCheats
 
             List<MathMachine> existingMachines = new List<MathMachine>();
             List<RoomController> classRooms = new List<RoomController>();
-            List<RoomController> otherRooms = new List<RoomController>();
             FieldInfo nullRoomField = Compat.ResolveField(typeof(EnvironmentController), "nullRoom",
                 BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -1263,10 +1449,7 @@ namespace OpenCodeCheats
                         RoomController room = ec.rooms[i];
                         if (room == null || room == ec.mainHall || room.cells == null || room.cells.Count < 4 ||
                             room.objectObject == null || room.type != RoomType.Room ||
-                            room.category == RoomCategory.Hall || room.category == RoomCategory.Null ||
-                            room.category == RoomCategory.Special || room.category == RoomCategory.Office ||
-                            room.category == RoomCategory.Faculty || room.category == RoomCategory.Store ||
-                            room.category == RoomCategory.EventSpawner || room.category == RoomCategory.FieldTrip)
+                            room.category != RoomCategory.Class)
                         {
                             continue;
                         }
@@ -1285,15 +1468,8 @@ namespace OpenCodeCheats
                             }
                             continue;
                         }
-                        // On F6 regular rooms may replace non-math activities with MathMachine.
-                        if (room.category == RoomCategory.Class)
-                        {
-                            classRooms.Add(room);
-                        }
-                        else
-                        {
-                            otherRooms.Add(room);
-                        }
+                        // Only actual classroom-category rooms are eligible for F6 machines.
+                        classRooms.Add(room);
                     }
                 }
             }
@@ -1303,7 +1479,6 @@ namespace OpenCodeCheats
             }
 
             ShuffleRooms(classRooms);
-            ShuffleRooms(otherRooms);
 
             int spawned = 0;
             for (int i = 0; i < existingMachines.Count; i++)
@@ -1345,12 +1520,9 @@ namespace OpenCodeCheats
                 spawned++;
             }
 
-            List<RoomController> roomOrder = new List<RoomController>();
-            roomOrder.AddRange(classRooms);
-            roomOrder.AddRange(otherRooms);
-            for (int i = 0; i < roomOrder.Count && spawned < SecretNotebookTarget; i++)
+            for (int i = 0; i < classRooms.Count && spawned < SecretNotebookTarget; i++)
             {
-                RoomController room = roomOrder[i];
+                RoomController room = classRooms[i];
                 Cell cell = FindActivityCell(room);
                 if (cell == null)
                 {

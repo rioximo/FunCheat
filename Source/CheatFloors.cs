@@ -881,7 +881,7 @@ namespace OpenCodeCheats
             BuildCorruption(ec);
             StartMusic();
 
-            CheatUI.Notify("F6: Сломанная школа. Соберите 19 тетрадей.", CheatUI.Danger);
+            CheatUI.Notify("F6: решите задания в 19 Math Machine и соберите тетради.", CheatUI.Danger);
         }
 
         private static void MaintainSecretFloor()
@@ -954,6 +954,7 @@ namespace OpenCodeCheats
                 catch (Exception)
                 {
                 }
+                secretFound = CountSecretMathNotebooks();
                 SetManagerInt("foundNotebooks", secretFound);
                 SetManagerBool("allNotebooksFound", secretFound >= SecretNotebookTarget);
                 UpdateHud(secretFound, SecretNotebookTarget);
@@ -1148,7 +1149,7 @@ namespace OpenCodeCheats
             for (int i = 0; i < ec.notebooks.Count; i++)
             {
                 Notebook nb = ec.notebooks[i];
-                if (nb == null)
+                if (nb == null || notebookObjects.Contains(nb.gameObject))
                 {
                     continue;
                 }
@@ -1231,129 +1232,454 @@ namespace OpenCodeCheats
 
         private static void SpawnSecretNotebooks(EnvironmentController ec)
         {
-            Notebook template = FindNotebookTemplate(ec);
-            if (template == null)
+            Notebook notebookTemplate = FindNotebookTemplate(ec);
+            MathMachine machineTemplate = FindMathMachineTemplate(ec);
+            if (ec == null || notebookTemplate == null || machineTemplate == null)
             {
-                CheatUI.Notify("F6: НЕТ ТЕМПЛЕЙТА ТЕТРАДИ", CheatUI.Danger);
+                CheatUI.Notify("F6: не найдена модель Math Machine или тетради", CheatUI.Danger);
                 return;
             }
 
-            // Собираем все комнаты кроме служебных (холл с лифтом, null-комната)
-            List<RoomController> allRooms = new List<RoomController>();
+            FieldInfo roomActivityField = Compat.ResolveField(typeof(RoomController), "activity",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (roomActivityField == null)
+            {
+                CheatUI.Notify("F6: не найдено поле активности комнаты", CheatUI.Danger);
+                return;
+            }
+
+            List<MathMachine> existingMachines = new List<MathMachine>();
+            List<RoomController> classRooms = new List<RoomController>();
+            List<RoomController> otherRooms = new List<RoomController>();
+            FieldInfo nullRoomField = Compat.ResolveField(typeof(EnvironmentController), "nullRoom",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
             try
             {
-                if (ec != null && ec.rooms != null)
+                if (ec.rooms != null)
                 {
-                    foreach (RoomController rc in ec.rooms)
+                    for (int i = 0; i < ec.rooms.Count; i++)
                     {
-                        if (rc == null) continue;
-                        if (rc == ec.mainHall) continue; // холл с лифтом
-                        if (rc.cells == null || rc.cells.Count == 0) continue;
-                        // Пропускаем nullRoom (приватное поле, проверяем через рефлексию)
-                        try
+                        RoomController room = ec.rooms[i];
+                        if (room == null || room == ec.mainHall || room.cells == null || room.cells.Count < 4 ||
+                            room.objectObject == null || room.type != RoomType.Room ||
+                            room.category == RoomCategory.Hall || room.category == RoomCategory.Null ||
+                            room.category == RoomCategory.Special || room.category == RoomCategory.Office ||
+                            room.category == RoomCategory.Faculty || room.category == RoomCategory.Store ||
+                            room.category == RoomCategory.EventSpawner || room.category == RoomCategory.FieldTrip)
                         {
-                            FieldInfo nullRoomField = Compat.ResolveField(typeof(EnvironmentController), "nullRoom",
-                                BindingFlags.Instance | BindingFlags.NonPublic);
-                            if (nullRoomField != null)
-                            {
-                                object nr = nullRoomField.GetValue(ec);
-                                if (nr != null && nr == rc) continue;
-                            }
+                            continue;
                         }
-                        catch (Exception) { }
-                        allRooms.Add(rc);
+                        if (nullRoomField != null && nullRoomField.GetValue(ec) == room)
+                        {
+                            continue;
+                        }
+
+                        Activity existing = roomActivityField.GetValue(room) as Activity;
+                        MathMachine existingMachine = existing as MathMachine;
+                        if (existingMachine != null)
+                        {
+                            if (!existingMachines.Contains(existingMachine))
+                            {
+                                existingMachines.Add(existingMachine);
+                            }
+                            continue;
+                        }
+                        // On F6 regular rooms may replace non-math activities with MathMachine.
+                        if (room.category == RoomCategory.Class)
+                        {
+                            classRooms.Add(room);
+                        }
+                        else
+                        {
+                            otherRooms.Add(room);
+                        }
                     }
                 }
             }
-            catch (Exception) { }
-
-            // Перемешиваем комнаты (Fisher-Yates) для рандомного выбора
-            try
+            catch (Exception ex)
             {
-                for (int i = allRooms.Count - 1; i > 0; i--)
-                {
-                    int j = UnityEngine.Random.Range(0, i + 1);
-                    RoomController tmp = allRooms[i];
-                    allRooms[i] = allRooms[j];
-                    allRooms[j] = tmp;
-                }
+                Debug.LogWarning("[FunCheat] F6 room scan failed: " + ex.Message);
             }
-            catch (Exception) { }
 
-            HashSet<RoomController> usedRooms = new HashSet<RoomController>();
+            ShuffleRooms(classRooms);
+            ShuffleRooms(otherRooms);
+
             int spawned = 0;
-            int roomIdx = 0;
-
-            // Спавним по одной тетради в 19 разных комнатах
-            while (spawned < SecretNotebookTarget && roomIdx < allRooms.Count)
+            for (int i = 0; i < existingMachines.Count; i++)
             {
-                RoomController room = allRooms[roomIdx];
-                roomIdx++;
-                if (room == null || usedRooms.Contains(room)) continue;
+                MathMachine machine = existingMachines[i];
+                if (machine == null || machine.room == null)
+                {
+                    continue;
+                }
+                if (spawned >= SecretNotebookTarget)
+                {
+                    machine.gameObject.SetActive(false);
+                    if (ec.activities != null)
+                    {
+                        ec.activities.Remove(machine);
+                    }
+                    continue;
+                }
 
-                Cell cell = null;
+                Notebook book = ActivityNotebook(machine);
+                if (book == null)
+                {
+                    book = CreateMathNotebook(ec, machine.room, notebookTemplate, machine.transform.position);
+                }
+                if (book == null)
+                {
+                    continue;
+                }
+                PrepareMathNotebook(ec, machine, book);
                 try
                 {
-                    // Пытаемся взять безопасную клетку из комнаты
-                    cell = room.RandomEntitySafeCellNoGarbage();
-                    if (cell == null && room.cells != null && room.cells.Count > 0)
-                    {
-                        int ci = UnityEngine.Random.Range(0, room.cells.Count);
-                        cell = room.cells[ci];
-                    }
+                    machine.ReInit();
+                    book.Hide(true);
                 }
-                catch (Exception) { }
-
-                if (cell == null) continue;
-
-                usedRooms.Add(room);
-                if (SpawnOneNotebook(ec, template, cell.CenterWorldPosition))
+                catch (Exception ex)
                 {
-                    spawned++;
+                    Debug.LogWarning("[FunCheat] F6 existing MathMachine reset failed: " + ex.Message);
                 }
+                spawned++;
             }
 
-            // Fallback: если не хватило комнат, доспавним в случайных клетках уровня
-            if (spawned < SecretNotebookTarget)
+            List<RoomController> roomOrder = new List<RoomController>();
+            roomOrder.AddRange(classRooms);
+            roomOrder.AddRange(otherRooms);
+            for (int i = 0; i < roomOrder.Count && spawned < SecretNotebookTarget; i++)
             {
-                HashSet<Cell> used = new HashSet<Cell>();
-                int guard = 0;
-                int maxAttempts = SecretNotebookTarget * 16;
-                while (spawned < SecretNotebookTarget && guard < maxAttempts)
+                RoomController room = roomOrder[i];
+                Cell cell = FindActivityCell(room);
+                if (cell == null)
                 {
-                    guard++;
-                    Cell cell = null;
-                    try
+                    continue;
+                }
+
+                try
+                {
+                    Activity oldActivity = roomActivityField.GetValue(room) as Activity;
+                    if (oldActivity != null)
                     {
-                        for (int attempt = 0; attempt < 40 && cell == null; attempt++)
+                        oldActivity.gameObject.SetActive(false);
+                        if (ec.activities != null)
                         {
-                            Cell candidate = ec.RandomCell(false, attempt >= 24, true);
-                            if (candidate != null && !used.Contains(candidate))
-                            {
-                                cell = candidate;
-                            }
+                            ec.activities.Remove(oldActivity);
                         }
                     }
-                    catch (Exception) { }
+                }
+                catch (Exception)
+                {
+                }
 
-                    if (cell == null)
+                GameObject machineObject = null;
+                try
+                {
+                    machineObject = UnityEngine.Object.Instantiate(machineTemplate.gameObject,
+                        room.objectObject.transform) as GameObject;
+                    if (machineObject == null)
                     {
-                        cell = PlayerCell(ec);
+                        continue;
                     }
-                    if (cell == null) continue;
+                    machineObject.SetActive(false);
+                    machineObject.name = "OpenCodeCheats_F6_MathMachine";
+                    MathMachine machine = machineObject.GetComponent<MathMachine>();
+                    if (machine == null)
+                    {
+                        SafeDestroy(machineObject);
+                        continue;
+                    }
 
-                    if (SpawnOneNotebook(ec, template, cell.CenterWorldPosition))
+                    machine.room = room;
+                    machineObject.transform.position = cell.FloorWorldPosition;
+                    machineObject.transform.rotation = machineTemplate.transform.rotation;
+                    machineObject.transform.SetParent(room.objectObject.transform, true);
+                    ResetClonedMathMachine(machine);
+
+                    Notebook book = CreateMathNotebook(ec, room, notebookTemplate,
+                        machineObject.transform.position);
+                    if (book == null)
                     {
-                        used.Add(cell);
-                        spawned++;
+                        SafeDestroy(machineObject);
+                        continue;
                     }
+
+                    machine.SetNotebook(book);
+                    ResetActivityBonusMode(machine);
+                    room.ApplyActivity(machine);
+                    ec.AddActivity(machine);
+                    machineObject.SetActive(true);
+                    spawnedObjects.Add(machineObject);
+                    spawned++;
+                }
+                catch (Exception ex)
+                {
+                    SafeDestroy(machineObject);
+                    Debug.LogWarning("[FunCheat] F6 MathMachine spawn failed: " + ex.Message);
                 }
             }
 
             if (spawned < SecretNotebookTarget)
             {
-                CheatUI.Notify("F6: Не хватило комнат для тетрадей: " + spawned + " из 19", CheatUI.Danger);
+                CheatUI.Notify("F6: создано комнат с Math Machine: " + spawned + " из 19", CheatUI.Danger);
+                Debug.LogWarning("[FunCheat] F6 spawned " + spawned + "/19 math-machine rooms");
             }
+            else
+            {
+                Debug.Log("[FunCheat] F6 ready: 19 MathMachine rooms with notebooks");
+            }
+        }
+
+        private static MathMachine FindMathMachineTemplate(EnvironmentController ec)
+        {
+            try
+            {
+                if (ec != null && ec.activities != null)
+                {
+                    for (int i = 0; i < ec.activities.Count; i++)
+                    {
+                        MathMachine machine = ec.activities[i] as MathMachine;
+                        if (machine != null && machine.gameObject != null)
+                        {
+                            return machine;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                MathMachine[] all = Resources.FindObjectsOfTypeAll<MathMachine>();
+                MathMachine fallback = null;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    MathMachine machine = all[i];
+                    if (machine == null || machine.gameObject == null)
+                    {
+                        continue;
+                    }
+                    if (!machine.gameObject.scene.IsValid())
+                    {
+                        return machine;
+                    }
+                    if (fallback == null)
+                    {
+                        fallback = machine;
+                    }
+                }
+                return fallback;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static void ShuffleRooms(List<RoomController> rooms)
+        {
+            for (int i = rooms.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                RoomController swap = rooms[i];
+                rooms[i] = rooms[j];
+                rooms[j] = swap;
+            }
+        }
+
+        private static Cell FindActivityCell(RoomController room)
+        {
+            if (room == null)
+            {
+                return null;
+            }
+            try
+            {
+                Cell cell = room.RandomEntitySafeCellNoGarbage();
+                if (cell != null)
+                {
+                    return cell;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            if (room.cells != null && room.cells.Count > 0)
+            {
+                return room.cells[room.cells.Count / 2];
+            }
+            return null;
+        }
+
+        private static Notebook ActivityNotebook(Activity activity)
+        {
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(Activity), "notebook",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return field == null ? null : field.GetValue(activity) as Notebook;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Notebook CreateMathNotebook(EnvironmentController ec, RoomController room,
+            Notebook template, Vector3 machinePosition)
+        {
+            if (ec == null || room == null || room.objectObject == null || template == null)
+            {
+                return null;
+            }
+            try
+            {
+                Notebook book = UnityEngine.Object.Instantiate(template, room.objectObject.transform);
+                if (book == null)
+                {
+                    return null;
+                }
+                book.gameObject.name = "OpenCodeCheats_F6_MathNotebook";
+                book.transform.SetParent(room.objectObject.transform, true);
+                book.transform.position = new Vector3(machinePosition.x, 5f, machinePosition.z);
+                book.transform.rotation = template.transform.rotation;
+                book.gameObject.SetActive(false);
+                book.icon = null;
+                ResetNotebookCollected(book);
+                book.Hide(true);
+                RegisterMathNotebook(ec, book);
+                return book;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[FunCheat] F6 notebook creation failed: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static void PrepareMathNotebook(EnvironmentController ec, MathMachine machine, Notebook book)
+        {
+            if (ec == null || machine == null || book == null)
+            {
+                return;
+            }
+            machine.SetNotebook(book);
+            ResetActivityBonusMode(machine);
+            book.transform.position = new Vector3(machine.transform.position.x, 5f, machine.transform.position.z);
+            book.gameObject.SetActive(false);
+            ResetNotebookCollected(book);
+            book.Hide(true);
+            RegisterMathNotebook(ec, book);
+        }
+
+        private static void RegisterMathNotebook(EnvironmentController ec, Notebook book)
+        {
+            if (ec == null || book == null)
+            {
+                return;
+            }
+            try
+            {
+                if (ec.notebooks != null && !ec.notebooks.Contains(book))
+                {
+                    ec.AddNotebook(book);
+                }
+                if (ec.map != null && book.icon == null && book.iconPre != null)
+                {
+                    book.icon = ec.map.AddIcon(book.iconPre, book.transform, Color.white);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            if (!notebookObjects.Contains(book.gameObject))
+            {
+                notebookObjects.Add(book.gameObject);
+            }
+        }
+
+        private static void ResetActivityBonusMode(Activity activity)
+        {
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(Activity), "bonusMode",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (field != null)
+                {
+                    field.SetValue(activity, false);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void ResetNotebookCollected(Notebook book)
+        {
+            try
+            {
+                FieldInfo field = Compat.ResolveField(typeof(Notebook), "<collected>k__BackingField",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (field != null)
+                {
+                    field.SetValue(book, false);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void ResetClonedMathMachine(MathMachine machine)
+        {
+            if (machine == null)
+            {
+                return;
+            }
+            try
+            {
+                if (machine.currentNumbers != null)
+                {
+                    machine.currentNumbers.Clear();
+                }
+                FieldInfo popping = Compat.ResolveField(typeof(MathMachine), "poppingBalloons",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (popping != null)
+                {
+                    popping.SetValue(machine, false);
+                }
+                FieldInfo popper = Compat.ResolveField(typeof(MathMachine), "balloonPopper",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (popper != null)
+                {
+                    popper.SetValue(machine, null);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static int CountSecretMathNotebooks()
+        {
+            int count = 0;
+            for (int i = 0; i < notebookObjects.Count; i++)
+            {
+                GameObject go = notebookObjects[i];
+                if (go == null)
+                {
+                    continue;
+                }
+                Notebook book = go.GetComponent<Notebook>();
+                if (book != null && book.collected)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private static Notebook FindNotebookTemplate(EnvironmentController ec)

@@ -1064,7 +1064,7 @@ namespace OpenCodeCheats
             }
             else
             {
-                Small("F6: пустая сломанная школа, 19 тетрадей; включён только Floor6Music.wav.");
+                Small("F6: 19 комнат с Math Machine и шарами. Реши задания — появятся тетради. Играет только Floor6Music.wav.");
             }
         }
 

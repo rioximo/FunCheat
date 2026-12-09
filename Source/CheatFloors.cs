@@ -703,7 +703,7 @@ namespace OpenCodeCheats
                     HideHappyBaldi();
                     try
                     {
-                        ec.SetAllLights(true);
+                        ec.SetAllLights(false);
                     }
                     catch (Exception)
                     {

@@ -474,8 +474,11 @@ namespace OpenCodeCheats
             d["СЕКРЕТНЫЙ ЭТАЖ"] = "SECRET FLOOR";
             d["Переход работает через лифт: игрок окажется в кабине нужного этажа."] = "Travel uses the elevator: you will appear in the cabin on the chosen floor.";
             d["Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится."] = "Sixth floor: an empty broken school, 19 notebooks, nobody chases you.";
-            d["F6: 19 комнат с Math Machine и шарами. Реши задания — появятся тетради. Играет только Floor6Music.wav."] = "F6: 19 Math Machine rooms with balloons. Solve the problems to reveal the notebooks. Only Floor6Music.wav plays.";
+            d["F6: ровно 19 настоящих классов, по одной Math Machine в каждом. Реши задания — появятся тетради."] = "F6: exactly 19 actual classrooms, one Math Machine in each. Solve the problems to reveal the notebooks.";
             d["F6: решите задания в 19 Math Machine и соберите тетради."] = "F6: solve the problems in 19 Math Machines and collect the notebooks.";
+            d["Кабинетов"] = "Classrooms";
+            d["Math Machine"] = "Math Machines";
+            d["Тетрадей"] = "Notebooks";
             d["Секретный этаж покинут"] = "Left the secret floor";
             d["F6: сломанная школа. Соберите 19 тетрадей."] = "F6: broken school. Collect 19 notebooks.";
             d["Все 19 тетрадей собраны!"] = "All 19 notebooks collected!";

@@ -45,6 +45,8 @@ namespace OpenCodeCheats
         private static EnvironmentController secretEc;
         private static BaseGameManager secretManager;
         private static int secretFound;
+        private static int secretMachineRoomCount;
+        private static int secretMathMachineCount;
         private static AudioSource musicSource;
         private static AudioClip musicClip;
 
@@ -71,6 +73,16 @@ namespace OpenCodeCheats
         public static int SecretTarget
         {
             get { return SecretNotebookTarget; }
+        }
+
+        public static int SecretMachineRoomCount
+        {
+            get { return secretMachineRoomCount; }
+        }
+
+        public static int SecretMathMachineCount
+        {
+            get { return secretMathMachineCount; }
         }
 
         // РџРѕРєР° РёРіСЂР° РіСЂСѓР·РёС‚ СЃРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ (РёР»Рё РёРіСЂРѕРє СѓР¶Рµ РЅР° РЅС‘Рј),
@@ -441,8 +453,23 @@ namespace OpenCodeCheats
                 configured.minPlots = Mathf.Max(configured.minPlots, 4);
                 configured.maxPlots = Mathf.Max(configured.maxPlots, configured.minPlots);
                 configured.potentialSpecialRooms = WithoutClassRooms(configured.potentialSpecialRooms);
+                if (configured.potentialSpecialRooms.Length == 0)
+                {
+                    configured.minSpecialRooms = 0;
+                    configured.maxSpecialRooms = 0;
+                }
                 configured.potentialPrePlotSpecialHalls = WithoutClassRooms(configured.potentialPrePlotSpecialHalls);
+                if (configured.potentialPrePlotSpecialHalls.Length == 0)
+                {
+                    configured.minPrePlotSpecialHalls = 0;
+                    configured.maxPrePlotSpecialHalls = 0;
+                }
                 configured.potentialPostPlotSpecialHalls = WithoutClassRooms(configured.potentialPostPlotSpecialHalls);
+                if (configured.potentialPostPlotSpecialHalls.Length == 0)
+                {
+                    configured.minPostPlotSpecialHalls = 0;
+                    configured.maxPostPlotSpecialHalls = 0;
+                }
                 configured.forcedNpcs = new NPC[0];
 
                 // No NPC room placements: the F6 room count comes only from the
@@ -1009,6 +1036,8 @@ namespace OpenCodeCheats
             secretManager = manager;
             secretEc = ec;
             secretFound = 0;
+            secretMachineRoomCount = 0;
+            secretMathMachineCount = 0;
 
             try
             {
@@ -1161,6 +1190,8 @@ namespace OpenCodeCheats
             secretManager = null;
             secretEc = null;
             secretFound = 0;
+            secretMachineRoomCount = 0;
+            secretMathMachineCount = 0;
 
             StopMusic();
 
@@ -1481,15 +1512,26 @@ namespace OpenCodeCheats
             ShuffleRooms(classRooms);
 
             int spawned = 0;
+            HashSet<RoomController> machineRooms = new HashSet<RoomController>();
             for (int i = 0; i < existingMachines.Count; i++)
             {
                 MathMachine machine = existingMachines[i];
-                if (machine == null || machine.room == null)
+                if (machine == null || machine.room == null || machine.room.category != RoomCategory.Class)
                 {
+                    continue;
+                }
+                if (!machineRooms.Add(machine.room))
+                {
+                    machine.gameObject.SetActive(false);
+                    if (ec.activities != null)
+                    {
+                        ec.activities.Remove(machine);
+                    }
                     continue;
                 }
                 if (spawned >= SecretNotebookTarget)
                 {
+                    machineRooms.Remove(machine.room);
                     machine.gameObject.SetActive(false);
                     if (ec.activities != null)
                     {
@@ -1505,29 +1547,46 @@ namespace OpenCodeCheats
                 }
                 if (book == null)
                 {
+                    machineRooms.Remove(machine.room);
+                    machine.gameObject.SetActive(false);
+                    if (ec.activities != null)
+                    {
+                        ec.activities.Remove(machine);
+                    }
                     continue;
                 }
                 PrepareMathNotebook(ec, machine, book);
+                bool reset = false;
                 try
                 {
                     machine.ReInit();
                     book.Hide(true);
+                    reset = true;
                 }
                 catch (Exception ex)
                 {
                     Debug.LogWarning("[FunCheat] F6 existing MathMachine reset failed: " + ex.Message);
                 }
-                spawned++;
+                if (reset)
+                {
+                    spawned++;
+                }
+                else
+                {
+                    machineRooms.Remove(machine.room);
+                    machine.gameObject.SetActive(false);
+                }
             }
 
             for (int i = 0; i < classRooms.Count && spawned < SecretNotebookTarget; i++)
             {
                 RoomController room = classRooms[i];
                 Cell cell = FindActivityCell(room);
-                if (cell == null)
+                if (cell == null || machineRooms.Contains(room))
                 {
                     continue;
                 }
+                machineRooms.Add(room);
 
                 try
                 {
@@ -1552,6 +1611,7 @@ namespace OpenCodeCheats
                         room.objectObject.transform) as GameObject;
                     if (machineObject == null)
                     {
+                        machineRooms.Remove(room);
                         continue;
                     }
                     machineObject.SetActive(false);
@@ -1559,6 +1619,7 @@ namespace OpenCodeCheats
                     MathMachine machine = machineObject.GetComponent<MathMachine>();
                     if (machine == null)
                     {
+                        machineRooms.Remove(room);
                         SafeDestroy(machineObject);
                         continue;
                     }
@@ -1573,6 +1634,7 @@ namespace OpenCodeCheats
                         machineObject.transform.position);
                     if (book == null)
                     {
+                        machineRooms.Remove(room);
                         SafeDestroy(machineObject);
                         continue;
                     }
@@ -1587,19 +1649,23 @@ namespace OpenCodeCheats
                 }
                 catch (Exception ex)
                 {
+                    machineRooms.Remove(room);
                     SafeDestroy(machineObject);
                     Debug.LogWarning("[FunCheat] F6 MathMachine spawn failed: " + ex.Message);
                 }
             }
 
-            if (spawned < SecretNotebookTarget)
+            int classroomCount = machineRooms.Count;
+            secretMachineRoomCount = classroomCount;
+            secretMathMachineCount = spawned;
+            if (spawned != SecretNotebookTarget || classroomCount != SecretNotebookTarget)
             {
-                CheatUI.Notify("F6: создано комнат с Math Machine: " + spawned + " из 19", CheatUI.Danger);
-                Debug.LogWarning("[FunCheat] F6 spawned " + spawned + "/19 math-machine rooms");
+                CheatUI.Notify("F6: кабинетов " + classroomCount + "/19, Math Machine " + spawned + "/19", CheatUI.Danger);
+                Debug.LogWarning("[FunCheat] F6 classroom/machine count: " + classroomCount + "/19, machines=" + spawned + "/19");
             }
             else
             {
-                Debug.Log("[FunCheat] F6 ready: 19 MathMachine rooms with notebooks");
+                Debug.Log("[FunCheat] F6 ready: classrooms=19, MathMachines=19");
             }
         }
 

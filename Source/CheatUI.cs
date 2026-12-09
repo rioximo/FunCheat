@@ -1072,13 +1072,14 @@ namespace OpenCodeCheats
             Section("СЕКРЕТНЫЙ ЭТАЖ");
             if (CheatFloors.SecretActive)
             {
-                Stat("Статус", "активен");
-                Stat("Собрано", CheatFloors.SecretFound.ToString() + " / " + CheatFloors.SecretTarget.ToString());
+                Stat("Кабинетов", CheatFloors.SecretMachineRoomCount.ToString() + " / 19");
+                Stat("Math Machine", CheatFloors.SecretMathMachineCount.ToString() + " / 19");
+                Stat("Тетрадей", CheatFloors.SecretFound.ToString() + " / " + CheatFloors.SecretTarget.ToString());
                 Stat("Музыка", "Floor6Music.wav");
             }
             else
             {
-                Small("F6: 19 комнат с Math Machine и шарами. Реши задания — появятся тетради. Играет только Floor6Music.wav.");
+                Small("F6: ровно 19 настоящих классов, по одной Math Machine в каждом. Реши задания — появятся тетради.");
             }
         }
 

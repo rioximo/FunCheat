@@ -789,10 +789,9 @@ namespace OpenCodeCheats
 
             SpawnSecretNotebooks(ec);
             BuildCorruption(ec);
-            // StartMusic() Р±РѕР»СЊС€Рµ РЅРµ РІС‹Р·С‹РІР°РµРј Р·РґРµСЃСЊ вЂ” РјРµР»РѕРґРёСЏ РЅРµ РёРіСЂР°РµС‚ РїСЂРё РІС…РѕРґРµ.
-            // РРіСЂРѕРІР°СЏ РјСѓР·С‹РєР° (РµСЃР»Рё РµСЃС‚СЊ) Р±Р»РѕРєРёСЂСѓРµС‚СЃСЏ С‚Р°Р№РјРёРЅРіРѕРј РЅРёР¶Рµ.
+            StartMusic();
 
-            CheatUI.Notify("F6: СЃР»РѕРјР°РЅРЅР°СЏ С€РєРѕР»Р°. РЎРѕР±РµСЂРёС‚Рµ 19 С‚РµС‚СЂР°РґРµР№.", CheatUI.Danger);
+            CheatUI.Notify("F6: Сломанная школа. Соберите 19 тетрадей.", CheatUI.Danger);
         }
 
         private static void MaintainSecretFloor()
@@ -1923,9 +1922,12 @@ namespace OpenCodeCheats
             catch (Exception)
             {
                 return null;
+            }
+        }
+
 // --------------------------------------------------------------------- audio
 
-        // Music disabled - no Floor6Music playback
+        private static void StartMusic()
         {
             if (musicSource != null)
             {
@@ -1953,13 +1955,13 @@ namespace OpenCodeCheats
                 musicSource.priority = 0;
                 musicSource.ignoreListenerPause = true;
                 musicSource.Play();
-            catch (Exception)
+            }
             catch (Exception)
             {
                 musicSource = null;
+            }
+        }
 
-
-        private static void StopMusic()
         private static void StopMusic()
         {
             if (musicSource == null)
@@ -1982,6 +1984,7 @@ namespace OpenCodeCheats
             }
             musicSource = null;
         }
+
 
         private static AudioClip LoadMusicClip()
         {

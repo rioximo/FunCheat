@@ -760,7 +760,7 @@ namespace OpenCodeCheats
 
             try
             {
-                ec.SetAllLights(true);
+                ec.SetAllLights(false);
             }
             catch (Exception)
             {
@@ -789,7 +789,8 @@ namespace OpenCodeCheats
 
             SpawnSecretNotebooks(ec);
             BuildCorruption(ec);
-            StartMusic();
+            // StartMusic() больше не вызываем здесь — мелодия не играет при входе.
+            // Игровая музыка (если есть) блокируется таймингом ниже.
 
             CheatUI.Notify("F6: сломанная школа. Соберите 19 тетрадей.", CheatUI.Danger);
         }
@@ -829,7 +830,7 @@ namespace OpenCodeCheats
                 maintainTimer = now;
                 try
                 {
-                    secretEc.SetAllLights(true);
+                    secretEc.SetAllLights(false);
                 }
                 catch (Exception)
                 {

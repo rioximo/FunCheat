@@ -447,7 +447,7 @@ namespace OpenCodeCheats
             blockSnapshot = CheatState.BlockRandomEvents;
             CheatState.BlockRandomEvents = true;
 
-            StartMusic();
+            // Do not start the separate Null Style music: only Floor6Music.wav is allowed.
             CheatUI.Notify("NULL STYLE: ждём Baldi TV...", CheatUI.Warning);
         }
 

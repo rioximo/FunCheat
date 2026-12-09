@@ -122,6 +122,9 @@ namespace OpenCodeCheats
             try
             {
                 CheatFloors.LateUpdate();
+                // Страхуемся от музыкальных источников игры, которые могли
+                // быть запущены напрямую, минуя вызовы PlayMidi.
+                CheatFloors.SilenceVanillaMusic();
             }
             catch (Exception)
             {

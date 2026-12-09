@@ -73,11 +73,15 @@ namespace OpenCodeCheats
             d[" сохранена"] = " saved";
             d[", но ссылка не доверена"] = ", but link not trusted";
             d["// МЕНЮ ЧИТОВ  v"] = "// CHEAT MENU  v";
+            d["ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS"] = "CHEATS & SETTINGS FOR BALDI'S BASICS PLUS";
+            d["МОДУЛЬ АКТИВЕН"] = "MODULE ACTIVE";
+            d["ПАНЕЛЬ УПРАВЛЕНИЯ // BBP"] = "CONTROL PANEL // BBP";
             d["+1 мин"] = "+1 min";
             d["+5 мин"] = "+5 min";
             d["+Злость"] = "+Anger";
             d["> ожидание команд"] = "> awaiting commands";
             d["> терминал инициализирован"] = "> terminal initialized";
+            d["> FunCheat готов к работе"] = "> FunCheat is ready";
             d["1-й Приз"] = "1st Prize";
             d["Baldi злее"] = "Baldi angrier";
             d["Baldi не найден"] = "Baldi not found";
@@ -200,6 +204,7 @@ namespace OpenCodeCheats
             d["Инвентарь полон"] = "Inventory full";
             d["Индикатор"] = "Indicator";
             d["ИНФОРМАЦИЯ"] = "INFO";
+            d["О ПРОГРАММЕ"] = "ABOUT";
             d["К"] = "To";
             d["К Baldi"] = "To Baldi";
             d["К курсору"] = "To crosshair";
@@ -399,6 +404,7 @@ namespace OpenCodeCheats
             d["Телепортёр"] = "Teleporter";
             d["Телепортировано NPC: "] = "NPC teleported: ";
             d["Терминальное меню для Baldi's Basics Plus. Все изменения применяются сразу, настройки сохраняются между запусками."] = "A terminal menu for Baldi's Basics Plus. All changes apply instantly, settings are saved between launches.";
+            d["FunCheat — внутриигровые читы и настройки. Выбери раздел слева: изменения применяются сразу."] = "FunCheat is an in-game cheats and settings panel. Choose a section on the left; changes apply instantly.";
             d["Тест"] = "Test";
             d["ТЕТРАДИ"] = "NOTEBOOKS";
             d["Тетрадь · "] = "Notebook · ";
@@ -460,6 +466,7 @@ namespace OpenCodeCheats
             d["СЕКРЕТНЫЙ ЭТАЖ"] = "SECRET FLOOR";
             d["Переход работает через лифт: игрок окажется в кабине нужного этажа."] = "Travel uses the elevator: you will appear in the cabin on the chosen floor.";
             d["Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится."] = "Sixth floor: an empty broken school, 19 notebooks, nobody chases you.";
+            d["F6: пустая сломанная школа, 19 тетрадей; включён только Floor6Music.wav."] = "F6: empty broken school, 19 notebooks; only Floor6Music.wav is enabled.";
             d["Секретный этаж покинут"] = "Left the secret floor";
             d["F6: сломанная школа. Соберите 19 тетрадей."] = "F6: broken school. Collect 19 notebooks.";
             d["Все 19 тетрадей собраны!"] = "All 19 notebooks collected!";

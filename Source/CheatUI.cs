@@ -7,7 +7,7 @@ namespace OpenCodeCheats
 {
     public static class CheatUI
     {
-        // Geometry: CRT terminal layout with sidebar, content and info column.
+        // Geometry: clean developer-panel layout with navigation, workspace and info column.
         public const float WinW = 1264f;
         public const float WinH = 680f;
         public const float HeaderH = 66f;
@@ -17,17 +17,17 @@ namespace OpenCodeCheats
         public const float Pad = 14f;
         public const float TabsH = 0f;
 
-        // CRT phosphor tokens: nearly black glass, green phosphor, neon accent.
-        public static readonly Color Surface = new Color(0.006f, 0.012f, 0.010f, 1f);
-        public static readonly Color Raised = new Color(0.016f, 0.034f, 0.025f, 1f);
-        public static readonly Color Line = new Color(0.080f, 0.420f, 0.250f, 1f);
-        public static readonly Color LineSoft = new Color(0.035f, 0.150f, 0.095f, 1f);
-        public static readonly Color Ink = new Color(0.720f, 1.000f, 0.820f, 1f);
-        public static readonly Color Muted = new Color(0.360f, 0.720f, 0.520f, 1f);
-        public static readonly Color Hover = new Color(0.025f, 0.095f, 0.060f, 1f);
-        public static readonly Color Danger = new Color(1.000f, 0.340f, 0.400f, 1f);
-        public static readonly Color Success = new Color(0.430f, 1.000f, 0.600f, 1f);
-        public static readonly Color Warning = new Color(1.000f, 0.760f, 0.260f, 1f);
+        // Modern dark developer-panel palette; accent color remains user-selectable.
+        public static readonly Color Surface = new Color(0.055f, 0.067f, 0.082f, 1f);
+        public static readonly Color Raised = new Color(0.078f, 0.094f, 0.114f, 1f);
+        public static readonly Color Line = new Color(0.190f, 0.235f, 0.285f, 1f);
+        public static readonly Color LineSoft = new Color(0.125f, 0.155f, 0.190f, 1f);
+        public static readonly Color Ink = new Color(0.900f, 0.925f, 0.955f, 1f);
+        public static readonly Color Muted = new Color(0.590f, 0.645f, 0.705f, 1f);
+        public static readonly Color Hover = new Color(0.105f, 0.135f, 0.170f, 1f);
+        public static readonly Color Danger = new Color(0.980f, 0.390f, 0.430f, 1f);
+        public static readonly Color Success = new Color(0.370f, 0.830f, 0.650f, 1f);
+        public static readonly Color Warning = new Color(0.960f, 0.730f, 0.330f, 1f);
 
         // Aliases kept for other plugins that may reference the old names
         public static readonly Color Bg = Surface;
@@ -174,8 +174,8 @@ namespace OpenCodeCheats
 
         public static void Init()
         {
-            textFont = CreateTerminalFont(13);
-            semiboldFont = CreateTerminalFont(14);
+            textFont = CreatePanelFont(13);
+            semiboldFont = CreatePanelFont(14);
             if (textFont == null)
             {
                 textFont = Font.CreateDynamicFontFromOSFont("Arial", 13);
@@ -210,12 +210,12 @@ namespace OpenCodeCheats
             scrollThumbTex.SetPixel(0, 0, new Color(0.160f, 0.720f, 0.440f, 1f));
             scrollThumbTex.Apply();
 
-            LogLines.Add("> терминал инициализирован");
+            LogLines.Add("> FunCheat готов к работе");
         }
 
-        private static Font CreateTerminalFont(int size)
+        private static Font CreatePanelFont(int size)
         {
-            string[] names = new string[] { "Consolas", "Lucida Console", "Courier New" };
+            string[] names = new string[] { "Segoe UI", "Arial", "Tahoma" };
             for (int i = 0; i < names.Length; i++)
             {
                 Font font = Font.CreateDynamicFontFromOSFont(names[i], size);
@@ -390,7 +390,6 @@ namespace OpenCodeCheats
             DrawContent(content);
             if (showInfo) DrawInfoPanel(info);
             DrawFooter(footer);
-            DrawCrtOverlay(win);
             DrawTooltip();
 
             GUI.color = Color.white;
@@ -400,15 +399,11 @@ namespace OpenCodeCheats
         {
             Icon(new Rect(header.x + Pad, header.y + 20f, 22f, 22f), IcMark, CheatState.Accent);
             Rect brand = new Rect(header.x + Pad + 32f, header.y + 7f, 520f, 28f);
-            GUI.Label(new Rect(brand.x - 1f, brand.y, brand.width, brand.height), "BALDI'S BASICS PLUS", brandGlowStyle);
-            GUI.Label(new Rect(brand.x + 1f, brand.y, brand.width, brand.height), "BALDI'S BASICS PLUS", brandGlowStyle);
-            GUI.Label(new Rect(brand.x, brand.y - 1f, brand.width, brand.height), "BALDI'S BASICS PLUS", brandGlowStyle);
-            GUI.Label(new Rect(brand.x, brand.y + 1f, brand.width, brand.height), "BALDI'S BASICS PLUS", brandGlowStyle);
-            GUI.Label(brand, "BALDI'S BASICS PLUS", brandStyle);
-            GUI.Label(new Rect(header.x + Pad + 34f, header.y + 37f, 420f, 18f),
-                CheatLoc.T("// МЕНЮ ЧИТОВ  v") + CheatState.Version, brandSubStyle);
+            GUI.Label(brand, "FUNCHEAT", brandStyle);
+            GUI.Label(new Rect(header.x + Pad + 34f, header.y + 37f, 520f, 18f),
+                CheatLoc.T("ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS") + "  •  v" + CheatState.Version, brandSubStyle);
 
-            string status = CheatLoc.T("СИСТЕМА: ОНЛАЙН");
+            string status = CheatLoc.T("МОДУЛЬ АКТИВЕН");
             smallRightStyle.normal.textColor = Success;
             GUI.Label(new Rect(header.xMax - 244f, header.y + 12f, 190f, 18f), status, smallRightStyle);
             smallRightStyle.normal.textColor = Muted;
@@ -460,7 +455,7 @@ namespace OpenCodeCheats
 
         private static void DrawSidebar(Rect sidebar)
         {
-            Fill(sidebar, new Color(0.010f, 0.024f, 0.016f, 1f));
+            Fill(sidebar, new Color(0.065f, 0.078f, 0.095f, 1f));
             Fill(new Rect(sidebar.xMax - 1f, sidebar.y, 1f, sidebar.height), Line);
 
             float y = sidebar.y + 10f;
@@ -517,7 +512,7 @@ namespace OpenCodeCheats
             Fill(info, Raised);
             Frame(info, Line, 1f);
             Icon(new Rect(info.x + 10f, info.y + 9f, 16f, 16f), IcStatus, CheatState.Accent);
-            GUI.Label(new Rect(info.x + 32f, info.y + 7f, info.width - 40f, 20f), CheatLoc.T("ИНФОРМАЦИЯ"), sectionStyle);
+            GUI.Label(new Rect(info.x + 32f, info.y + 7f, info.width - 40f, 20f), CheatLoc.T("О ПРОГРАММЕ"), sectionStyle);
             Fill(new Rect(info.x + 10f, info.y + 30f, info.width - 20f, 1f), LineSoft);
 
             float faceH = info.height >= 500f ? 104f : 62f;
@@ -538,7 +533,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ОПИСАНИЕ"), brandSubStyle);
             y += 20f;
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 62f),
-                CheatLoc.T("Терминальное меню для Baldi's Basics Plus. Все изменения применяются сразу, настройки сохраняются между запусками."),
+                CheatLoc.T("FunCheat — внутриигровые читы и настройки. Выбери раздел слева: изменения применяются сразу."),
                 bodyWrapStyle);
 
             if (info.height < 520f) return;
@@ -605,7 +600,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(footer.x, footer.y, footer.width, footer.height),
                 CheatLoc.T("F3 — МЕНЮ   •   1–8 — ВКЛАДКИ"), smallCenterStyle);
             GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
-                CheatLoc.T("CRT-ТЕРМИНАЛ // BBP"), smallRightStyle);
+                CheatLoc.T("ПАНЕЛЬ УПРАВЛЕНИЯ // BBP"), smallRightStyle);
         }
 
         private static void DrawCrtOverlay(Rect win)
@@ -1065,10 +1060,11 @@ namespace OpenCodeCheats
             {
                 Stat("Статус", "активен");
                 Stat("Собрано", CheatFloors.SecretFound.ToString() + " / " + CheatFloors.SecretTarget.ToString());
+                Stat("Музыка", "Floor6Music.wav");
             }
             else
             {
-                Small("Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится.");
+                Small("F6: пустая сломанная школа, 19 тетрадей; включён только Floor6Music.wav.");
             }
         }
 
@@ -1837,13 +1833,10 @@ namespace OpenCodeCheats
 
         private static void GlowFrame(Rect r, Color color, float thickness)
         {
-            // Cheap neon bloom: expanding translucent halos plus a crisp phosphor edge.
-            for (int i = 5; i >= 1; i--)
-            {
-                Color halo = new Color(color.r, color.g, color.b, 0.030f + 0.012f * (5 - i));
-                Frame(new Rect(r.x - i, r.y - i, r.width + i * 2f, r.height + i * 2f), halo, 1f);
-            }
-            Frame(r, color, thickness);
+            // Clean panel edge with a subtle drop shadow instead of CRT neon bloom.
+            Fill(new Rect(r.x + 3f, r.y + 3f, r.width, r.height), new Color(0f, 0f, 0f, 0.38f));
+            Color edge = new Color(color.r, color.g, color.b, 0.78f);
+            Frame(r, edge, thickness);
         }
     }
 }

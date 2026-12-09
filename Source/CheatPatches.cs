@@ -9,18 +9,23 @@ namespace OpenCodeCheats
     // именам во время загрузки и пропускает те, которых нет в конкретной версии.
     internal static class CheatPatches
     {
-        // На F6 подавляем все MIDI-треки основной игры. Играет только
-        // embedded AudioSource с вашим Floor6Music.wav.
-        public static bool PrefixSecretFloorMusicPlay()
+        // Штатные треки игры не запускаются: пользовательский F6-трек
+        // воспроизводится отдельным AudioSource и этим не блокируется.
+        public static bool PrefixNoVanillaMusic()
         {
-            return !CheatFloors.SuppressNpcs;
+            return false;
         }
 
-        public static bool PrefixSecretFloorMusicStop()
+        public static void PostfixSilenceVanillaMusic()
         {
-            // StopMidi не трогаем — это позволит custom-треку продолжать играть,
-            // а PlayMidi основной игры мы блокируем префиксом ниже.
-            return true;
+            CheatFloors.SilenceVanillaMusic();
+        }
+
+        // Отсчёт HappyBaldi звучит как мелодия, но проходит как SoundObject
+        // через AudioManager, а не через MusicManager.
+        public static bool PrefixSuppressHappyBaldiSound(SoundObject __0)
+        {
+            return !CheatFloors.IsHappyBaldiIntroSound(__0);
         }
 
         public static bool PrefixSkipMenu()

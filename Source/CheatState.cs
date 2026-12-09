@@ -108,7 +108,7 @@ namespace OpenCodeCheats
 
         public static readonly Color[] Accents = new Color[]
         {
-            new Color(0.62f, 0.92f, 0.42f, 1f), // lime
+            new Color(0.30f, 0.80f, 0.72f, 1f), // teal default
             new Color(1.00f, 0.83f, 0.25f, 1f), // yellow
             new Color(0.30f, 0.85f, 1.00f, 1f), // cyan
             new Color(1.00f, 0.42f, 0.66f, 1f), // pink

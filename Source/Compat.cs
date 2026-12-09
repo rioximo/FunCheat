@@ -235,15 +235,36 @@ namespace OpenCodeCheats
                     NoArgs, "EnvironmentController.SpawnNPCs");
             }
 
-            // Жёсткий запрет на MIDI-треки основной игры на F6.
-            // Только custom Floor6Music.wav остаётся разрешённым.
+            // Запрещаем штатную музыку игры: MIDI и очереди музыкальных файлов.
+            // Собственный Floor6Music.wav играет отдельным AudioSource.
             Type musicManager = ResolveType("MusicManager");
             if (musicManager != null)
             {
-                TryPatch(harmony, musicManager, "PlayMidi", "PrefixSecretFloorMusicPlay", null,
-                    new Type[] { typeof(string), typeof(bool) }, "MusicManager.PlayMidi");
-                TryPatch(harmony, musicManager, "StopMidi", "PrefixSecretFloorMusicStop", null,
-                    NoArgs, "MusicManager.StopMidi");
+                TryPatch(harmony, musicManager, "PlayMidi", "PrefixNoVanillaMusic", null,
+                    new Type[] { typeof(string), typeof(bool) }, "MusicManager.PlayMidi(string,bool)");
+                TryPatch(harmony, musicManager, "PlayMidi", "PrefixNoVanillaMusic", null,
+                    new Type[] { typeof(string), typeof(float), typeof(bool) }, "MusicManager.PlayMidi(string,float,bool)");
+                TryPatch(harmony, musicManager, "QueueFile", "PrefixNoVanillaMusic", null,
+                    new Type[] { ResolveType("LoopingSoundObject"), typeof(bool) }, "MusicManager.QueueFile");
+                TryPatch(harmony, musicManager, "StartFileQueue", "PrefixNoVanillaMusic", null,
+                    NoArgs, "MusicManager.StartFileQueue");
+                TryPatch(harmony, musicManager, "Update", null, "PostfixSilenceVanillaMusic",
+                    NoArgs, "MusicManager.Update(music guard)");
+            }
+
+            // HappyBaldi countdown samples are queued as ordinary SoundObjects.
+            Type audioManager = ResolveType("AudioManager");
+            Type soundObject = ResolveType("SoundObject");
+            if (audioManager != null && soundObject != null)
+            {
+                TryPatch(harmony, audioManager, "QueueAudio", "PrefixSuppressHappyBaldiSound", null,
+                    new Type[] { soundObject }, "AudioManager.QueueAudio");
+                TryPatch(harmony, audioManager, "QueueAudio", "PrefixSuppressHappyBaldiSound", null,
+                    new Type[] { soundObject, typeof(bool) }, "AudioManager.QueueAudio(bool)");
+                TryPatch(harmony, audioManager, "PlaySingle", "PrefixSuppressHappyBaldiSound", null,
+                    new Type[] { soundObject }, "AudioManager.PlaySingle");
+                TryPatch(harmony, audioManager, "PlaySingle", "PrefixSuppressHappyBaldiSound", null,
+                    new Type[] { soundObject, typeof(float) }, "AudioManager.PlaySingle(float)");
             }
         }
 

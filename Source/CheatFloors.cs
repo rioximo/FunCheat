@@ -2030,6 +2030,11 @@ namespace OpenCodeCheats
             }
         }
 
+        public static void StopMusicPublic()
+        {
+            StopMusic();
+        }
+
         private static void StopMusic()
         {
             if (musicSource == null)

@@ -9,6 +9,20 @@ namespace OpenCodeCheats
     // именам во время загрузки и пропускает те, которых нет в конкретной версии.
     internal static class CheatPatches
     {
+        // На F6 подавляем все MIDI-треки основной игры. Играет только
+        // embedded AudioSource с вашим Floor6Music.wav.
+        public static bool PrefixSecretFloorMusicPlay()
+        {
+            return !CheatFloors.SuppressNpcs;
+        }
+
+        public static bool PrefixSecretFloorMusicStop()
+        {
+            // StopMidi не трогаем — это позволит custom-треку продолжать играть,
+            // а PlayMidi основной игры мы блокируем префиксом ниже.
+            return true;
+        }
+
         public static bool PrefixSkipMenu()
         {
             bool menuBlocks = CheatState.MenuOpen;

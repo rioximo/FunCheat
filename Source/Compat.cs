@@ -234,6 +234,17 @@ namespace OpenCodeCheats
                 TryPatch(harmony, environment, "SpawnNPCs", "PrefixSecretFloorSpawn", null,
                     NoArgs, "EnvironmentController.SpawnNPCs");
             }
+
+            // Жёсткий запрет на MIDI-треки основной игры на F6.
+            // Только custom Floor6Music.wav остаётся разрешённым.
+            Type musicManager = ResolveType("MusicManager");
+            if (musicManager != null)
+            {
+                TryPatch(harmony, musicManager, "PlayMidi", "PrefixSecretFloorMusicPlay", null,
+                    new Type[] { typeof(string), typeof(bool) }, "MusicManager.PlayMidi");
+                TryPatch(harmony, musicManager, "StopMidi", "PrefixSecretFloorMusicStop", null,
+                    NoArgs, "MusicManager.StopMidi");
+            }
         }
 
         private static readonly Type[] NoArgs = new Type[0];

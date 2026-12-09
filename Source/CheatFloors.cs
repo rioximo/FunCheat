@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace OpenCodeCheats
 {
-    // Вкладка "Этажи": переключение между этажами и секретный шестой этаж.
+    // Р’РєР»Р°РґРєР° "Р­С‚Р°Р¶Рё": РїРµСЂРµРєР»СЋС‡РµРЅРёРµ РјРµР¶РґСѓ СЌС‚Р°Р¶Р°РјРё Рё СЃРµРєСЂРµС‚РЅС‹Р№ С€РµСЃС‚РѕР№ СЌС‚Р°Р¶.
     internal static class CheatFloors
     {
         public const int FloorCount = 6;
@@ -69,8 +69,8 @@ namespace OpenCodeCheats
             get { return SecretNotebookTarget; }
         }
 
-        // Пока игра грузит секретный этаж (или игрок уже на нём),
-        // EnvironmentController.SpawnNPCs не должен создавать персонажей.
+        // РџРѕРєР° РёРіСЂР° РіСЂСѓР·РёС‚ СЃРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ (РёР»Рё РёРіСЂРѕРє СѓР¶Рµ РЅР° РЅС‘Рј),
+        // EnvironmentController.SpawnNPCs РЅРµ РґРѕР»Р¶РµРЅ СЃРѕР·РґР°РІР°С‚СЊ РїРµСЂСЃРѕРЅР°Р¶РµР№.
         public static bool SuppressNpcs
         {
             get
@@ -210,7 +210,7 @@ namespace OpenCodeCheats
 
                 if (floors.Count == 0)
                 {
-                    // Резерв: идём по цепочке уровней от текущего.
+                    // Р РµР·РµСЂРІ: РёРґС‘Рј РїРѕ С†РµРїРѕС‡РєРµ СѓСЂРѕРІРЅРµР№ РѕС‚ С‚РµРєСѓС‰РµРіРѕ.
                     CoreGameManager core = Singleton<CoreGameManager>.Instance;
                     SceneObject cursor = core == null ? null : core.sceneObject;
                     SceneObject first = cursor;
@@ -257,8 +257,8 @@ namespace OpenCodeCheats
                     return floors[i];
                 }
             }
-            // Позиционный резерв опасен: при пропущенном этаже он вернёт
-            // чужую сцену. Лучше честно сказать "недоступно".
+            // РџРѕР·РёС†РёРѕРЅРЅС‹Р№ СЂРµР·РµСЂРІ РѕРїР°СЃРµРЅ: РїСЂРё РїСЂРѕРїСѓС‰РµРЅРЅРѕРј СЌС‚Р°Р¶Рµ РѕРЅ РІРµСЂРЅС‘С‚
+            // С‡СѓР¶СѓСЋ СЃС†РµРЅСѓ. Р›СѓС‡С€Рµ С‡РµСЃС‚РЅРѕ СЃРєР°Р·Р°С‚СЊ "РЅРµРґРѕСЃС‚СѓРїРЅРѕ".
             return null;
         }
 
@@ -317,7 +317,7 @@ namespace OpenCodeCheats
                 secretScene.levelNo = template.levelNo;
                 secretScene.levelTitle = "F6";
                 secretScene.nameKey = "F6";
-                // Чтобы кнопка лифта на шестом этаже не привела в пустоту.
+                // Р§С‚РѕР±С‹ РєРЅРѕРїРєР° Р»РёС„С‚Р° РЅР° С€РµСЃС‚РѕРј СЌС‚Р°Р¶Рµ РЅРµ РїСЂРёРІРµР»Р° РІ РїСѓСЃС‚РѕС‚Сѓ.
                 SceneObject back = SceneForFloor(1);
                 secretScene.nextLevel = back != null ? back : template;
             }
@@ -338,19 +338,19 @@ namespace OpenCodeCheats
             BaseGameManager manager = Singleton<BaseGameManager>.Instance;
             if (core == null || manager == null || CheatState.Player == null || !manager.GameReady)
             {
-                CheatUI.Notify("Сначала начните игру", CheatUI.Warning);
+                CheatUI.Notify("РЎРЅР°С‡Р°Р»Р° РЅР°С‡РЅРёС‚Рµ РёРіСЂСѓ", CheatUI.Warning);
                 return;
             }
             if (AdditiveSceneManager.Instance != null && AdditiveSceneManager.Instance.Busy)
             {
-                CheatUI.Notify("Идёт загрузка, подождите", CheatUI.Warning);
+                CheatUI.Notify("РРґС‘С‚ Р·Р°РіСЂСѓР·РєР°, РїРѕРґРѕР¶РґРёС‚Рµ", CheatUI.Warning);
                 return;
             }
 
             SceneObject target = floor == SecretFloor ? GetSecretScene() : SceneForFloor(floor);
             if (target == null)
             {
-                CheatUI.Notify("Этаж недоступен", CheatUI.Warning);
+                CheatUI.Notify("Р­С‚Р°Р¶ РЅРµРґРѕСЃС‚СѓРїРµРЅ", CheatUI.Warning);
                 return;
             }
 
@@ -363,15 +363,15 @@ namespace OpenCodeCheats
 
                 if (manager is PitstopGameManager)
                 {
-                    // Уже в лифте: обычная кнопка лифта везёт на нужный этаж.
+                    // РЈР¶Рµ РІ Р»РёС„С‚Рµ: РѕР±С‹С‡РЅР°СЏ РєРЅРѕРїРєР° Р»РёС„С‚Р° РІРµР·С‘С‚ РЅР° РЅСѓР¶РЅС‹Р№ СЌС‚Р°Р¶.
                     manager.LoadNextLevel();
                 }
                 else
                 {
-                    // Кладём игрока в лифт с панелью нужного этажа.
+                    // РљР»Р°РґС‘Рј РёРіСЂРѕРєР° РІ Р»РёС„С‚ СЃ РїР°РЅРµР»СЊСЋ РЅСѓР¶РЅРѕРіРѕ СЌС‚Р°Р¶Р°.
                     if (!LoadPitstop(manager, target))
                     {
-                        // Резерв: обычный переход через экран результатов.
+                        // Р РµР·РµСЂРІ: РѕР±С‹С‡РЅС‹Р№ РїРµСЂРµС…РѕРґ С‡РµСЂРµР· СЌРєСЂР°РЅ СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ.
                         if (core.sceneObject != null)
                         {
                             core.sceneObject.nextLevel = target;
@@ -380,13 +380,13 @@ namespace OpenCodeCheats
                     }
                 }
                 CheatState.CloseRequested = true;
-                CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
+                CheatUI.Notify("РџРµСЂРµС…РѕРґ РЅР° СЌС‚Р°Р¶ " + floor, CheatUI.Success);
             }
             catch (Exception ex)
             {
                 pendingTarget = null;
                 pendingTitle = null;
-                CheatUI.Notify("Не удалось сменить этаж: " + ex.Message, CheatUI.Danger);
+                CheatUI.Notify("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРјРµРЅРёС‚СЊ СЌС‚Р°Р¶: " + ex.Message, CheatUI.Danger);
             }
         }
 
@@ -426,8 +426,8 @@ namespace OpenCodeCheats
                 {
                     return false;
                 }
-                // MainGameManager.LoadSceneObject сам выставит nextLevel = target
-                // и загрузит сцену лифта (pitstop).
+                // MainGameManager.LoadSceneObject СЃР°Рј РІС‹СЃС‚Р°РІРёС‚ nextLevel = target
+                // Рё Р·Р°РіСЂСѓР·РёС‚ СЃС†РµРЅСѓ Р»РёС„С‚Р° (pitstop).
                 load.Invoke(main, new object[] { target, false });
                 return true;
             }
@@ -593,10 +593,10 @@ namespace OpenCodeCheats
                 PlayerManager player = CheatState.Player;
                 Entity entity = player == null || player.plm == null ? null : player.plm.Entity;
 
-                // Ручной переход на этаж грузит сцену лифта напрямую, без
-                // ElevatorScreen. В обычной игре именно его StartDelay вызывает
-                // BaseGameManager.BeginPlay(), а без экрана timeScale навсегда
-                // остаётся нулём. Запускаем игру сами, как только уровень готов.
+                // Р СѓС‡РЅРѕР№ РїРµСЂРµС…РѕРґ РЅР° СЌС‚Р°Р¶ РіСЂСѓР·РёС‚ СЃС†РµРЅСѓ Р»РёС„С‚Р° РЅР°РїСЂСЏРјСѓСЋ, Р±РµР·
+                // ElevatorScreen. Р’ РѕР±С‹С‡РЅРѕР№ РёРіСЂРµ РёРјРµРЅРЅРѕ РµРіРѕ StartDelay РІС‹Р·С‹РІР°РµС‚
+                // BaseGameManager.BeginPlay(), Р° Р±РµР· СЌРєСЂР°РЅР° timeScale РЅР°РІСЃРµРіРґР°
+                // РѕСЃС‚Р°С‘С‚СЃСЏ РЅСѓР»С‘Рј. Р—Р°РїСѓСЃРєР°РµРј РёРіСЂСѓ СЃР°РјРё, РєР°Рє С‚РѕР»СЊРєРѕ СѓСЂРѕРІРµРЅСЊ РіРѕС‚РѕРІ.
                 if (!paused && !busy && readyToStart && !gameReady && !playStarted && !screenActive &&
                     pitAttempted != pitstop)
                 {
@@ -612,10 +612,10 @@ namespace OpenCodeCheats
                     }
                 }
 
-                // Мягкое восстановление: если мир уже запущен, а timeScale
-                // почему-то остался на нуле (например, после меню читов),
-                // возвращаем его. До BeginPlay этого не делаем - иначе игрок
-                // окажется в полузапущенной сцене без управления.
+                // РњСЏРіРєРѕРµ РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ: РµСЃР»Рё РјРёСЂ СѓР¶Рµ Р·Р°РїСѓС‰РµРЅ, Р° timeScale
+                // РїРѕС‡РµРјСѓ-С‚Рѕ РѕСЃС‚Р°Р»СЃСЏ РЅР° РЅСѓР»Рµ (РЅР°РїСЂРёРјРµСЂ, РїРѕСЃР»Рµ РјРµРЅСЋ С‡РёС‚РѕРІ),
+                // РІРѕР·РІСЂР°С‰Р°РµРј РµРіРѕ. Р”Рѕ BeginPlay СЌС‚РѕРіРѕ РЅРµ РґРµР»Р°РµРј - РёРЅР°С‡Рµ РёРіСЂРѕРє
+                // РѕРєР°Р¶РµС‚СЃСЏ РІ РїРѕР»СѓР·Р°РїСѓС‰РµРЅРЅРѕР№ СЃС†РµРЅРµ Р±РµР· СѓРїСЂР°РІР»РµРЅРёСЏ.
                 if (!paused && Time.timeScale <= 0f && (gameReady || pitAttempted == pitstop))
                 {
                     Time.timeScale = 1f;
@@ -680,7 +680,7 @@ namespace OpenCodeCheats
             BaseGameManager manager = Singleton<BaseGameManager>.Instance;
             EnvironmentController ec = manager == null ? null : manager.Ec;
 
-            // Пока уровень генерируется, не даём игре заспавнить персонажей.
+            // РџРѕРєР° СѓСЂРѕРІРµРЅСЊ РіРµРЅРµСЂРёСЂСѓРµС‚СЃСЏ, РЅРµ РґР°С‘Рј РёРіСЂРµ Р·Р°СЃРїР°РІРЅРёС‚СЊ РїРµСЂСЃРѕРЅР°Р¶РµР№.
             if (!secretPrepared && manager != null)
             {
                 try
@@ -694,8 +694,8 @@ namespace OpenCodeCheats
             if (!secretPrepared && ec != null)
             {
                 ClearNpcQueues(ec);
-                // Пока идёт вступление/загрузка, патч SpawnNPCs может быть недоступен:
-                // прячем уже созданных персонажей вручную.
+                // РџРѕРєР° РёРґС‘С‚ РІСЃС‚СѓРїР»РµРЅРёРµ/Р·Р°РіСЂСѓР·РєР°, РїР°С‚С‡ SpawnNPCs РјРѕР¶РµС‚ Р±С‹С‚СЊ РЅРµРґРѕСЃС‚СѓРїРµРЅ:
+                // РїСЂСЏС‡РµРј СѓР¶Рµ СЃРѕР·РґР°РЅРЅС‹С… РїРµСЂСЃРѕРЅР°Р¶РµР№ РІСЂСѓС‡РЅСѓСЋ.
                 if (Time.unscaledTime - prepHideTimer > 0.05f)
                 {
                     prepHideTimer = Time.unscaledTime;
@@ -766,8 +766,8 @@ namespace OpenCodeCheats
             {
             }
 
-            // На секретном этаже не должно быть случайных событий: они могут
-            // снова заспавнить NPC, выключить свет или запустить погоню.
+            // РќР° СЃРµРєСЂРµС‚РЅРѕРј СЌС‚Р°Р¶Рµ РЅРµ РґРѕР»Р¶РЅРѕ Р±С‹С‚СЊ СЃР»СѓС‡Р°Р№РЅС‹С… СЃРѕР±С‹С‚РёР№: РѕРЅРё РјРѕРіСѓС‚
+            // СЃРЅРѕРІР° Р·Р°СЃРїР°РІРЅРёС‚СЊ NPC, РІС‹РєР»СЋС‡РёС‚СЊ СЃРІРµС‚ РёР»Рё Р·Р°РїСѓСЃС‚РёС‚СЊ РїРѕРіРѕРЅСЋ.
             try
             {
                 ec.StopEvents();
@@ -789,10 +789,10 @@ namespace OpenCodeCheats
 
             SpawnSecretNotebooks(ec);
             BuildCorruption(ec);
-            // StartMusic() больше не вызываем здесь — мелодия не играет при входе.
-            // Игровая музыка (если есть) блокируется таймингом ниже.
+            // StartMusic() Р±РѕР»СЊС€Рµ РЅРµ РІС‹Р·С‹РІР°РµРј Р·РґРµСЃСЊ вЂ” РјРµР»РѕРґРёСЏ РЅРµ РёРіСЂР°РµС‚ РїСЂРё РІС…РѕРґРµ.
+            // РРіСЂРѕРІР°СЏ РјСѓР·С‹РєР° (РµСЃР»Рё РµСЃС‚СЊ) Р±Р»РѕРєРёСЂСѓРµС‚СЃСЏ С‚Р°Р№РјРёРЅРіРѕРј РЅРёР¶Рµ.
 
-            CheatUI.Notify("F6: сломанная школа. Соберите 19 тетрадей.", CheatUI.Danger);
+            CheatUI.Notify("F6: СЃР»РѕРјР°РЅРЅР°СЏ С€РєРѕР»Р°. РЎРѕР±РµСЂРёС‚Рµ 19 С‚РµС‚СЂР°РґРµР№.", CheatUI.Danger);
         }
 
         private static void MaintainSecretFloor()
@@ -854,9 +854,9 @@ namespace OpenCodeCheats
                 }
                 try
                 {
-                    // Секретный этаж - не гонка со временем. Если таймер
-                    // подходит к нулю, продлеваем лимит: иначе игра запускает
-                    // событие TimeOut (свет гаснет, начинается погоня).
+                    // РЎРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ - РЅРµ РіРѕРЅРєР° СЃРѕ РІСЂРµРјРµРЅРµРј. Р•СЃР»Рё С‚Р°Р№РјРµСЂ
+                    // РїРѕРґС…РѕРґРёС‚ Рє РЅСѓР»СЋ, РїСЂРѕРґР»РµРІР°РµРј Р»РёРјРёС‚: РёРЅР°С‡Рµ РёРіСЂР° Р·Р°РїСѓСЃРєР°РµС‚
+                    // СЃРѕР±С‹С‚РёРµ TimeOut (СЃРІРµС‚ РіР°СЃРЅРµС‚, РЅР°С‡РёРЅР°РµС‚СЃСЏ РїРѕРіРѕРЅСЏ).
                     if (secretEc.RemainingTime < 120)
                     {
                         secretEc.SetTimeLimit(secretEc.SurpassedGameTime + 1800f);
@@ -919,7 +919,7 @@ namespace OpenCodeCheats
 
             if (wasActive)
             {
-                CheatUI.Notify("Секретный этаж покинут", CheatUI.Success);
+                CheatUI.Notify("РЎРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ РїРѕРєРёРЅСѓС‚", CheatUI.Success);
             }
         }
 
@@ -1016,9 +1016,9 @@ namespace OpenCodeCheats
             }
         }
 
-        // Happy Baldi - это не NPC, а отдельный объект, который встречает
-        // игрока у лифта, проигрывает вступление и запускает погоню.
-        // На секретном этаже его быть не должно.
+        // Happy Baldi - СЌС‚Рѕ РЅРµ NPC, Р° РѕС‚РґРµР»СЊРЅС‹Р№ РѕР±СЉРµРєС‚, РєРѕС‚РѕСЂС‹Р№ РІСЃС‚СЂРµС‡Р°РµС‚
+        // РёРіСЂРѕРєР° Сѓ Р»РёС„С‚Р°, РїСЂРѕРёРіСЂС‹РІР°РµС‚ РІСЃС‚СѓРїР»РµРЅРёРµ Рё Р·Р°РїСѓСЃРєР°РµС‚ РїРѕРіРѕРЅСЋ.
+        // РќР° СЃРµРєСЂРµС‚РЅРѕРј СЌС‚Р°Р¶Рµ РµРіРѕ Р±С‹С‚СЊ РЅРµ РґРѕР»Р¶РЅРѕ.
         private static void HideHappyBaldi()
         {
             try
@@ -1145,7 +1145,7 @@ namespace OpenCodeCheats
             Notebook template = FindNotebookTemplate(ec);
             if (template == null)
             {
-                CheatUI.Notify("F6: не найдена модель тетради", CheatUI.Danger);
+                CheatUI.Notify("F6: РЅРµ РЅР°Р№РґРµРЅР° РјРѕРґРµР»СЊ С‚РµС‚СЂР°РґРё", CheatUI.Danger);
                 return;
             }
 
@@ -1159,8 +1159,8 @@ namespace OpenCodeCheats
                 Cell cell = null;
                 try
                 {
-                    // Сначала ищем уникальные безопасные клетки, затем
-                    // разрешаем клетки с объектами, чтобы точно набрать 19.
+                    // РЎРЅР°С‡Р°Р»Р° РёС‰РµРј СѓРЅРёРєР°Р»СЊРЅС‹Рµ Р±РµР·РѕРїР°СЃРЅС‹Рµ РєР»РµС‚РєРё, Р·Р°С‚РµРј
+                    // СЂР°Р·СЂРµС€Р°РµРј РєР»РµС‚РєРё СЃ РѕР±СЉРµРєС‚Р°РјРё, С‡С‚РѕР±С‹ С‚РѕС‡РЅРѕ РЅР°Р±СЂР°С‚СЊ 19.
                     for (int attempt = 0; attempt < 40 && cell == null; attempt++)
                     {
                         Cell candidate = ec.RandomCell(false, attempt >= 24, true);
@@ -1176,8 +1176,8 @@ namespace OpenCodeCheats
 
                 if (cell == null)
                 {
-                    // Крайний случай: ставим тетрадь рядом с игроком, чтобы
-                    // цель точно оставалась достижимой.
+                    // РљСЂР°Р№РЅРёР№ СЃР»СѓС‡Р°Р№: СЃС‚Р°РІРёРј С‚РµС‚СЂР°РґСЊ СЂСЏРґРѕРј СЃ РёРіСЂРѕРєРѕРј, С‡С‚РѕР±С‹
+                    // С†РµР»СЊ С‚РѕС‡РЅРѕ РѕСЃС‚Р°РІР°Р»Р°СЃСЊ РґРѕСЃС‚РёР¶РёРјРѕР№.
                     cell = PlayerCell(ec);
                 }
                 if (cell == null)
@@ -1194,7 +1194,7 @@ namespace OpenCodeCheats
 
             if (spawned < SecretNotebookTarget)
             {
-                CheatUI.Notify("F6: удалось создать только " + spawned + " тетрадей",
+                CheatUI.Notify("F6: СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ С‚РѕР»СЊРєРѕ " + spawned + " С‚РµС‚СЂР°РґРµР№",
                     CheatUI.Danger);
             }
         }
@@ -1219,9 +1219,9 @@ namespace OpenCodeCheats
             {
             }
 
-            // На некоторых этажах игра может не сгенерировать ни одной
-            // тетради (тогда ec.notebooks пуст). Берём префаб notebookPre
-            // или любую загруженную тетрадь, включая неактивные объекты.
+            // РќР° РЅРµРєРѕС‚РѕСЂС‹С… СЌС‚Р°Р¶Р°С… РёРіСЂР° РјРѕР¶РµС‚ РЅРµ СЃРіРµРЅРµСЂРёСЂРѕРІР°С‚СЊ РЅРё РѕРґРЅРѕР№
+            // С‚РµС‚СЂР°РґРё (С‚РѕРіРґР° ec.notebooks РїСѓСЃС‚). Р‘РµСЂС‘Рј РїСЂРµС„Р°Р± notebookPre
+            // РёР»Рё Р»СЋР±СѓСЋ Р·Р°РіСЂСѓР¶РµРЅРЅСѓСЋ С‚РµС‚СЂР°РґСЊ, РІРєР»СЋС‡Р°СЏ РЅРµР°РєС‚РёРІРЅС‹Рµ РѕР±СЉРµРєС‚С‹.
             try
             {
                 Notebook[] all = Resources.FindObjectsOfTypeAll<Notebook>();
@@ -1277,8 +1277,8 @@ namespace OpenCodeCheats
                 go.transform.SetParent(null, true);
                 go.SetActive(true);
 
-                // Vanilla notebooks лежат на уровне пола (y клетки), поэтому
-                // не поднимаем их на два метра вверх, как раньше.
+                // Vanilla notebooks Р»РµР¶Р°С‚ РЅР° СѓСЂРѕРІРЅРµ РїРѕР»Р° (y РєР»РµС‚РєРё), РїРѕСЌС‚РѕРјСѓ
+                // РЅРµ РїРѕРґРЅРёРјР°РµРј РёС… РЅР° РґРІР° РјРµС‚СЂР° РІРІРµСЂС…, РєР°Рє СЂР°РЅСЊС€Рµ.
                 Vector3 pos = spawnPos;
                 pos.y = spawnPos.y + 0.02f;
                 go.transform.position = pos;
@@ -1300,8 +1300,8 @@ namespace OpenCodeCheats
                 {
                     anim = go.GetComponentInChildren<Animator>(true);
                 }
-                // Берём именно лист тетради из Notebook, а не первый попавшийся
-                // SpriteRenderer: иначе можно схватить иконку карты.
+                // Р‘РµСЂС‘Рј РёРјРµРЅРЅРѕ Р»РёСЃС‚ С‚РµС‚СЂР°РґРё РёР· Notebook, Р° РЅРµ РїРµСЂРІС‹Р№ РїРѕРїР°РІС€РёР№СЃСЏ
+                // SpriteRenderer: РёРЅР°С‡Рµ РјРѕР¶РЅРѕ СЃС…РІР°С‚РёС‚СЊ РёРєРѕРЅРєСѓ РєР°СЂС‚С‹.
                 SpriteRenderer visual = NotebookMember<SpriteRenderer>(nb, "spriteRenderer");
                 if (visual == null)
                 {
@@ -1348,8 +1348,8 @@ namespace OpenCodeCheats
                 {
                     sphere = clickGo.AddComponent<SphereCollider>();
                     sphere.radius = 0.6f;
-                    // Слой должен быть тем же, что у кликабельной сферы оригинала,
-                    // иначе луч игрока не увидит тетрадь.
+                    // РЎР»РѕР№ РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ С‚РµРј Р¶Рµ, С‡С‚Рѕ Сѓ РєР»РёРєР°Р±РµР»СЊРЅРѕР№ СЃС„РµСЂС‹ РѕСЂРёРіРёРЅР°Р»Р°,
+                    // РёРЅР°С‡Рµ Р»СѓС‡ РёРіСЂРѕРєР° РЅРµ СѓРІРёРґРёС‚ С‚РµС‚СЂР°РґСЊ.
                     SphereCollider templateSphere = template.GetComponentInChildren<SphereCollider>(true);
                     clickGo.layer = templateSphere != null ? templateSphere.gameObject.layer : go.layer;
                 }
@@ -1378,8 +1378,8 @@ namespace OpenCodeCheats
                 {
                 }
 
-                // Убираем все игровые компоненты Notebook: иначе клон сам
-                // засчитает тетрадь при касании и вызовет AllNotebooks раньше времени.
+                // РЈР±РёСЂР°РµРј РІСЃРµ РёРіСЂРѕРІС‹Рµ РєРѕРјРїРѕРЅРµРЅС‚С‹ Notebook: РёРЅР°С‡Рµ РєР»РѕРЅ СЃР°Рј
+                // Р·Р°СЃС‡РёС‚Р°РµС‚ С‚РµС‚СЂР°РґСЊ РїСЂРё РєР°СЃР°РЅРёРё Рё РІС‹Р·РѕРІРµС‚ AllNotebooks СЂР°РЅСЊС€Рµ РІСЂРµРјРµРЅРё.
                 Notebook[] notebookComponents = go.GetComponentsInChildren<Notebook>(true);
                 for (int i = 0; i < notebookComponents.Length; i++)
                 {
@@ -1414,16 +1414,16 @@ namespace OpenCodeCheats
             if (secretFound >= SecretNotebookTarget)
             {
                 OpenSecretExit();
-                CheatUI.Notify("Все 19 тетрадей собраны!", CheatUI.Success);
+                CheatUI.Notify("Р’СЃРµ 19 С‚РµС‚СЂР°РґРµР№ СЃРѕР±СЂР°РЅС‹!", CheatUI.Success);
             }
         }
 
-        // После 19 тетрадей обычный AllNotebooks() не вызывается, поэтому
-        // лифты остаются закрытыми, а кнопка выхода обесточенной. Повторяем
-        // ключевую часть AllNotebooks без побочных эффектов (голос Балди,
-        // порча заданий): обнуляем "сломанные" лифты и переводим все кабины
-        // в OpenForExit. Именно OpenForExit (3), а не Open (2) включает
-        // кнопку лифта и разрешает выйти с этажа.
+        // РџРѕСЃР»Рµ 19 С‚РµС‚СЂР°РґРµР№ РѕР±С‹С‡РЅС‹Р№ AllNotebooks() РЅРµ РІС‹Р·С‹РІР°РµС‚СЃСЏ, РїРѕСЌС‚РѕРјСѓ
+        // Р»РёС„С‚С‹ РѕСЃС‚Р°СЋС‚СЃСЏ Р·Р°РєСЂС‹С‚С‹РјРё, Р° РєРЅРѕРїРєР° РІС‹С…РѕРґР° РѕР±РµСЃС‚РѕС‡РµРЅРЅРѕР№. РџРѕРІС‚РѕСЂСЏРµРј
+        // РєР»СЋС‡РµРІСѓСЋ С‡Р°СЃС‚СЊ AllNotebooks Р±РµР· РїРѕР±РѕС‡РЅС‹С… СЌС„С„РµРєС‚РѕРІ (РіРѕР»РѕСЃ Р‘Р°Р»РґРё,
+        // РїРѕСЂС‡Р° Р·Р°РґР°РЅРёР№): РѕР±РЅСѓР»СЏРµРј "СЃР»РѕРјР°РЅРЅС‹Рµ" Р»РёС„С‚С‹ Рё РїРµСЂРµРІРѕРґРёРј РІСЃРµ РєР°Р±РёРЅС‹
+        // РІ OpenForExit. РРјРµРЅРЅРѕ OpenForExit (3), Р° РЅРµ Open (2) РІРєР»СЋС‡Р°РµС‚
+        // РєРЅРѕРїРєСѓ Р»РёС„С‚Р° Рё СЂР°Р·СЂРµС€Р°РµС‚ РІС‹Р№С‚Рё СЃ СЌС‚Р°Р¶Р°.
         private static void OpenSecretExit()
         {
             if (secretEc == null)
@@ -1443,10 +1443,10 @@ namespace OpenCodeCheats
                     manager.SetAllElevators(ElevatorState.OpenForExit);
                 }
 
-                // Держим питание главного зала включённым: иначе
-                // ElevatorManager.Update переведёт лифты в NoPower и закроет
-                // двери. SetPower сам по себе безопасен и не мигает, если
-                // питание уже включено.
+                // Р”РµСЂР¶РёРј РїРёС‚Р°РЅРёРµ РіР»Р°РІРЅРѕРіРѕ Р·Р°Р»Р° РІРєР»СЋС‡С‘РЅРЅС‹Рј: РёРЅР°С‡Рµ
+                // ElevatorManager.Update РїРµСЂРµРІРµРґС‘С‚ Р»РёС„С‚С‹ РІ NoPower Рё Р·Р°РєСЂРѕРµС‚
+                // РґРІРµСЂРё. SetPower СЃР°Рј РїРѕ СЃРµР±Рµ Р±РµР·РѕРїР°СЃРµРЅ Рё РЅРµ РјРёРіР°РµС‚, РµСЃР»Рё
+                // РїРёС‚Р°РЅРёРµ СѓР¶Рµ РІРєР»СЋС‡РµРЅРѕ.
                 try
                 {
                     if (secretEc.mainHall != null)
@@ -1458,9 +1458,9 @@ namespace OpenCodeCheats
                 {
                 }
 
-                // SetAllElevators не трогает сломанные кабины, поэтому
-                // выставляем состояние напрямую. Проверяем текущее значение,
-                // чтобы не перезапускать анимацию дверей каждый тик.
+                // SetAllElevators РЅРµ С‚СЂРѕРіР°РµС‚ СЃР»РѕРјР°РЅРЅС‹Рµ РєР°Р±РёРЅС‹, РїРѕСЌС‚РѕРјСѓ
+                // РІС‹СЃС‚Р°РІР»СЏРµРј СЃРѕСЃС‚РѕСЏРЅРёРµ РЅР°РїСЂСЏРјСѓСЋ. РџСЂРѕРІРµСЂСЏРµРј С‚РµРєСѓС‰РµРµ Р·РЅР°С‡РµРЅРёРµ,
+                // С‡С‚РѕР±С‹ РЅРµ РїРµСЂРµР·Р°РїСѓСЃРєР°С‚СЊ Р°РЅРёРјР°С†РёСЋ РґРІРµСЂРµР№ РєР°Р¶РґС‹Р№ С‚РёРє.
                 List<Elevator> elevators = secretEc.Elevators;
                 if (elevators != null)
                 {
@@ -1506,8 +1506,8 @@ namespace OpenCodeCheats
             }
         }
 
-        // Поля Notebook (spriteRenderer, sphereCollider, animator) закрытые,
-        // поэтому читаем их через reflection.
+        // РџРѕР»СЏ Notebook (spriteRenderer, sphereCollider, animator) Р·Р°РєСЂС‹С‚С‹Рµ,
+        // РїРѕСЌС‚РѕРјСѓ С‡РёС‚Р°РµРј РёС… С‡РµСЂРµР· reflection.
         private static T NotebookMember<T>(Notebook notebook, string field) where T : class
         {
             if (notebook == null)
@@ -1660,7 +1660,7 @@ namespace OpenCodeCheats
             {
             }
 
-            // Пара "дыр" в полу.
+            // РџР°СЂР° "РґС‹СЂ" РІ РїРѕР»Сѓ.
             for (int attempt = 0; attempt < 24 && holes < 2 && hole != null; attempt++)
             {
                 try
@@ -1853,7 +1853,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-                // Трещины, уходящие от "дыры" в стену.
+                // РўСЂРµС‰РёРЅС‹, СѓС…РѕРґСЏС‰РёРµ РѕС‚ "РґС‹СЂС‹" РІ СЃС‚РµРЅСѓ.
                 for (int line = 0; line < 4; line++)
                 {
                     int x = (int)(Noise(line * 5 + 1, 7) * size);
@@ -1923,12 +1923,9 @@ namespace OpenCodeCheats
             catch (Exception)
             {
                 return null;
-            }
-        }
+// --------------------------------------------------------------------- audio
 
-        // --------------------------------------------------------------------- audio
-
-        private static void StartMusic()
+        // Music disabled - no Floor6Music playback
         {
             if (musicSource != null)
             {
@@ -1956,13 +1953,13 @@ namespace OpenCodeCheats
                 musicSource.priority = 0;
                 musicSource.ignoreListenerPause = true;
                 musicSource.Play();
-            }
+            catch (Exception)
             catch (Exception)
             {
                 musicSource = null;
-            }
-        }
 
+
+        private static void StopMusic()
         private static void StopMusic()
         {
             if (musicSource == null)

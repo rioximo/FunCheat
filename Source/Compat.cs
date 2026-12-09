@@ -235,8 +235,8 @@ namespace OpenCodeCheats
                     NoArgs, "EnvironmentController.SpawnNPCs");
             }
 
-            // Запрещаем штатную музыку игры: MIDI и очереди музыкальных файлов.
-            // Собственный Floor6Music.wav играет отдельным AudioSource.
+            // Только на F6 блокируем штатную фоновую музыку; остальные звуки,
+            // включая реплики персонажей, не затрагиваются.
             Type musicManager = ResolveType("MusicManager");
             if (musicManager != null)
             {
@@ -252,20 +252,6 @@ namespace OpenCodeCheats
                     NoArgs, "MusicManager.Update(music guard)");
             }
 
-            // HappyBaldi countdown samples are queued as ordinary SoundObjects.
-            Type audioManager = ResolveType("AudioManager");
-            Type soundObject = ResolveType("SoundObject");
-            if (audioManager != null && soundObject != null)
-            {
-                TryPatch(harmony, audioManager, "QueueAudio", "PrefixSuppressHappyBaldiSound", null,
-                    new Type[] { soundObject }, "AudioManager.QueueAudio");
-                TryPatch(harmony, audioManager, "QueueAudio", "PrefixSuppressHappyBaldiSound", null,
-                    new Type[] { soundObject, typeof(bool) }, "AudioManager.QueueAudio(bool)");
-                TryPatch(harmony, audioManager, "PlaySingle", "PrefixSuppressHappyBaldiSound", null,
-                    new Type[] { soundObject }, "AudioManager.PlaySingle");
-                TryPatch(harmony, audioManager, "PlaySingle", "PrefixSuppressHappyBaldiSound", null,
-                    new Type[] { soundObject, typeof(float) }, "AudioManager.PlaySingle(float)");
-            }
         }
 
         private static readonly Type[] NoArgs = new Type[0];

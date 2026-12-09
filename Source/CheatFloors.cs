@@ -22,7 +22,6 @@ namespace OpenCodeCheats
         private static readonly List<GameObject> notebookObjects = new List<GameObject>();
         private static readonly List<Material> ownedMaterials = new List<Material>();
         private static readonly List<Texture2D> ownedTextures = new List<Texture2D>();
-        private static readonly HashSet<SoundObject> happyBaldiIntroSounds = new HashSet<SoundObject>();
         private static readonly string[] vanillaMusicSourceFields = new string[]
         {
             "midiSource", "synthSource", "fileSoure", "musicChannelSource"
@@ -38,7 +37,6 @@ namespace OpenCodeCheats
         private static float prepHideTimer;
         private static float pitWatchTimer;
         private static float pitWatchStart = -1f;
-        private static float happySoundScanAt = -1f;
         private static PitstopGameManager pitAttempted;
 
         private static bool secretPrepared;
@@ -484,6 +482,11 @@ namespace OpenCodeCheats
 
         public static void SilenceVanillaMusic()
         {
+            // Это ограничение действует исключительно пока загружен F6.
+            if (!SuppressNpcs)
+            {
+                return;
+            }
             try
             {
                 MusicManager manager = Singleton<MusicManager>.Instance;
@@ -554,84 +557,9 @@ namespace OpenCodeCheats
             }
             try
             {
+                // Stop only; do not alter source volume/mute so normal music
+                // settings are restored automatically after leaving F6.
                 source.Stop();
-                source.mute = true;
-                source.volume = 0f;
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        public static bool IsHappyBaldiIntroSound(SoundObject sound)
-        {
-            if (sound == null)
-            {
-                return false;
-            }
-            if (happyBaldiIntroSounds.Contains(sound))
-            {
-                return true;
-            }
-            if (Time.unscaledTime < happySoundScanAt)
-            {
-                return false;
-            }
-            happySoundScanAt = Time.unscaledTime + 0.35f;
-
-            try
-            {
-                HappyBaldi[] all = Resources.FindObjectsOfTypeAll<HappyBaldi>();
-                for (int i = 0; i < all.Length; i++)
-                {
-                    HappyBaldi happy = all[i];
-                    if (happy == null)
-                    {
-                        continue;
-                    }
-
-                    AddHappyBaldiSound(happy, "audIntro");
-                    AddHappyBaldiSound(happy, "audHere");
-                    AddHappyBaldiSound(happy, "audCountdown");
-                }
-            }
-            catch (Exception)
-            {
-            }
-            return happyBaldiIntroSounds.Contains(sound);
-        }
-
-        private static void AddHappyBaldiSound(HappyBaldi happy, string fieldName)
-        {
-            try
-            {
-                FieldInfo field = Compat.ResolveField(typeof(HappyBaldi), fieldName,
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (field == null)
-                {
-                    return;
-                }
-
-                object value = field.GetValue(happy);
-                SoundObject single = value as SoundObject;
-                if (single != null)
-                {
-                    happyBaldiIntroSounds.Add(single);
-                    return;
-                }
-
-                SoundObject[] sounds = value as SoundObject[];
-                if (sounds == null)
-                {
-                    return;
-                }
-                for (int i = 0; i < sounds.Length; i++)
-                {
-                    if (sounds[i] != null)
-                    {
-                        happyBaldiIntroSounds.Add(sounds[i]);
-                    }
-                }
             }
             catch (Exception)
             {

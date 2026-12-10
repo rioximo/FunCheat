@@ -28,6 +28,9 @@ namespace OpenCodeCheats
             "GitHub\n" +
             "github.com/rioximo\n" +
             "\n" +
+            "GameBanana\n" +
+            "gamebanana.com/mods/754123\n" +
+            "\n" +
             "Музыка\n" +
             "mimary — лучшие подружки (slowed down)\n" +
             "Алёна Швец\n" +
@@ -37,7 +40,7 @@ namespace OpenCodeCheats
             "\n" +
             "Версия плагина 2.7.0\n" +
             "\n" +
-            "Ты прошёл всю игру,\n" +
+            "Ты прошёл все этажи школы,\n" +
             "использовав хотя бы одну функцию чита.\n" +
             "\n" +
             "Спасибо за игру!";
@@ -108,7 +111,7 @@ namespace OpenCodeCheats
                     return;
                 }
 
-                if (IsCompletionScene(sceneName) || IsFinalElevatorFinishing() || FindPlaceholderWinManager() != null)
+                if (IsCompletionScene(sceneName) || IsFinalElevatorFinishing() || IsSecretFloorCompleted() || FindPlaceholderWinManager() != null)
                 {
                     StartCredits();
                 }
@@ -139,6 +142,19 @@ namespace OpenCodeCheats
             catch (Exception)
             {
                 return null;
+            }
+        }
+
+        private static bool IsSecretFloorCompleted()
+        {
+            try
+            {
+                return CheatFloors.SecretActive && CheatFloors.SecretTarget > 0 &&
+                       CheatFloors.SecretFound >= CheatFloors.SecretTarget;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
@@ -291,23 +307,82 @@ namespace OpenCodeCheats
                 GUI.color = Color.white;
             }
 
+            DrawFloatingSparks();
+            DrawBottomShade();
+
             float total = songLength > 0f ? songLength : FallbackSongLength;
             float progress = Mathf.Clamp01((Time.unscaledTime - startTime) / total);
+            float tNow = Time.unscaledTime - startTime;
+            float fade = Mathf.Min(Mathf.Clamp01(progress / 0.05f), Mathf.Clamp01((1f - progress) / 0.05f));
 
-            float columnX = Screen.width * 0.55f;
+            float columnX = Screen.width * 0.55f + Mathf.Sin(tNow * 0.6f) * 6f;
             float columnWidth = Screen.width * 0.42f;
             GUIStyle style = GetCreditsStyle();
+            float baseSize = Mathf.Clamp(Screen.height / 26f, 18f, 36f);
+            style.fontSize = Mathf.RoundToInt(baseSize + Mathf.Sin(tNow * 2.2f) * 1.5f);
             float textHeight = style.CalcHeight(new GUIContent(CreditsText), columnWidth);
             float startY = Screen.height + 30f;
             float endY = -textHeight - 30f;
             float y = startY + (endY - startY) * progress;
             Rect rect = new Rect(columnX, y, columnWidth, textHeight);
 
-            style.normal.textColor = new Color(0f, 0f, 0f, 0.45f);
+            DrawAccentLine(rect.x, rect.y - 16f, rect.width, fade);
+            DrawAccentLine(rect.x, rect.y + rect.height + 12f, rect.width, fade);
+
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.45f * fade);
             GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), CreditsText, style);
-            style.normal.textColor = Color.white;
+            style.normal.textColor = new Color(1f, 1f, 1f, fade);
             GUI.Label(rect, CreditsText, style);
             GUI.color = Color.white;
+        }
+
+        private static void DrawAccentLine(float x, float y, float width, float fade)
+        {
+            GUI.color = new Color(1f, 0.55f, 0.15f, 0.75f * fade);
+            GUI.DrawTexture(new Rect(x, y, width, 2f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private static void DrawBottomShade()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float h = Screen.height * 0.08f;
+                GUI.color = new Color(0f, 0f, 0f, 0.10f + i * 0.08f);
+                GUI.DrawTexture(new Rect(0f, Screen.height - (i + 1) * h, Screen.width, h), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
+
+        private static void DrawFloatingSparks()
+        {
+            float t = Time.unscaledTime - startTime;
+            for (int i = 0; i < 42; i++)
+            {
+                float seed = i * 12.9898f;
+                float fx = Frac(Mathf.Sin(seed) * 43758.5453f);
+                float fy = Frac(Mathf.Sin(seed * 1.7f + 4.2f) * 12543.1234f);
+                float speed = 12f + (i % 5) * 5f;
+                float yy = Screen.height - Mathf.Repeat(fy * Screen.height + t * speed, Screen.height + 40f) + 20f;
+                float xx = fx * Screen.width + Mathf.Sin(t * 0.7f + seed) * 18f;
+                float tw = 0.5f + 0.5f * Mathf.Sin(t * (2f + (i % 3)) + seed * 3f);
+                float size = 2f + (i % 3);
+                if (i % 3 == 0)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, 0.50f * tw);
+                }
+                else
+                {
+                    GUI.color = new Color(1f, 0.60f, 0.15f, 0.65f * tw);
+                }
+                GUI.DrawTexture(new Rect(xx, yy, size, size), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
+
+        private static float Frac(float v)
+        {
+            return v - Mathf.Floor(v);
         }
 
         private static GUIStyle GetCreditsStyle()

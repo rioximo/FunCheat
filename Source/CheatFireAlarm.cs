@@ -260,7 +260,7 @@ namespace OpenCodeCheats
                 }
             }
 
-            int limit = Mathf.Min(positions.Count, 80);
+            int limit = Mathf.Min(positions.Count, 24);
             for (int i = 0; i < limit; i++)
             {
                 Vector3 pos = positions[(i * 3) % positions.Count];
@@ -276,16 +276,38 @@ namespace OpenCodeCheats
                 sprite.color = i % 3 == 0
                     ? new Color(1f, 0.82f, 0.08f, 1f)
                     : new Color(1f, 0.28f, 0.02f, 1f);
-                root.transform.localScale = new Vector3(7f, 9f, 7f);
+                root.transform.localScale = new Vector3(3.2f, 4.2f, 3.2f);
 
                 Light light = root.AddComponent<Light>();
                 light.type = LightType.Point;
-                light.range = 12f;
-                light.intensity = 2.4f;
+                light.range = 8f;
+                light.intensity = 1.35f;
                 light.color = new Color(1f, 0.25f, 0.03f);
                 light.shadows = LightShadows.None;
 
                 fireObjects.Add(root);
+            }
+
+            if (smokeTexture == null)
+            {
+                smokeTexture = CreateSmokeTexture(96);
+            }
+            int smokeLimit = Mathf.Min(positions.Count, 24);
+            for (int i = 0; i < smokeLimit; i++)
+            {
+                Vector3 pos = positions[(i * 5) % positions.Count];
+                pos.y += 3.5f;
+                GameObject smoke = new GameObject("OpenCodeCheats_SimpleSmoke_" + i.ToString());
+                smoke.hideFlags = HideFlags.HideAndDontSave;
+                smoke.transform.position = pos;
+
+                SpriteRenderer sr = smoke.AddComponent<SpriteRenderer>();
+                sr.sprite = Sprite.Create(smokeTexture,
+                    new Rect(0f, 0f, smokeTexture.width, smokeTexture.height),
+                    new Vector2(0.5f, 0.5f), 9f);
+                sr.color = new Color(0.12f, 0.12f, 0.13f, 0.50f);
+                smoke.transform.localScale = new Vector3(9f, 9f, 9f);
+                fireObjects.Add(smoke);
             }
         }
 
@@ -298,6 +320,14 @@ namespace OpenCodeCheats
                 GameObject fire = fireObjects[i];
                 if (fire == null)
                 {
+                    continue;
+                }
+
+                if (fire.name.IndexOf("Smoke", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    float smokeSeed = i * 1.731f;
+                    float smokePulse = 1f + Mathf.Sin(fireTime * 0.4f + smokeSeed) * 0.06f;
+                    fire.transform.localScale = new Vector3(9f * smokePulse, 9f * smokePulse, 9f * smokePulse);
                     continue;
                 }
 
@@ -314,8 +344,8 @@ namespace OpenCodeCheats
                 float seed = i * 1.731f;
                 float pulse = 0.86f + Mathf.Sin(fireTime * (5.2f + (i % 5) * 0.38f) + seed) * 0.10f;
                 pulse += Mathf.PerlinNoise(seed, fireTime * 2.1f) * 0.12f;
-                fire.transform.localScale = new Vector3(pulse * 5.1f,
-                    pulse * (6.2f + (i % 4) * 0.7f), pulse * 5.1f);
+                fire.transform.localScale = new Vector3(pulse * 2.8f,
+                    pulse * (3.8f + (i % 3) * 0.45f), pulse * 2.8f);
 
                 SpriteRenderer sr = fire.GetComponent<SpriteRenderer>();
                 if (sr != null)
@@ -327,8 +357,8 @@ namespace OpenCodeCheats
                 Light light = fire.GetComponent<Light>();
                 if (light != null)
                 {
-                    light.intensity = 2.0f + Mathf.PerlinNoise(fireTime * 4f, seed) * 1.8f;
-                    light.range = 11f + Mathf.Sin(fireTime * 3f + seed) * 1.5f;
+                    light.intensity = 1.15f + Mathf.PerlinNoise(fireTime * 4f, seed) * 0.55f;
+                    light.range = 8f + Mathf.Sin(fireTime * 3f + seed) * 0.8f;
                     light.color = new Color(1f, 0.20f + (i % 4) * 0.04f, 0.03f);
                 }
             }
@@ -366,7 +396,7 @@ namespace OpenCodeCheats
                         {
                             continue;
                         }
-                        if (positions.Count == 0 || i % 11 == 0)
+                        if (positions.Count == 0 || i % 22 == 0)
                         {
                             Vector3 pos = c.FloorWorldPosition;
                             pos.y += 0.12f;
@@ -384,7 +414,7 @@ namespace OpenCodeCheats
                 positions.Add(CheatState.Player.transform.position);
             }
 
-            int limit = Mathf.Min(positions.Count, 64);
+            int limit = Mathf.Min(positions.Count, 24);
             for (int i = 0; i < limit; i++)
             {
                 Vector3 pos = positions[(i * 7) % positions.Count];
@@ -403,8 +433,8 @@ namespace OpenCodeCheats
 
                 Light light = root.AddComponent<Light>();
                 light.type = LightType.Point;
-                light.range = 13f;
-                light.intensity = 2.5f;
+                light.range = 8f;
+                light.intensity = 1.35f;
                 light.color = new Color(1f, 0.29f, 0.04f);
                 light.shadows = LightShadows.None;
 
@@ -414,11 +444,11 @@ namespace OpenCodeCheats
             // Высокие клубы дыма над самой плотной частью пожара.
             if (positions.Count > 0)
             {
-                int smokeCount = Mathf.Min(12, limit);
+                int smokeCount = Mathf.Min(32, Mathf.Max(limit, 24));
                 for (int i = 0; i < smokeCount; i++)
                 {
                     Vector3 pos = positions[(i * 5) % positions.Count];
-                    pos.y += 5.0f;
+                    pos.y += 3.5f;
                     GameObject smoke = new GameObject("OpenCodeCheats_RealSmoke_" + i.ToString());
                     smoke.hideFlags = HideFlags.HideAndDontSave;
                     smoke.transform.position = pos;
@@ -426,16 +456,16 @@ namespace OpenCodeCheats
                     ParticleSystem ps = smoke.AddComponent<ParticleSystem>();
                     ParticleSystem.MainModule main = ps.main;
                     main.loop = true;
-                    main.startLifetime = new ParticleSystem.MinMaxCurve(5.5f, 8.5f);
-                    main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
-                    main.startSize = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(8.0f, 12.0f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.3f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(8.0f, 13.0f);
                     main.startColor = new ParticleSystem.MinMaxGradient(
                         new Color(0.12f, 0.12f, 0.13f, 0.48f),
                         new Color(0.04f, 0.04f, 0.05f, 0.72f));
                     main.gravityModifier = -0.12f;
 
                     ParticleSystem.EmissionModule emission = ps.emission;
-                    emission.rateOverTime = 5f;
+                    emission.rateOverTime = 9f;
 
                     ParticleSystem.ShapeModule shape = ps.shape;
                     shape.shapeType = ParticleSystemShapeType.Cone;
@@ -467,9 +497,9 @@ namespace OpenCodeCheats
             ParticleSystem ps = root.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = ps.main;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.55f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 4.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(1.3f, 2.8f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.20f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.0f, 2.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.65f, 1.30f);
             main.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(1f, 0.85f, 0.10f, 1f),
                 new Color(1f, 0.12f, 0f, 1f));
@@ -477,7 +507,7 @@ namespace OpenCodeCheats
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
             ParticleSystem.EmissionModule emission = ps.emission;
-            emission.rateOverTime = 28f;
+            emission.rateOverTime = 16f;
 
             ParticleSystem.ShapeModule shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;

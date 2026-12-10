@@ -61,6 +61,12 @@ if (-not (Test-Path $fireAlarm)) { throw "Missing fire alarm resource: $fireAlar
 $fireTexture = Join-Path $Src 'FireTexture.png'
 if (-not (Test-Path $fireTexture)) { throw "Missing fire texture resource: $fireTexture" }
 
+$creditsMusic = Join-Path $Src 'CreditsMusic.wav'
+if (-not (Test-Path $creditsMusic)) { throw "Missing credits music resource: $creditsMusic" }
+
+$creditsBackground = Join-Path $Src 'CreditsBackground.png'
+if (-not (Test-Path $creditsBackground)) { throw "Missing credits background resource: $creditsBackground" }
+
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
@@ -88,6 +94,7 @@ $outroGz = Compress-Resource $outro 'OutroVoice.wav'
 $scaryGz = Compress-Resource $scary 'ScaryPitch.wav'
 $floor6Gz = Compress-Resource $floor6 'Floor6Music.wav'
 $fireAlarmGz = Compress-Resource $fireAlarm 'FireAlarm.wav'
+$creditsMusicGz = Compress-Resource $creditsMusic 'CreditsMusic.wav'
 
 $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
   '/codepage:65001', '/optimize+', ('/out:' + $out))
@@ -101,6 +108,8 @@ $argList += ('/resource:' + $scaryGz + ',OpenCodeCheats.ScaryPitch.wav')
 $argList += ('/resource:' + $floor6Gz + ',OpenCodeCheats.Floor6Music.wav')
 $argList += ('/resource:' + $fireAlarmGz + ',OpenCodeCheats.FireAlarm.wav')
 $argList += ('/resource:' + $fireTexture + ',OpenCodeCheats.FireTexture.png')
+$argList += ('/resource:' + $creditsMusicGz + ',OpenCodeCheats.CreditsMusic.wav')
+$argList += ('/resource:' + $creditsBackground + ',OpenCodeCheats.CreditsBackground.png')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

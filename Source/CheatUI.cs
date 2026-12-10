@@ -1695,6 +1695,7 @@ namespace OpenCodeCheats
 
         public static void Notify(string text, Color color)
         {
+            CheatCredits.MarkCheatUsed();
             text = CheatLoc.T(text);
             Toast t = new Toast();
             t.Text = text;

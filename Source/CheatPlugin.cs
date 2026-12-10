@@ -82,7 +82,7 @@ namespace OpenCodeCheats
                 bool f3Down = NativeInput.IsDown(0x72) || NativeInput.LegacyKey(KeyCode.F3);
                 if (Application.isFocused)
                 {
-                    if (f3Down && !f3WasDown)
+                    if (f3Down && !f3WasDown && !CheatCredits.Active)
                     {
                         ToggleMenu();
                     }
@@ -110,6 +110,7 @@ namespace OpenCodeCheats
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatFireAlarm.Update();
+                CheatCredits.Update();
                 CheatUI.UpdateToasts();
             }
             catch (Exception ex)
@@ -144,6 +145,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
                 CheatNullStyle.DrawOverlay();
+                CheatCredits.Draw();
             }
             catch (Exception ex)
             {

@@ -252,7 +252,7 @@ namespace OpenCodeCheats
                 semiboldFont = textFont;
             }
             stylesReady = false;
-            EnsureStyles();
+            // OnGUI calls EnsureStyles later. Never touch GUI.skin outside OnGUI.
         }
 
         private static Font CreatePanelFont(int size)

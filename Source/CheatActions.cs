@@ -3058,7 +3058,8 @@ namespace OpenCodeCheats
             }
             CheatState.Language = CheatLoc.ClampLanguage(language);
             CheatLoc.Reload();
-            CheatUI.RebuildFonts();
+            // Не пересобираем GUI-стили в Awake: GUI.skin доступен только внутри OnGUI.
+            // Стили будут создано/перестроены при первом отрисовывании меню.
             // Удалённые в 2.2.0 графические режимы больше не читаются и очищаются.
             RemoveObsoleteGraphicsPrefs();
             ClampSettings();

@@ -21,6 +21,13 @@ namespace OpenCodeCheats
         private static Texture2D fireTexture;
         private static Texture2D smokeTexture;
         private static Texture2D emberTexture;
+        private static Sprite generatedFlameSprite;
+        private static Sprite smokeSprite;
+        private static Sprite nativeSmokeSprite;
+        private static readonly List<Sprite> nativeFlameSprites = new List<Sprite>();
+        private static readonly Dictionary<GameObject, Vector3> smokeBaseScales = new Dictionary<GameObject, Vector3>();
+        private static readonly Dictionary<GameObject, Vector3> fireBaseScales = new Dictionary<GameObject, Vector3>();
+        private static bool nativeFireSearched;
         private static float fireTime;
         private static bool active;
         private static EnvironmentController alarmEc;
@@ -227,10 +234,247 @@ namespace OpenCodeCheats
                 }
             }
             fireObjects.Clear();
+            smokeBaseScales.Clear();
+            fireBaseScales.Clear();
             active = false;
             alarmEc = null;
             fireTime = 0f;
             scanTimer = 0f;
+        }
+
+        private static void EnsureNativeFireAssets()
+        {
+            if (nativeFireSearched)
+            {
+                return;
+            }
+            nativeFireSearched = true;
+
+            try
+            {
+                Sprite[] sprites = Resources.FindObjectsOfTypeAll<Sprite>();
+                HashSet<string> added = new HashSet<string>();
+                List<Sprite> sheetSprites = new List<Sprite>();
+                for (int i = 0; i < sprites.Length; i++)
+                {
+                    Sprite sprite = sprites[i];
+                    if (sprite == null || string.IsNullOrEmpty(sprite.name))
+                    {
+                        continue;
+                    }
+
+                    string name = sprite.name;
+                    string lower = name.ToLowerInvariant();
+                    bool isExactFlameFrame = name.StartsWith("Fire_", StringComparison.OrdinalIgnoreCase);
+                    bool isSheetFrame = name.StartsWith("Campfire_Sheet", StringComparison.OrdinalIgnoreCase);
+                    if (sprite.texture != null && added.Add(name))
+                    {
+                        if (isExactFlameFrame)
+                        {
+                            nativeFlameSprites.Add(sprite);
+                        }
+                        else if (isSheetFrame)
+                        {
+                            sheetSprites.Add(sprite);
+                        }
+                    }
+
+                    if (nativeSmokeSprite == null &&
+                        (lower.IndexOf("vfx_bal_event_fog", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         (lower.IndexOf("smoke", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                          lower.IndexOf("background", StringComparison.OrdinalIgnoreCase) < 0 &&
+                          lower.IndexOf("_bg", StringComparison.OrdinalIgnoreCase) < 0)))
+                    {
+                        nativeSmokeSprite = sprite;
+                    }
+                }
+
+                if (nativeFlameSprites.Count == 0)
+                {
+                    nativeFlameSprites.AddRange(sheetSprites);
+                }
+
+                nativeFlameSprites.Sort(delegate(Sprite a, Sprite b)
+                {
+                    return string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase);
+                });
+
+                Debug.LogWarning("FunCheat native fire assets: sprites=" + nativeFlameSprites.Count.ToString() +
+                    ", smoke=" + (nativeSmokeSprite == null ? "none" : nativeSmokeSprite.name));
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    Debug.LogWarning("FunCheat native fire asset search failed: " + ex.Message);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static Sprite GetFlameSprite(int index)
+        {
+            EnsureNativeFireAssets();
+            if (nativeFlameSprites.Count > 0)
+            {
+                int spriteIndex = index % nativeFlameSprites.Count;
+                if (spriteIndex < 0)
+                {
+                    spriteIndex += nativeFlameSprites.Count;
+                }
+                return nativeFlameSprites[spriteIndex];
+            }
+
+            if (fireTexture == null)
+            {
+                fireTexture = CreateFlameTexture(128);
+            }
+            if (generatedFlameSprite == null)
+            {
+                generatedFlameSprite = Sprite.Create(fireTexture,
+                    new Rect(0f, 0f, fireTexture.width, fireTexture.height),
+                    new Vector2(0.5f, 0.02f), 32f);
+            }
+            return generatedFlameSprite;
+        }
+
+        private static Sprite GetSmokeSprite()
+        {
+            EnsureNativeFireAssets();
+            if (nativeSmokeSprite != null)
+            {
+                return nativeSmokeSprite;
+            }
+            if (smokeTexture == null)
+            {
+                smokeTexture = CreateSmokeTexture(96);
+            }
+            if (smokeSprite == null)
+            {
+                smokeSprite = Sprite.Create(smokeTexture,
+                    new Rect(0f, 0f, smokeTexture.width, smokeTexture.height),
+                    new Vector2(0.5f, 0.5f), 32f);
+            }
+            return smokeSprite;
+        }
+
+        private static void RegisterFireScale(GameObject root, Sprite sprite)
+        {
+            Vector3 scale = new Vector3(2.8f, 4.2f, 2.8f);
+            if (sprite != null)
+            {
+                if (sprite.bounds.size.x > 0.01f)
+                {
+                    scale.x = 2.8f / sprite.bounds.size.x;
+                }
+                if (sprite.bounds.size.y > 0.01f)
+                {
+                    scale.y = 4.2f / sprite.bounds.size.y;
+                }
+            }
+            root.transform.localScale = scale;
+            fireBaseScales[root] = scale;
+        }
+
+        private static void CreateSchoolWideSmoke(EnvironmentController ec)
+        {
+            if (ec == null)
+            {
+                return;
+            }
+
+            List<Vector3> positions = new List<Vector3>();
+            try
+            {
+                if (ec.rooms != null)
+                {
+                    for (int r = 0; r < ec.rooms.Count; r++)
+                    {
+                        RoomController room = ec.rooms[r];
+                        if (room == null || room.cells == null)
+                        {
+                            continue;
+                        }
+                        for (int i = 0; i < room.cells.Count; i++)
+                        {
+                            Cell cell = room.cells[i];
+                            if (cell != null)
+                            {
+                                positions.Add(cell.FloorWorldPosition);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (positions.Count == 0 && ec.lights != null)
+            {
+                for (int i = 0; i < ec.lights.Count; i++)
+                {
+                    Cell cell = ec.lights[i];
+                    if (cell != null)
+                    {
+                        positions.Add(cell.FloorWorldPosition);
+                    }
+                }
+            }
+
+            if (positions.Count == 0)
+            {
+                return;
+            }
+
+            Sprite smoke = GetSmokeSprite();
+            if (smoke == null)
+            {
+                return;
+            }
+
+            const int targetPerLayer = 72;
+            int stride = Mathf.Max(1, Mathf.CeilToInt(positions.Count / (float)targetPerLayer));
+            int created = 0;
+            for (int layer = 0; layer < 2; layer++)
+            {
+                float yOffset = layer == 0 ? 1.35f : 3.75f;
+                float desiredWidth = layer == 0 ? 13f : 18f;
+                float desiredHeight = layer == 0 ? 4.5f : 6.5f;
+                float alpha = layer == 0 ? 0.36f : 0.27f;
+                string layerName = layer == 0 ? "Floor" : "Ceiling";
+
+                for (int i = 0; i < positions.Count && created < targetPerLayer; i += stride)
+                {
+                    Vector3 pos = positions[i];
+                    pos.y += yOffset;
+                    GameObject root = new GameObject("OpenCodeCheats_SchoolSmoke" + layerName + "_" + created.ToString());
+                    root.hideFlags = HideFlags.HideAndDontSave;
+                    root.transform.position = pos;
+
+                    SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
+                    renderer.sprite = smoke;
+                    renderer.color = new Color(0.10f, 0.11f, 0.12f, alpha);
+                    renderer.sortingOrder = 90;
+
+                    Vector3 scale = Vector3.one;
+                    if (smoke.bounds.size.x > 0.01f)
+                    {
+                        scale.x = desiredWidth / smoke.bounds.size.x;
+                    }
+                    if (smoke.bounds.size.y > 0.01f)
+                    {
+                        scale.y = desiredHeight / smoke.bounds.size.y;
+                    }
+                    root.transform.localScale = scale;
+                    smokeBaseScales[root] = scale;
+                    fireObjects.Add(root);
+                    created++;
+                }
+                created = 0;
+            }
         }
 
         private static void CreateSimpleFireFallback(EnvironmentController ec)
@@ -270,13 +514,13 @@ namespace OpenCodeCheats
                 root.transform.position = pos;
 
                 SpriteRenderer sprite = root.AddComponent<SpriteRenderer>();
-                sprite.sprite = Sprite.Create(fireTexture,
-                    new Rect(0f, 0f, fireTexture.width, fireTexture.height),
-                    new Vector2(0.5f, 0.02f), 11f);
-                sprite.color = i % 3 == 0
-                    ? new Color(1f, 0.82f, 0.08f, 1f)
-                    : new Color(1f, 0.28f, 0.02f, 1f);
-                root.transform.localScale = new Vector3(3.2f, 4.2f, 3.2f);
+                sprite.sprite = GetFlameSprite(i);
+                sprite.color = nativeFlameSprites.Count > 0
+                    ? new Color(1f, 0.95f, 0.90f, 1f)
+                    : (i % 3 == 0
+                        ? new Color(1f, 0.82f, 0.08f, 1f)
+                        : new Color(1f, 0.28f, 0.02f, 1f));
+                RegisterFireScale(root, sprite.sprite);
 
                 Light light = root.AddComponent<Light>();
                 light.type = LightType.Point;
@@ -288,27 +532,7 @@ namespace OpenCodeCheats
                 fireObjects.Add(root);
             }
 
-            if (smokeTexture == null)
-            {
-                smokeTexture = CreateSmokeTexture(96);
-            }
-            int smokeLimit = Mathf.Min(positions.Count, 24);
-            for (int i = 0; i < smokeLimit; i++)
-            {
-                Vector3 pos = positions[(i * 5) % positions.Count];
-                pos.y += 3.5f;
-                GameObject smoke = new GameObject("OpenCodeCheats_SimpleSmoke_" + i.ToString());
-                smoke.hideFlags = HideFlags.HideAndDontSave;
-                smoke.transform.position = pos;
-
-                SpriteRenderer sr = smoke.AddComponent<SpriteRenderer>();
-                sr.sprite = Sprite.Create(smokeTexture,
-                    new Rect(0f, 0f, smokeTexture.width, smokeTexture.height),
-                    new Vector2(0.5f, 0.5f), 9f);
-                sr.color = new Color(0.12f, 0.12f, 0.13f, 0.50f);
-                smoke.transform.localScale = new Vector3(9f, 9f, 9f);
-                fireObjects.Add(smoke);
-            }
+            CreateSchoolWideSmoke(ec);
         }
 
         private static void UpdateRealisticFire()
@@ -325,9 +549,31 @@ namespace OpenCodeCheats
 
                 if (fire.name.IndexOf("Smoke", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
+                    if (fire.GetComponent<ParticleSystem>() != null)
+                    {
+                        continue;
+                    }
+
+                    if (cam != null)
+                    {
+                        Vector3 smokeLook = cam.transform.position - fire.transform.position;
+                        if (smokeLook.sqrMagnitude > 0.01f)
+                        {
+                            fire.transform.rotation = Quaternion.LookRotation(smokeLook.normalized, Vector3.up);
+                        }
+                    }
+
                     float smokeSeed = i * 1.731f;
                     float smokePulse = 1f + Mathf.Sin(fireTime * 0.4f + smokeSeed) * 0.06f;
-                    fire.transform.localScale = new Vector3(9f * smokePulse, 9f * smokePulse, 9f * smokePulse);
+                    Vector3 smokeBaseScale;
+                    if (!smokeBaseScales.TryGetValue(fire, out smokeBaseScale))
+                    {
+                        smokeBaseScale = fire.transform.localScale;
+                    }
+                    fire.transform.localScale = new Vector3(
+                        smokeBaseScale.x * smokePulse,
+                        smokeBaseScale.y * smokePulse,
+                        smokeBaseScale.z * smokePulse);
                     continue;
                 }
 
@@ -344,14 +590,42 @@ namespace OpenCodeCheats
                 float seed = i * 1.731f;
                 float pulse = 0.86f + Mathf.Sin(fireTime * (5.2f + (i % 5) * 0.38f) + seed) * 0.10f;
                 pulse += Mathf.PerlinNoise(seed, fireTime * 2.1f) * 0.12f;
-                fire.transform.localScale = new Vector3(pulse * 2.8f,
-                    pulse * (3.8f + (i % 3) * 0.45f), pulse * 2.8f);
+                Vector3 fireBaseScale;
+                if (fireBaseScales.TryGetValue(fire, out fireBaseScale))
+                {
+                    fire.transform.localScale = new Vector3(
+                        fireBaseScale.x * pulse,
+                        fireBaseScale.y * pulse,
+                        fireBaseScale.z * pulse);
+                }
+                else
+                {
+                    fire.transform.localScale = new Vector3(pulse * 2.8f,
+                        pulse * (3.8f + (i % 3) * 0.45f), pulse * 2.8f);
+                }
 
                 SpriteRenderer sr = fire.GetComponent<SpriteRenderer>();
                 if (sr != null)
                 {
-                    float red = 0.78f + Mathf.Sin(fireTime * 7f + seed) * 0.12f;
-                    sr.color = new Color(1f, red, 0.06f + (i % 3) * 0.025f, 0.96f);
+                    if (nativeFlameSprites.Count > 0)
+                    {
+                        int frame = Mathf.FloorToInt(fireTime * 9f + i * 0.63f) % nativeFlameSprites.Count;
+                        if (frame < 0)
+                        {
+                            frame += nativeFlameSprites.Count;
+                        }
+                        Sprite frameSprite = nativeFlameSprites[frame];
+                        if (sr.sprite != frameSprite)
+                        {
+                            sr.sprite = frameSprite;
+                        }
+                        sr.color = new Color(1f, 0.96f, 0.92f, 0.98f);
+                    }
+                    else
+                    {
+                        float red = 0.78f + Mathf.Sin(fireTime * 7f + seed) * 0.12f;
+                        sr.color = new Color(1f, red, 0.06f + (i % 3) * 0.025f, 0.96f);
+                    }
                 }
 
                 Light light = fire.GetComponent<Light>();
@@ -384,7 +658,7 @@ namespace OpenCodeCheats
                 emberTexture = CreateEmberTexture(32);
             }
 
-            List<Vector3> positions = new List<Vector3>();
+            List<Vector3> allPositions = new List<Vector3>();
             try
             {
                 if (ec.lights != null)
@@ -396,12 +670,9 @@ namespace OpenCodeCheats
                         {
                             continue;
                         }
-                        if (positions.Count == 0 || i % 22 == 0)
-                        {
-                            Vector3 pos = c.FloorWorldPosition;
-                            pos.y += 0.12f;
-                            positions.Add(pos);
-                        }
+                        Vector3 pos = c.FloorWorldPosition;
+                        pos.y += 0.12f;
+                        allPositions.Add(pos);
                     }
                 }
             }
@@ -409,25 +680,33 @@ namespace OpenCodeCheats
             {
             }
 
+            List<Vector3> positions = new List<Vector3>();
+            int positionStride = Mathf.Max(1, Mathf.CeilToInt(allPositions.Count / 28f));
+            for (int i = 0; i < allPositions.Count && positions.Count < 28; i += positionStride)
+            {
+                positions.Add(allPositions[i]);
+            }
+
             if (positions.Count == 0 && CheatState.Player != null)
             {
                 positions.Add(CheatState.Player.transform.position);
             }
 
-            int limit = Mathf.Min(positions.Count, 24);
+            int limit = positions.Count;
             for (int i = 0; i < limit; i++)
             {
-                Vector3 pos = positions[(i * 7) % positions.Count];
+                Vector3 pos = positions[i];
                 GameObject root = new GameObject("OpenCodeCheats_RealFire_" + i.ToString());
                 root.hideFlags = HideFlags.HideAndDontSave;
                 root.transform.position = pos;
 
                 SpriteRenderer flame = root.AddComponent<SpriteRenderer>();
-                flame.sprite = Sprite.Create(fireTexture,
-                    new Rect(0f, 0f, fireTexture.width, fireTexture.height),
-                    new Vector2(0.5f, 0.02f), 16f);
-                flame.color = new Color(1f, 0.70f + (i % 3) * 0.08f, 0.05f, 0.98f);
+                flame.sprite = GetFlameSprite(i);
+                flame.color = nativeFlameSprites.Count > 0
+                    ? new Color(1f, 0.96f, 0.92f, 0.98f)
+                    : new Color(1f, 0.70f + (i % 3) * 0.08f, 0.05f, 0.98f);
                 flame.sortingOrder = 100;
+                RegisterFireScale(root, flame.sprite);
 
                 AddRealisticParticleSystem(root, flame, i);
 
@@ -489,6 +768,7 @@ namespace OpenCodeCheats
                 }
             }
 
+            CreateSchoolWideSmoke(ec);
             fireTime = 0f;
         }
 

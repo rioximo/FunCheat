@@ -109,6 +109,7 @@ namespace OpenCodeCheats
                 CheatFloors.Update();
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
+                CheatFireAlarm.Update();
                 CheatUI.UpdateToasts();
             }
             catch (Exception ex)

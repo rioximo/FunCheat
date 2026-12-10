@@ -45,6 +45,12 @@ namespace OpenCodeCheats
         {
             try
             {
+                CheatCredits.Update();
+                if (CheatCredits.Active)
+                {
+                    Time.timeScale = 0f;
+                    return;
+                }
                 if (CheatState.CloseRequested)
                 {
                     CheatState.CloseRequested = false;
@@ -110,7 +116,6 @@ namespace OpenCodeCheats
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatFireAlarm.Update();
-                CheatCredits.Update();
                 CheatUI.UpdateToasts();
             }
             catch (Exception ex)
@@ -123,6 +128,10 @@ namespace OpenCodeCheats
         {
             try
             {
+                if (CheatCredits.Active)
+                {
+                    return;
+                }
                 CheatFloors.LateUpdate();
                 // Страхуемся от музыкальных источников игры, которые могли
                 // быть запущены напрямую, минуя вызовы PlayMidi.
@@ -137,6 +146,11 @@ namespace OpenCodeCheats
         {
             try
             {
+                if (CheatCredits.Active)
+                {
+                    CheatCredits.Draw();
+                    return;
+                }
                 if (CheatState.MenuOpen)
                 {
                     CheatUI.Draw();
@@ -145,7 +159,6 @@ namespace OpenCodeCheats
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
                 CheatNullStyle.DrawOverlay();
-                CheatCredits.Draw();
             }
             catch (Exception ex)
             {

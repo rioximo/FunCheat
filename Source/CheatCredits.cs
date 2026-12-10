@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -21,29 +22,31 @@ namespace OpenCodeCheats
 
         private const string CreditsTitle = "F U N C H E A T";
 
-        private const string CreditsText =
-            "Идея и разработка\n" +
-            "rioximo\n" +
-            "\n" +
-            "GitHub\n" +
-            "github.com/rioximo\n" +
-            "\n" +
-            "GameBanana\n" +
-            "gamebanana.com/mods/754123\n" +
-            "\n" +
-            "Музыка\n" +
-            "mimary — лучшие подружки (slowed down)\n" +
-            "Алёна Швец\n" +
-            "\n" +
-            "Baldi's Basics Plus\n" +
-            "Basically Games\n" +
-            "\n" +
-            "Версия плагина 2.7.0\n" +
-            "\n" +
-            "Ты прошёл все этажи школы,\n" +
-            "использовав хотя бы одну функцию чита.\n" +
-            "\n" +
-            "Спасибо за игру!";
+        private static string BuildCreditsText()
+        {
+            return CheatLoc.T("Идея и разработка") + "\n" +
+                "rioximo\n" +
+                "\n" +
+                "GitHub\n" +
+                "github.com/rioximo\n" +
+                "\n" +
+                "GameBanana\n" +
+                "gamebanana.com/mods/754123\n" +
+                "\n" +
+                CheatLoc.T("Музыка") + "\n" +
+                "mimary — лучшие подружки (slowed down)\n" +
+                "Алёна Швец\n" +
+                "\n" +
+                "Baldi's Basics Plus\n" +
+                "Basically Games\n" +
+                "\n" +
+                CheatLoc.T("Версия плагина 2.7.0") + "\n" +
+                "\n" +
+                CheatLoc.T("Ты прошёл все этажи школы,") + "\n" +
+                CheatLoc.T("использовав хотя бы одну функцию чита.") + "\n" +
+                "\n" +
+                CheatLoc.T("Спасибо за игру!");
+        }
 
         private static bool active;
         private static bool runUsedCheat;
@@ -57,6 +60,11 @@ namespace OpenCodeCheats
         private static bool backgroundTried;
         private static GUIStyle creditsStyle;
         private static GUIStyle titleStyle;
+        private static float pendingWinSince;
+        private static bool sawDancingBaldi;
+        private static float savedTimeScale = 1f;
+        private static float muteScanTimer;
+        private static readonly List<AudioSource> mutedSources = new List<AudioSource>();
 
         public static bool Active
         {
@@ -94,6 +102,8 @@ namespace OpenCodeCheats
                 {
                     runUsedCheat = false;
                     floorsFinished = 0;
+                    pendingWinSince = 0f;
+                    sawDancingBaldi = false;
                     return;
                 }
 
@@ -114,9 +124,25 @@ namespace OpenCodeCheats
                     return;
                 }
 
-                if (IsCompletionScene(sceneName) || IsFinalElevatorFinishing() || IsSecretFloorCompleted() || FindCompletionObject() != null)
+                if (pendingWinSince > 0f)
                 {
-                    StartCredits();
+                    HandleNormalWinPending();
+                    return;
+                }
+
+                UnityEngine.Object completionObject = FindCompletionObject();
+                bool placeholderWin = completionObject is PlaceholderWinManager;
+                if (placeholderWin || IsCompletionScene(sceneName) || IsFinalElevatorFinishing() ||
+                    IsSecretFloorCompleted() || completionObject != null)
+                {
+                    if (IsNormalStoryManager())
+                    {
+                        BeginNormalWinPending();
+                    }
+                    else
+                    {
+                        StartCredits();
+                    }
                 }
             }
             catch (Exception)
@@ -228,7 +254,78 @@ namespace OpenCodeCheats
 
             if (final)
             {
+                if (manager is MainGameManager)
+                {
+                    BeginNormalWinPending();
+                }
+                else
+                {
+                    StartCredits();
+                }
+            }
+        }
+
+        private static bool IsNormalStoryManager()
+        {
+            try
+            {
+                BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+                return manager is MainGameManager;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void BeginNormalWinPending()
+        {
+            if (pendingWinSince <= 0f)
+            {
+                pendingWinSince = Time.unscaledTime;
+                sawDancingBaldi = false;
+            }
+        }
+
+        private static void HandleNormalWinPending()
+        {
+            // В обычном режиме сначала идёт поздравление Балди на сцене победы:
+            // титры стартуют только после его танца, либо через 15 секунд как запасной вариант.
+            float waited = Time.unscaledTime - pendingWinSince;
+            bool dancing = IsDancingBaldiActive();
+            if (dancing)
+            {
+                sawDancingBaldi = true;
+            }
+            if ((sawDancingBaldi && !dancing) || waited >= 15f)
+            {
+                pendingWinSince = 0f;
+                sawDancingBaldi = false;
                 StartCredits();
+            }
+        }
+
+        private static bool IsDancingBaldiActive()
+        {
+            try
+            {
+                PlaceholderWinManager win = UnityEngine.Object.FindObjectOfType<PlaceholderWinManager>();
+                if (win == null)
+                {
+                    return false;
+                }
+                FieldInfo field = Compat.ResolveField(typeof(PlaceholderWinManager), "dancingBaldi",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy);
+                if (field == null)
+                {
+                    return false;
+                }
+                Component dancing = field.GetValue(win) as Component;
+                return dancing != null && dancing.gameObject.activeInHierarchy;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
@@ -283,6 +380,9 @@ namespace OpenCodeCheats
             active = true;
             startTime = Time.unscaledTime;
             songLength = FallbackSongLength;
+            savedTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            muteScanTimer = 0f;
 
             EnsureBackground();
 
@@ -324,6 +424,17 @@ namespace OpenCodeCheats
 
         private static void UpdateActive()
         {
+            if (Time.timeScale != 0f)
+            {
+                Time.timeScale = 0f;
+            }
+            muteScanTimer -= Time.unscaledDeltaTime;
+            if (muteScanTimer <= 0f)
+            {
+                muteScanTimer = 0.25f;
+                MuteOtherSources();
+            }
+
             float total = songLength > 0f ? songLength : FallbackSongLength;
             float elapsed = Time.unscaledTime - startTime;
             bool ended = elapsed >= total;
@@ -338,11 +449,57 @@ namespace OpenCodeCheats
             }
         }
 
+        private static void MuteOtherSources()
+        {
+            try
+            {
+                AudioSource[] all = UnityEngine.Object.FindObjectsOfType<AudioSource>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    AudioSource s = all[i];
+                    if (s == null || s == source || s.mute)
+                    {
+                        continue;
+                    }
+                    s.mute = true;
+                    if (!mutedSources.Contains(s))
+                    {
+                        mutedSources.Add(s);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static void UnmuteAllSources()
+        {
+            for (int i = 0; i < mutedSources.Count; i++)
+            {
+                try
+                {
+                    if (mutedSources[i] != null)
+                    {
+                        mutedSources[i].mute = false;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            mutedSources.Clear();
+        }
+
         private static void Finish()
         {
             active = false;
             runUsedCheat = false;
             floorsFinished = 0;
+            pendingWinSince = 0f;
+            sawDancingBaldi = false;
+            Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
+            UnmuteAllSources();
             if (source != null)
             {
                 try
@@ -411,7 +568,8 @@ namespace OpenCodeCheats
             GUIStyle style = GetCreditsStyle();
             float baseSize = Mathf.Clamp(Screen.height / 26f, 18f, 36f);
             style.fontSize = Mathf.RoundToInt(baseSize + Mathf.Sin(tNow * 2.2f) * 1.5f);
-            float textHeight = style.CalcHeight(new GUIContent(CreditsText), columnWidth);
+            string creditsText = BuildCreditsText();
+            float textHeight = style.CalcHeight(new GUIContent(creditsText), columnWidth);
             GUIStyle title = GetTitleStyle();
             float titleHeight = title.CalcHeight(new GUIContent(CreditsTitle), columnWidth);
             float groupHeight = titleHeight + 28f + textHeight;
@@ -431,9 +589,9 @@ namespace OpenCodeCheats
             GUI.Label(titleRect, CreditsTitle, title);
 
             style.normal.textColor = new Color(0f, 0f, 0f, 0.45f * fade);
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), CreditsText, style);
+            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), creditsText, style);
             style.normal.textColor = new Color(1f, 1f, 1f, fade);
-            GUI.Label(rect, CreditsText, style);
+            GUI.Label(rect, creditsText, style);
             GUI.color = Color.white;
         }
 

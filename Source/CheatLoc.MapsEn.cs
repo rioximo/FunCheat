@@ -7,7 +7,7 @@ namespace OpenCodeCheats
     {
         internal static Dictionary<string, string> BuildMapEn()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1374);
+            Dictionary<string, string> d = new Dictionary<string, string>(1381);
             d["  ·  пропущено: "] = "  ·  skipped: ";
             d["  · пропуснати: "] = "  · пропуснати: ";
             d["  · пропущено: "] = "  · пропущено: ";
@@ -209,6 +209,7 @@ namespace OpenCodeCheats
             d["YTP точки"] = "YTP точки";
             d["YTP уже макс"] = "YTP уже макс";
             d["YTP уже максимум"] = "YTP is already maximum";
+            d["mimary — лучшие подружки (slowed down)\n"] = "mimary — лучшие подружки (slowed down)\n";
             d["ІКРЕСТЬ"] = "ІКРЕСТЬ";
             d["ІНФО"] = "ІНФО";
             d["Ігрова версія"] = "Ігрова версія";
@@ -248,6 +249,7 @@ namespace OpenCodeCheats
             d["Актуальна мова"] = "Актуальна мова";
             d["Актуальная версия"] = "Current version";
             d["Акцент"] = "Accent";
+            d["Алёна Швец\n"] = "Алёна Швец\n";
             d["Артикул"] = "Артикул";
             d["Асансьор"] = "Асансьор";
             d["Асансьорът не е намерен"] = "Асансьорът не е намерен";
@@ -333,6 +335,7 @@ namespace OpenCodeCheats
             d["Версия Unity"] = "Unity version";
             d["Версия игры"] = "Game version";
             d["Версия на играта"] = "Версия на играта";
+            d["Версия плагина 2.7.0"] = "Plugin version 2.7.0";
             d["Версія"] = "Версія";
             d["Версія Unity"] = "Версія Unity";
             d["Вече активен: "] = "Вече активен: ";
@@ -584,6 +587,7 @@ namespace OpenCodeCheats
             d["Игра"] = "Game";
             d["Играч"] = "Играч";
             d["Игрок"] = "Player";
+            d["Идея и разработка"] = "Idea and development";
             d["Идёт загрузка, подождите"] = "Loading, please wait";
             d["Издръжливост ∞"] = "Издръжливост ∞";
             d["Издръжливостта е възстановена"] = "Издръжливостта е възстановена";
@@ -1106,6 +1110,7 @@ namespace OpenCodeCheats
             d["Спавн"] = "Spawn";
             d["Спавн ×"] = "Spawn ×";
             d["Спалах"] = "Спалах";
+            d["Спасибо за игру!"] = "Thanks for playing!";
             d["Спаун"] = "Спаун";
             d["Спаун ×"] = "Спаун ×";
             d["Список предметов пуст"] = "Item list is empty";
@@ -1216,6 +1221,7 @@ namespace OpenCodeCheats
             d["Трябва да помете"] = "Трябва да помете";
             d["Туман"] = "Fog";
             d["Търсене"] = "Търсене";
+            d["Ты прошёл все этажи школы,"] = "You cleared every floor of the school,";
             d["У буфері обміну немає конфігурації OpenCode"] = "У буфері обміну немає конфігурації OpenCode";
             d["У світі не знайдено предметів"] = "У світі не знайдено предметів";
             d["УРОВЕНЬ"] = "LEVEL";
@@ -1325,6 +1331,7 @@ namespace OpenCodeCheats
             d["затвори"] = "затвори";
             d["зберегти"] = "зберегти";
             d["зошити"] = "зошити";
+            d["использовав хотя бы одну функцию чита."] = "using at least one cheat function.";
             d["квартал"] = "квартал";
             d["квасоля"] = "квасоля";
             d["копие"] = "копие";

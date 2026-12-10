@@ -80,6 +80,11 @@ namespace OpenCodeCheats
             CheatFireAlarm.RequestRefresh();
         }
 
+        public static void PostfixFinishLevel(BaseGameManager __instance)
+        {
+            CheatCredits.OnLevelFinished(__instance);
+        }
+
         // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:
         // подавляем только NullReferenceException, остальные исключения
         // пробрасываем дальше без изменений.

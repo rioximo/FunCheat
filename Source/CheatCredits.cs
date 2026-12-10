@@ -19,9 +19,9 @@ namespace OpenCodeCheats
         // mimary — лучшие подружки (slowed down), 3:29.51.
         private const float FallbackSongLength = 209.51f;
 
+        private const string CreditsTitle = "F U N C H E A T";
+
         private const string CreditsText =
-            "FUNCHEAT\n" +
-            "\n" +
             "Идея и разработка\n" +
             "rioximo\n" +
             "\n" +
@@ -47,6 +47,7 @@ namespace OpenCodeCheats
 
         private static bool active;
         private static bool runUsedCheat;
+        private static int floorsFinished;
         private static float scanTimer;
         private static float startTime;
         private static float songLength;
@@ -55,6 +56,7 @@ namespace OpenCodeCheats
         private static Texture2D background;
         private static bool backgroundTried;
         private static GUIStyle creditsStyle;
+        private static GUIStyle titleStyle;
 
         public static bool Active
         {
@@ -91,6 +93,7 @@ namespace OpenCodeCheats
                 if (string.Equals(sceneName, "MainMenu", StringComparison.OrdinalIgnoreCase))
                 {
                     runUsedCheat = false;
+                    floorsFinished = 0;
                     return;
                 }
 
@@ -111,7 +114,7 @@ namespace OpenCodeCheats
                     return;
                 }
 
-                if (IsCompletionScene(sceneName) || IsFinalElevatorFinishing() || IsSecretFloorCompleted() || FindPlaceholderWinManager() != null)
+                if (IsCompletionScene(sceneName) || IsFinalElevatorFinishing() || IsSecretFloorCompleted() || FindCompletionObject() != null)
                 {
                     StartCredits();
                 }
@@ -133,15 +136,99 @@ namespace OpenCodeCheats
                    sceneName.IndexOf("Ending", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static PlaceholderWinManager FindPlaceholderWinManager()
+        private static UnityEngine.Object FindCompletionObject()
         {
             try
             {
-                return UnityEngine.Object.FindObjectOfType<PlaceholderWinManager>();
+                PlaceholderWinManager win = UnityEngine.Object.FindObjectOfType<PlaceholderWinManager>();
+                if (win != null)
+                {
+                    return win;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                ChallengeWin challenge = UnityEngine.Object.FindObjectOfType<ChallengeWin>();
+                if (challenge != null)
+                {
+                    return challenge;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                DemoWinScene demo = UnityEngine.Object.FindObjectOfType<DemoWinScene>();
+                if (demo != null)
+                {
+                    return demo;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                return UnityEngine.Object.FindObjectOfType<Credits>();
             }
             catch (Exception)
             {
                 return null;
+            }
+        }
+
+        // Вызывается Harmony-патчем после завершения этажа в любом режиме.
+        public static void OnLevelFinished(BaseGameManager manager)
+        {
+            if (active || manager == null)
+            {
+                return;
+            }
+            try
+            {
+                if (CheatState.AnyCheatActive())
+                {
+                    runUsedCheat = true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            if (!runUsedCheat)
+            {
+                return;
+            }
+
+            floorsFinished++;
+            bool final = false;
+            try
+            {
+                final = manager.levelObject != null && manager.levelObject.finalLevel;
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                if (!final && !(manager is EndlessGameManager))
+                {
+                    if (manager.CurrentLevel >= 5 || floorsFinished >= 5)
+                    {
+                        final = true;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (final)
+            {
+                StartCredits();
             }
         }
 
@@ -255,6 +342,7 @@ namespace OpenCodeCheats
         {
             active = false;
             runUsedCheat = false;
+            floorsFinished = 0;
             if (source != null)
             {
                 try
@@ -290,14 +378,20 @@ namespace OpenCodeCheats
                 return;
             }
 
+            float total = songLength > 0f ? songLength : FallbackSongLength;
+            float progress = Mathf.Clamp01((Time.unscaledTime - startTime) / total);
+            float tNow = Time.unscaledTime - startTime;
+
             Texture2D tex = EnsureBackground();
             GUI.color = Color.white;
             if (tex != null)
             {
                 float scale = Mathf.Max(Screen.width / (float)tex.width, Screen.height / (float)tex.height);
+                scale *= 1.03f + 0.09f * progress;
                 float w = tex.width * scale;
                 float h = tex.height * scale;
-                GUI.DrawTexture(new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h),
+                float panX = -progress * 36f;
+                GUI.DrawTexture(new Rect((Screen.width - w) * 0.5f + panX, (Screen.height - h) * 0.5f, w, h),
                     tex, ScaleMode.StretchToFill, true, 0f);
             }
             else
@@ -309,10 +403,7 @@ namespace OpenCodeCheats
 
             DrawFloatingSparks();
             DrawBottomShade();
-
-            float total = songLength > 0f ? songLength : FallbackSongLength;
-            float progress = Mathf.Clamp01((Time.unscaledTime - startTime) / total);
-            float tNow = Time.unscaledTime - startTime;
+            DrawVignette();
             float fade = Mathf.Min(Mathf.Clamp01(progress / 0.05f), Mathf.Clamp01((1f - progress) / 0.05f));
 
             float columnX = Screen.width * 0.55f + Mathf.Sin(tNow * 0.6f) * 6f;
@@ -321,18 +412,59 @@ namespace OpenCodeCheats
             float baseSize = Mathf.Clamp(Screen.height / 26f, 18f, 36f);
             style.fontSize = Mathf.RoundToInt(baseSize + Mathf.Sin(tNow * 2.2f) * 1.5f);
             float textHeight = style.CalcHeight(new GUIContent(CreditsText), columnWidth);
+            GUIStyle title = GetTitleStyle();
+            float titleHeight = title.CalcHeight(new GUIContent(CreditsTitle), columnWidth);
+            float groupHeight = titleHeight + 28f + textHeight;
             float startY = Screen.height + 30f;
-            float endY = -textHeight - 30f;
+            float endY = -groupHeight - 30f;
             float y = startY + (endY - startY) * progress;
-            Rect rect = new Rect(columnX, y, columnWidth, textHeight);
+            Rect titleRect = new Rect(columnX, y, columnWidth, titleHeight);
+            Rect rect = new Rect(columnX, y + titleHeight + 28f, columnWidth, textHeight);
 
-            DrawAccentLine(rect.x, rect.y - 16f, rect.width, fade);
-            DrawAccentLine(rect.x, rect.y + rect.height + 12f, rect.width, fade);
+            DrawAccentLine(rect.x, y - 14f, rect.width, fade);
+            DrawAccentLine(rect.x, y + groupHeight + 10f, rect.width, fade);
+
+            title.normal.textColor = new Color(1f, 0.55f, 0.15f, 0.35f * fade);
+            GUI.Label(new Rect(titleRect.x - 2f, titleRect.y - 2f, titleRect.width, titleRect.height), CreditsTitle, title);
+            GUI.Label(new Rect(titleRect.x + 2f, titleRect.y + 2f, titleRect.width, titleRect.height), CreditsTitle, title);
+            title.normal.textColor = new Color(1f, 1f, 1f, fade);
+            GUI.Label(titleRect, CreditsTitle, title);
 
             style.normal.textColor = new Color(0f, 0f, 0f, 0.45f * fade);
             GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), CreditsText, style);
             style.normal.textColor = new Color(1f, 1f, 1f, fade);
             GUI.Label(rect, CreditsText, style);
+            GUI.color = Color.white;
+        }
+
+        private static GUIStyle GetTitleStyle()
+        {
+            if (titleStyle == null)
+            {
+                titleStyle = new GUIStyle(GUI.skin.label);
+                titleStyle.alignment = TextAnchor.UpperCenter;
+                titleStyle.wordWrap = false;
+                titleStyle.richText = false;
+                titleStyle.fontStyle = FontStyle.Bold;
+            }
+            titleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(Screen.height / 11f, 36f, 76f));
+            titleStyle.normal.textColor = Color.white;
+            return titleStyle;
+        }
+
+        private static void DrawVignette()
+        {
+            const int steps = 10;
+            float strip = 14f;
+            for (int i = 0; i < steps; i++)
+            {
+                float alpha = 0.055f * (steps - i);
+                GUI.color = new Color(0f, 0f, 0f, alpha);
+                GUI.DrawTexture(new Rect(0f, i * strip, Screen.width, strip), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(0f, Screen.height - (i + 1) * strip, Screen.width, strip), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(i * strip, 0f, strip, Screen.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(Screen.width - (i + 1) * strip, 0f, strip, Screen.height), Texture2D.whiteTexture);
+            }
             GUI.color = Color.white;
         }
 

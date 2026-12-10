@@ -237,6 +237,9 @@ namespace OpenCodeCheats
                     new Type[] { typeof(bool) }, "EnvironmentController.SetAllLights");
             }
 
+            TryPatch(harmony, typeof(BaseGameManager), "FinishLevel", null, "PostfixFinishLevel",
+                NoArgs, "BaseGameManager.FinishLevel");
+
             Type roomController = ResolveType("RoomController");
             if (roomController != null)
             {

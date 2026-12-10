@@ -71,6 +71,37 @@ namespace OpenCodeCheats
         {
             try
             {
+                // Патч игры отключает питание RoomController, а иногда ещё не успевает
+                // обновить ec.lights. Поэтому power-комната имеет приоритет.
+                if (ec.mainHall != null)
+                {
+                    Type roomType = ec.mainHall.GetType();
+                    string[] boolNames = new string[] { "power", "powered", "isPowered", "hasPower", "powerOn", "lightsOn" };
+                    for (int i = 0; i < boolNames.Length; i++)
+                    {
+                        FieldInfo field = roomType.GetField(boolNames[i],
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (field != null && field.FieldType == typeof(bool))
+                        {
+                            bool powered = (bool)field.GetValue(ec.mainHall);
+                            if (!powered)
+                            {
+                                return true;
+                            }
+                        }
+                        PropertyInfo property = roomType.GetProperty(boolNames[i],
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (property != null && property.PropertyType == typeof(bool) && property.CanRead)
+                        {
+                            bool powered = (bool)property.GetValue(ec.mainHall, null);
+                            if (!powered)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+
                 if (ec.lights == null)
                 {
                     return false;
@@ -109,6 +140,11 @@ namespace OpenCodeCheats
             {
                 return false;
             }
+        }
+
+        public static void RequestRefresh()
+        {
+            scanTimer = 0f;
         }
 
         private static void Start(EnvironmentController ec)
@@ -311,6 +347,20 @@ namespace OpenCodeCheats
                 }
 
                 ps.Play();
+
+                // Sprite-резерв гарантирует видимое пламя на версиях Unity,
+                // где ParticleSystemRenderer или шейдеры недоступны.
+                SpriteRenderer sprite = root.AddComponent<SpriteRenderer>();
+                if (fireTexture != null)
+                {
+                    sprite.sprite = Sprite.Create(fireTexture,
+                        new Rect(0f, 0f, fireTexture.width, fireTexture.height),
+                        new Vector2(0.5f, 0.5f), fireTexture.width);
+                }
+                sprite.color = i % 4 == 0
+                    ? new Color(1f, 0.20f, 0.02f, 0.95f)
+                    : new Color(1f, 0.72f, 0.05f, 0.95f);
+                root.transform.localScale = new Vector3(1.35f, 1.8f, 1f);
 
                 if (i % 3 == 0)
                 {

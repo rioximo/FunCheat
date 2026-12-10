@@ -70,6 +70,16 @@ namespace OpenCodeCheats
             return !CheatFloors.SuppressNpcs;
         }
 
+        public static void PostfixSchoolPower(RoomController __instance, bool __0)
+        {
+            CheatFireAlarm.RequestRefresh();
+        }
+
+        public static void PostfixAllLights(EnvironmentController __instance, bool __0)
+        {
+            CheatFireAlarm.RequestRefresh();
+        }
+
         // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:
         // подавляем только NullReferenceException, остальные исключения
         // пробрасываем дальше без изменений.

@@ -233,6 +233,15 @@ namespace OpenCodeCheats
             {
                 TryPatch(harmony, environment, "SpawnNPCs", "PrefixSecretFloorSpawn", null,
                     NoArgs, "EnvironmentController.SpawnNPCs");
+                TryPatch(harmony, environment, "SetAllLights", null, "PostfixAllLights",
+                    new Type[] { typeof(bool) }, "EnvironmentController.SetAllLights");
+            }
+
+            Type roomController = ResolveType("RoomController");
+            if (roomController != null)
+            {
+                TryPatch(harmony, roomController, "SetPower", null, "PostfixSchoolPower",
+                    new Type[] { typeof(bool) }, "RoomController.SetPower");
             }
 
             // Только на F6 блокируем штатную фоновую музыку; остальные звуки,

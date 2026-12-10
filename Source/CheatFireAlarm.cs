@@ -19,6 +19,9 @@ namespace OpenCodeCheats
         private static AudioClip alarmClip;
         private static readonly List<GameObject> fireObjects = new List<GameObject>();
         private static Texture2D fireTexture;
+        private static Texture2D smokeTexture;
+        private static Texture2D emberTexture;
+        private static float fireTime;
         private static bool active;
         private static EnvironmentController alarmEc;
         private static float scanTimer;
@@ -49,6 +52,11 @@ namespace OpenCodeCheats
                 Stop();
             }
 
+            if (active)
+            {
+                UpdateRealisticFire();
+            }
+
             scanTimer -= Time.unscaledDeltaTime;
             if (scanTimer > 0f)
             {
@@ -60,6 +68,7 @@ namespace OpenCodeCheats
             if (lightsOut)
             {
                 Start(ec);
+                UpdateRealisticFire();
             }
             else if (active)
             {
@@ -178,7 +187,7 @@ namespace OpenCodeCheats
                 }
             }
 
-            CreateFire(ec);
+            CreateRealisticFire(ec);
             CheatUI.Notify("Пожарная тревога включена", CheatUI.Danger);
         }
 
@@ -207,7 +216,323 @@ namespace OpenCodeCheats
             fireObjects.Clear();
             active = false;
             alarmEc = null;
+            fireTime = 0f;
             scanTimer = 0f;
+        }
+
+        private static void UpdateRealisticFire()
+        {
+            fireTime += Time.unscaledDeltaTime;
+            Camera cam = Camera.main;
+            for (int i = 0; i < fireObjects.Count; i++)
+            {
+                GameObject fire = fireObjects[i];
+                if (fire == null)
+                {
+                    continue;
+                }
+
+                if (cam != null)
+                {
+                    Vector3 look = cam.transform.position - fire.transform.position;
+                    look.y = 0f;
+                    if (look.sqrMagnitude > 0.01f)
+                    {
+                        fire.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+                    }
+                }
+
+                float seed = i * 1.731f;
+                float pulse = 0.86f + Mathf.Sin(fireTime * (5.2f + (i % 5) * 0.38f) + seed) * 0.10f;
+                pulse += Mathf.PerlinNoise(seed, fireTime * 2.1f) * 0.12f;
+                fire.transform.localScale = new Vector3(pulse * 5.1f,
+                    pulse * (6.2f + (i % 4) * 0.7f), pulse * 5.1f);
+
+                SpriteRenderer sr = fire.GetComponent<SpriteRenderer>();
+                if (sr != null)
+                {
+                    float red = 0.78f + Mathf.Sin(fireTime * 7f + seed) * 0.12f;
+                    sr.color = new Color(1f, red, 0.06f + (i % 3) * 0.025f, 0.96f);
+                }
+
+                Light light = fire.GetComponent<Light>();
+                if (light != null)
+                {
+                    light.intensity = 2.0f + Mathf.PerlinNoise(fireTime * 4f, seed) * 1.8f;
+                    light.range = 11f + Mathf.Sin(fireTime * 3f + seed) * 1.5f;
+                    light.color = new Color(1f, 0.20f + (i % 4) * 0.04f, 0.03f);
+                }
+            }
+        }
+
+        private static void CreateRealisticFire(EnvironmentController ec)
+        {
+            if (ec == null)
+            {
+                return;
+            }
+
+            if (fireTexture == null)
+            {
+                fireTexture = CreateFlameTexture(128);
+            }
+            if (smokeTexture == null)
+            {
+                smokeTexture = CreateSmokeTexture(96);
+            }
+            if (emberTexture == null)
+            {
+                emberTexture = CreateEmberTexture(32);
+            }
+
+            List<Vector3> positions = new List<Vector3>();
+            try
+            {
+                if (ec.lights != null)
+                {
+                    for (int i = 0; i < ec.lights.Count; i++)
+                    {
+                        Cell c = ec.lights[i];
+                        if (c == null || !c.hasLight)
+                        {
+                            continue;
+                        }
+                        if (positions.Count == 0 || i % 11 == 0)
+                        {
+                            Vector3 pos = c.FloorWorldPosition;
+                            pos.y += 0.12f;
+                            positions.Add(pos);
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (positions.Count == 0 && CheatState.Player != null)
+            {
+                positions.Add(CheatState.Player.transform.position);
+            }
+
+            int limit = Mathf.Min(positions.Count, 64);
+            for (int i = 0; i < limit; i++)
+            {
+                Vector3 pos = positions[(i * 7) % positions.Count];
+                GameObject root = new GameObject("OpenCodeCheats_RealFire_" + i.ToString());
+                root.hideFlags = HideFlags.HideAndDontSave;
+                root.transform.position = pos;
+
+                SpriteRenderer flame = root.AddComponent<SpriteRenderer>();
+                flame.sprite = Sprite.Create(fireTexture,
+                    new Rect(0f, 0f, fireTexture.width, fireTexture.height),
+                    new Vector2(0.5f, 0.02f), 16f);
+                flame.color = new Color(1f, 0.70f + (i % 3) * 0.08f, 0.05f, 0.98f);
+                flame.sortingOrder = 100;
+
+                AddRealisticParticleSystem(root, flame, i);
+
+                Light light = root.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.range = 13f;
+                light.intensity = 2.5f;
+                light.color = new Color(1f, 0.29f, 0.04f);
+                light.shadows = LightShadows.None;
+
+                fireObjects.Add(root);
+            }
+
+            // Высокие клубы дыма над самой плотной частью пожара.
+            if (positions.Count > 0)
+            {
+                int smokeCount = Mathf.Min(12, limit);
+                for (int i = 0; i < smokeCount; i++)
+                {
+                    Vector3 pos = positions[(i * 5) % positions.Count];
+                    pos.y += 5.0f;
+                    GameObject smoke = new GameObject("OpenCodeCheats_RealSmoke_" + i.ToString());
+                    smoke.hideFlags = HideFlags.HideAndDontSave;
+                    smoke.transform.position = pos;
+
+                    ParticleSystem ps = smoke.AddComponent<ParticleSystem>();
+                    ParticleSystem.MainModule main = ps.main;
+                    main.loop = true;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(5.5f, 8.5f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
+                    main.startColor = new ParticleSystem.MinMaxGradient(
+                        new Color(0.12f, 0.12f, 0.13f, 0.48f),
+                        new Color(0.04f, 0.04f, 0.05f, 0.72f));
+                    main.gravityModifier = -0.12f;
+
+                    ParticleSystem.EmissionModule emission = ps.emission;
+                    emission.rateOverTime = 5f;
+
+                    ParticleSystem.ShapeModule shape = ps.shape;
+                    shape.shapeType = ParticleSystemShapeType.Cone;
+                    shape.angle = 8f;
+                    shape.radius = 2.5f;
+
+                    ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
+                    renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                    if (smokeTexture != null)
+                    {
+                        renderer.material = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive"));
+                        renderer.material.mainTexture = smokeTexture;
+                    }
+
+                    ps.Play();
+                    fireObjects.Add(smoke);
+                }
+            }
+
+            fireTime = 0f;
+        }
+
+        private static void AddRealisticParticleSystem(GameObject root, SpriteRenderer flame, int index)
+        {
+            ParticleSystem ps = root.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.55f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.3f, 2.8f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.85f, 0.10f, 1f),
+                new Color(1f, 0.12f, 0f, 1f));
+            main.gravityModifier = -0.20f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.rateOverTime = 28f;
+
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 22f;
+            shape.radius = 1.5f;
+
+            Gradient gradient = new Gradient();
+            gradient.SetKeys(
+                new GradientColorKey[]
+                {
+                    new GradientColorKey(new Color(1f, 0.95f, 0.25f), 0f),
+                    new GradientColorKey(new Color(1f, 0.32f, 0.02f), 0.55f),
+                    new GradientColorKey(new Color(0.24f, 0.025f, 0f), 1f)
+                },
+                new GradientAlphaKey[]
+                {
+                    new GradientAlphaKey(1f, 0f),
+                    new GradientAlphaKey(0.9f, 0.45f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            ParticleSystem.ColorOverLifetimeModule colorLife = ps.colorOverLifetime;
+            colorLife.enabled = true;
+            colorLife.color = new ParticleSystem.MinMaxGradient(gradient);
+
+            ParticleSystem.SizeOverLifetimeModule sizeLife = ps.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f,
+                AnimationCurve.Linear(0f, 1f, 1f, 0.12f));
+
+            ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null)
+            {
+                renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                if (fireTexture != null)
+                {
+                    renderer.material = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive"));
+                    renderer.material.mainTexture = fireTexture;
+                }
+            }
+
+            ps.Play();
+        }
+
+        private static Texture2D CreateFlameTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                float width = 0.25f + 0.18f * Mathf.Sin(v * 9f) + 0.14f * Mathf.Sin(v * 23f + 1.2f);
+                float taper = 0.48f * v;
+                float rx = 0.50f - taper;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float dx = (u - 0.5f) / Mathf.Max(0.08f, rx);
+                    float noise = Mathf.PerlinNoise(u * 8f + 1.7f, v * 13f + 2.3f);
+                    float edge = Mathf.Abs(dx) - (width * (1f - v * 0.72f) + noise * 0.10f);
+                    float alpha = Mathf.Clamp01((0.16f - edge) * 5.5f);
+                    alpha *= Mathf.SmoothStep(0f, 0.12f, v);
+                    alpha *= Mathf.SmoothStep(1f, 0.74f, v);
+
+                    float heat = 1f - Mathf.Clamp01(Mathf.Abs(dx) * 0.9f);
+                    Color c;
+                    if (v > 0.66f)
+                    {
+                        c = new Color(1f, 0.78f + 0.20f * heat, 0.12f + 0.15f * heat, alpha);
+                    }
+                    else if (v > 0.30f)
+                    {
+                        c = new Color(1f, 0.25f + 0.55f * heat, 0.02f, alpha);
+                    }
+                    else
+                    {
+                        c = new Color(0.65f + 0.35f * heat, 0.05f, 0.01f, alpha);
+                    }
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        private static Texture2D CreateSmokeTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float noise = Mathf.PerlinNoise(x * 0.09f, y * 0.09f);
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(1f - dist);
+                    alpha *= 0.25f + noise * 0.75f;
+                    tex.SetPixel(x, y, new Color(0.10f, 0.11f, 0.12f, alpha));
+                }
+            }
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        private static Texture2D CreateEmberTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(1f - dist);
+                    tex.SetPixel(x, y, new Color(1f, 0.30f, 0.02f, alpha));
+                }
+            }
+            tex.Apply(false, false);
+            return tex;
         }
 
         private static void CreateFire(EnvironmentController ec)

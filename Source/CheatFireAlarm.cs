@@ -187,7 +187,20 @@ namespace OpenCodeCheats
                 }
             }
 
-            CreateRealisticFire(ec);
+            try
+            {
+                CreateRealisticFire(ec);
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    CreateSimpleFireFallback(ec);
+                }
+                catch (Exception)
+                {
+                }
+            }
             CheatUI.Notify("Пожарная тревога включена", CheatUI.Danger);
         }
 
@@ -218,6 +231,62 @@ namespace OpenCodeCheats
             alarmEc = null;
             fireTime = 0f;
             scanTimer = 0f;
+        }
+
+        private static void CreateSimpleFireFallback(EnvironmentController ec)
+        {
+            if (ec == null)
+            {
+                return;
+            }
+            if (fireTexture == null)
+            {
+                fireTexture = CreateFlameTexture(128);
+            }
+
+            List<Vector3> positions = new List<Vector3>();
+            if (ec.lights != null)
+            {
+                for (int i = 0; i < ec.lights.Count; i++)
+                {
+                    Cell c = ec.lights[i];
+                    if (c != null && c.hasLight)
+                    {
+                        if (positions.Count == 0 || i % 5 == 0)
+                        {
+                            positions.Add(c.FloorWorldPosition);
+                        }
+                    }
+                }
+            }
+
+            int limit = Mathf.Min(positions.Count, 80);
+            for (int i = 0; i < limit; i++)
+            {
+                Vector3 pos = positions[(i * 3) % positions.Count];
+                pos.y += 0.15f;
+                GameObject root = new GameObject("OpenCodeCheats_SimpleFire_" + i.ToString());
+                root.hideFlags = HideFlags.HideAndDontSave;
+                root.transform.position = pos;
+
+                SpriteRenderer sprite = root.AddComponent<SpriteRenderer>();
+                sprite.sprite = Sprite.Create(fireTexture,
+                    new Rect(0f, 0f, fireTexture.width, fireTexture.height),
+                    new Vector2(0.5f, 0.02f), 11f);
+                sprite.color = i % 3 == 0
+                    ? new Color(1f, 0.82f, 0.08f, 1f)
+                    : new Color(1f, 0.28f, 0.02f, 1f);
+                root.transform.localScale = new Vector3(7f, 9f, 7f);
+
+                Light light = root.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.range = 12f;
+                light.intensity = 2.4f;
+                light.color = new Color(1f, 0.25f, 0.03f);
+                light.shadows = LightShadows.None;
+
+                fireObjects.Add(root);
+            }
         }
 
         private static void UpdateRealisticFire()
@@ -377,8 +446,12 @@ namespace OpenCodeCheats
                     renderer.renderMode = ParticleSystemRenderMode.Billboard;
                     if (smokeTexture != null)
                     {
-                        renderer.material = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive"));
-                        renderer.material.mainTexture = smokeTexture;
+                        Shader smokeShader = Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive");
+                        if (smokeShader != null)
+                        {
+                            renderer.material = new Material(smokeShader);
+                            renderer.material.mainTexture = smokeTexture;
+                        }
                     }
 
                     ps.Play();
@@ -440,8 +513,12 @@ namespace OpenCodeCheats
                 renderer.renderMode = ParticleSystemRenderMode.Billboard;
                 if (fireTexture != null)
                 {
-                    renderer.material = new Material(Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive"));
-                    renderer.material.mainTexture = fireTexture;
+                    Shader flameShader = Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive");
+                    if (flameShader != null)
+                    {
+                        renderer.material = new Material(flameShader);
+                        renderer.material.mainTexture = fireTexture;
+                    }
                 }
             }
 

@@ -254,7 +254,6 @@ namespace OpenCodeCheats
             {
                 Sprite[] sprites = Resources.FindObjectsOfTypeAll<Sprite>();
                 HashSet<string> added = new HashSet<string>();
-                List<Sprite> sheetSprites = new List<Sprite>();
                 for (int i = 0; i < sprites.Length; i++)
                 {
                     Sprite sprite = sprites[i];
@@ -266,17 +265,9 @@ namespace OpenCodeCheats
                     string name = sprite.name;
                     string lower = name.ToLowerInvariant();
                     bool isExactFlameFrame = name.StartsWith("Fire_", StringComparison.OrdinalIgnoreCase);
-                    bool isSheetFrame = name.StartsWith("Campfire_Sheet", StringComparison.OrdinalIgnoreCase);
-                    if (sprite.texture != null && added.Add(name))
+                    if (isExactFlameFrame && sprite.texture != null && added.Add(name))
                     {
-                        if (isExactFlameFrame)
-                        {
-                            nativeFlameSprites.Add(sprite);
-                        }
-                        else if (isSheetFrame)
-                        {
-                            sheetSprites.Add(sprite);
-                        }
+                        nativeFlameSprites.Add(sprite);
                     }
 
                     if (nativeSmokeSprite == null &&
@@ -287,11 +278,6 @@ namespace OpenCodeCheats
                     {
                         nativeSmokeSprite = sprite;
                     }
-                }
-
-                if (nativeFlameSprites.Count == 0)
-                {
-                    nativeFlameSprites.AddRange(sheetSprites);
                 }
 
                 nativeFlameSprites.Sort(delegate(Sprite a, Sprite b)
@@ -362,16 +348,16 @@ namespace OpenCodeCheats
 
         private static void RegisterFireScale(GameObject root, Sprite sprite)
         {
-            Vector3 scale = new Vector3(2.8f, 4.2f, 2.8f);
+            Vector3 scale = new Vector3(1.5f, 2.2f, 1.5f);
             if (sprite != null)
             {
                 if (sprite.bounds.size.x > 0.01f)
                 {
-                    scale.x = 2.8f / sprite.bounds.size.x;
+                    scale.x = 1.5f / sprite.bounds.size.x;
                 }
                 if (sprite.bounds.size.y > 0.01f)
                 {
-                    scale.y = 4.2f / sprite.bounds.size.y;
+                    scale.y = 2.2f / sprite.bounds.size.y;
                 }
             }
             root.transform.localScale = scale;
@@ -600,8 +586,8 @@ namespace OpenCodeCheats
                 }
                 else
                 {
-                    fire.transform.localScale = new Vector3(pulse * 2.8f,
-                        pulse * (3.8f + (i % 3) * 0.45f), pulse * 2.8f);
+                    fire.transform.localScale = new Vector3(pulse * 1.5f,
+                        pulse * (2.2f + (i % 3) * 0.20f), pulse * 1.5f);
                 }
 
                 SpriteRenderer sr = fire.GetComponent<SpriteRenderer>();

@@ -30,6 +30,8 @@ namespace OpenCodeCheats
         private const string BaldiVoiceResource = "OpenCodeCheats.BaldiVoice.wav";
         private const string NullVoiceResource = "OpenCodeCheats.NullVoice.wav";
         private const string OutroVoiceResource = "OpenCodeCheats.OutroVoice.wav";
+        private const string BaldiVoiceEnResource = "OpenCodeCheats.BaldiVoiceEn.wav";
+        private const string NullVoiceEnResource = "OpenCodeCheats.NullVoiceEn.wav";
         private const string ScaryPitchResource = "OpenCodeCheats.ScaryPitch.wav";
 
         private enum Phase
@@ -121,6 +123,9 @@ namespace OpenCodeCheats
         private static AudioClip nullClip;
         private static AudioClip musicClip;
         private static AudioClip outroClip;
+        private static bool baldiClipEnglish;
+        private static bool nullClipEnglish;
+        private static bool outroClipEnglish;
         private static SoundObject outroSoundObject;
         private static SoundObject outroAnnounceSound;
         private static bool outroStarted;
@@ -2426,33 +2431,62 @@ namespace OpenCodeCheats
             }
         }
 
+        private static bool UseEnglishVoice()
+        {
+            // Русская озвучка — только для русского интерфейса; для всех
+            // остальных языков берём английские клипы (как в играх с EN VA).
+            return !CheatLoc.IsRussian;
+        }
+
         private static AudioClip LoadBaldiClip()
         {
-            if (baldiClip != null)
+            bool english = UseEnglishVoice();
+            if (baldiClip != null && baldiClipEnglish == english)
             {
                 return baldiClip;
             }
+            if (baldiClip != null)
+            {
+                UnityEngine.Object.Destroy(baldiClip);
+                baldiClip = null;
+            }
+            baldiClipEnglish = english;
             // Имя клипа = имя Animator-состояния рта на BaldiTV ("BaldiTVSpeak").
-            return LoadVoiceResource(BaldiVoiceResource, ref baldiClip, "BaldiTVSpeak");
+            return LoadVoiceResource(english ? BaldiVoiceEnResource : BaldiVoiceResource, ref baldiClip, "BaldiTVSpeak");
         }
 
         private static AudioClip LoadOutroClip()
         {
-            if (outroClip != null)
+            bool english = UseEnglishVoice();
+            if (outroClip != null && outroClipEnglish == english)
             {
                 return outroClip;
             }
+            if (outroClip != null)
+            {
+                UnityEngine.Object.Destroy(outroClip);
+                outroClip = null;
+            }
+            outroClipEnglish = english;
             // Имя как у состояния рта ТВ, чтобы не было предупреждений аниматора.
-            return LoadVoiceResource(OutroVoiceResource, ref outroClip, "BaldiTVSpeak");
+            // Английская версия аутро — та же реплика Балди из BaldiVoiceEn.
+            return LoadVoiceResource(english ? BaldiVoiceEnResource : OutroVoiceResource, ref outroClip, "BaldiTVSpeak");
         }
 
         private static AudioClip LoadNullClip()
         {
-            if (nullClip != null)
+            bool english = UseEnglishVoice();
+            if (nullClip != null && nullClipEnglish == english)
             {
                 return nullClip;
             }
-            return LoadVoiceResource(NullVoiceResource, ref nullClip, "OpenCodeCheats_NullVoice");
+            if (nullClip != null)
+            {
+                UnityEngine.Object.Destroy(nullClip);
+                nullClip = null;
+            }
+            nullClipEnglish = english;
+            return LoadVoiceResource(english ? NullVoiceEnResource : NullVoiceResource, ref nullClip, "OpenCodeCheats_NullVoice");
         }
 
         private static AudioClip LoadMusicClip()

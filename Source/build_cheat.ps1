@@ -61,6 +61,12 @@ if (-not (Test-Path $fireAlarm)) { throw "Missing fire alarm resource: $fireAlar
 $fireTexture = Join-Path $Src 'FireTexture.png'
 if (-not (Test-Path $fireTexture)) { throw "Missing fire texture resource: $fireTexture" }
 
+$nullVoiceEn = Join-Path $Src 'NullVoiceEn.wav'
+if (-not (Test-Path $nullVoiceEn)) { throw "Missing English Null voice resource: $nullVoiceEn" }
+
+$baldiVoiceEn = Join-Path $Src 'BaldiVoiceEn.wav'
+if (-not (Test-Path $baldiVoiceEn)) { throw "Missing English Baldi voice resource: $baldiVoiceEn" }
+
 $creditsMusic = Join-Path $Src 'CreditsMusic.wav'
 if (-not (Test-Path $creditsMusic)) { throw "Missing credits music resource: $creditsMusic" }
 
@@ -95,6 +101,8 @@ $scaryGz = Compress-Resource $scary 'ScaryPitch.wav'
 $floor6Gz = Compress-Resource $floor6 'Floor6Music.wav'
 $fireAlarmGz = Compress-Resource $fireAlarm 'FireAlarm.wav'
 $creditsMusicGz = Compress-Resource $creditsMusic 'CreditsMusic.wav'
+$nullVoiceEnGz = Compress-Resource $nullVoiceEn 'NullVoiceEn.wav'
+$baldiVoiceEnGz = Compress-Resource $baldiVoiceEn 'BaldiVoiceEn.wav'
 
 $argList = @('/nologo', '/target:library', '/platform:anycpu', '/langversion:5',
   '/codepage:65001', '/optimize+', ('/out:' + $out))
@@ -110,6 +118,8 @@ $argList += ('/resource:' + $fireAlarmGz + ',OpenCodeCheats.FireAlarm.wav')
 $argList += ('/resource:' + $fireTexture + ',OpenCodeCheats.FireTexture.png')
 $argList += ('/resource:' + $creditsMusicGz + ',OpenCodeCheats.CreditsMusic.wav')
 $argList += ('/resource:' + $creditsBackground + ',OpenCodeCheats.CreditsBackground.png')
+$argList += ('/resource:' + $nullVoiceEnGz + ',OpenCodeCheats.NullVoiceEn.wav')
+$argList += ('/resource:' + $baldiVoiceEnGz + ',OpenCodeCheats.BaldiVoiceEn.wav')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

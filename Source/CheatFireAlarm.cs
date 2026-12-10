@@ -14,11 +14,13 @@ namespace OpenCodeCheats
     {
         private const float AlarmVolume = 0.57f;
         private const string ResourceName = "OpenCodeCheats.FireAlarm.wav";
+        private const string FireTextureResource = "OpenCodeCheats.FireTexture.png";
 
         private static AudioSource alarmSource;
         private static AudioClip alarmClip;
         private static readonly List<GameObject> fireObjects = new List<GameObject>();
         private static Texture2D fireTexture;
+        private static bool fireTextureIsProvided;
         private static Texture2D smokeTexture;
         private static Texture2D emberTexture;
         private static Sprite generatedFlameSprite;
@@ -300,6 +302,96 @@ namespace OpenCodeCheats
             }
         }
 
+        private static Texture2D EnsureFireTexture()
+        {
+            if (fireTexture == null)
+            {
+                fireTexture = LoadProvidedFireTexture();
+                if (fireTexture != null)
+                {
+                    fireTextureIsProvided = true;
+                }
+                else
+                {
+                    fireTexture = CreateFlameTexture(128);
+                    fireTextureIsProvided = false;
+                }
+            }
+            return fireTexture;
+        }
+
+        private static Texture2D LoadProvidedFireTexture()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                Stream stream = asm.GetManifestResourceStream(FireTextureResource);
+                if (stream == null)
+                {
+                    string[] names = asm.GetManifestResourceNames();
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        if (names[i].EndsWith("FireTexture.png", StringComparison.OrdinalIgnoreCase))
+                        {
+                            stream = asm.GetManifestResourceStream(names[i]);
+                            break;
+                        }
+                    }
+                }
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                byte[] data;
+                using (stream)
+                {
+                    data = new byte[stream.Length];
+                    int read = 0;
+                    while (read < data.Length)
+                    {
+                        int chunk = stream.Read(data, read, data.Length - read);
+                        if (chunk <= 0)
+                        {
+                            break;
+                        }
+                        read += chunk;
+                    }
+                }
+
+                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex.hideFlags = HideFlags.HideAndDontSave;
+                if (!tex.LoadImage(data))
+                {
+                    UnityEngine.Object.Destroy(tex);
+                    return null;
+                }
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+
+                // The provided picture is opaque: turn dark pixels transparent
+                // so only the flame itself is visible, without a rectangle.
+                Color32[] pixels = tex.GetPixels32();
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    int bright = pixels[i].r;
+                    if (pixels[i].g > bright) bright = pixels[i].g;
+                    if (pixels[i].b > bright) bright = pixels[i].b;
+                    int alpha = (bright - 18) * 255 / 190;
+                    if (alpha < 0) alpha = 0;
+                    if (alpha > 255) alpha = 255;
+                    pixels[i].a = (byte)alpha;
+                }
+                tex.SetPixels32(pixels);
+                tex.Apply(false, false);
+                return tex;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         private static Sprite GetFlameSprite(int index)
         {
             EnsureNativeFireAssets();
@@ -313,10 +405,7 @@ namespace OpenCodeCheats
                 return nativeFlameSprites[spriteIndex];
             }
 
-            if (fireTexture == null)
-            {
-                fireTexture = CreateFlameTexture(128);
-            }
+            EnsureFireTexture();
             if (generatedFlameSprite == null)
             {
                 generatedFlameSprite = Sprite.Create(fireTexture,
@@ -469,10 +558,7 @@ namespace OpenCodeCheats
             {
                 return;
             }
-            if (fireTexture == null)
-            {
-                fireTexture = CreateFlameTexture(128);
-            }
+            EnsureFireTexture();
 
             List<Vector3> positions = new List<Vector3>();
             if (ec.lights != null)
@@ -607,8 +693,15 @@ namespace OpenCodeCheats
                     }
                     else
                     {
-                        float red = 0.78f + Mathf.Sin(fireTime * 7f + seed) * 0.12f;
-                        sr.color = new Color(1f, red, 0.06f + (i % 3) * 0.025f, 0.96f);
+                        if (fireTextureIsProvided)
+                        {
+                            sr.color = new Color(1f, 1f, 1f, 0.98f);
+                        }
+                        else
+                        {
+                            float red = 0.78f + Mathf.Sin(fireTime * 7f + seed) * 0.12f;
+                            sr.color = new Color(1f, red, 0.06f + (i % 3) * 0.025f, 0.96f);
+                        }
                     }
                 }
 
@@ -629,10 +722,7 @@ namespace OpenCodeCheats
                 return;
             }
 
-            if (fireTexture == null)
-            {
-                fireTexture = CreateFlameTexture(128);
-            }
+            EnsureFireTexture();
             if (smokeTexture == null)
             {
                 smokeTexture = CreateSmokeTexture(96);

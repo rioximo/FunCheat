@@ -58,6 +58,9 @@ if (-not (Test-Path $floor6)) { throw "Missing floor 6 music resource: $floor6" 
 $fireAlarm = Join-Path $Src 'FireAlarm.wav'
 if (-not (Test-Path $fireAlarm)) { throw "Missing fire alarm resource: $fireAlarm" }
 
+$fireTexture = Join-Path $Src 'FireTexture.png'
+if (-not (Test-Path $fireTexture)) { throw "Missing fire texture resource: $fireTexture" }
+
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 
@@ -97,6 +100,7 @@ $argList += ('/resource:' + $outroGz + ',OpenCodeCheats.OutroVoice.wav')
 $argList += ('/resource:' + $scaryGz + ',OpenCodeCheats.ScaryPitch.wav')
 $argList += ('/resource:' + $floor6Gz + ',OpenCodeCheats.Floor6Music.wav')
 $argList += ('/resource:' + $fireAlarmGz + ',OpenCodeCheats.FireAlarm.wav')
+$argList += ('/resource:' + $fireTexture + ',OpenCodeCheats.FireTexture.png')
 $argList += $files
 
 Write-Output "Compiling against: $Game"

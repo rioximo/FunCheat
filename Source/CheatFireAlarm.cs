@@ -517,8 +517,6 @@ namespace OpenCodeCheats
 
                 fireObjects.Add(root);
             }
-
-            CreateSchoolWideSmoke(ec);
         }
 
         private static void UpdateRealisticFire()
@@ -706,55 +704,6 @@ namespace OpenCodeCheats
                 fireObjects.Add(root);
             }
 
-            // Высокие клубы дыма над самой плотной частью пожара.
-            if (positions.Count > 0)
-            {
-                int smokeCount = Mathf.Min(32, Mathf.Max(limit, 24));
-                for (int i = 0; i < smokeCount; i++)
-                {
-                    Vector3 pos = positions[(i * 5) % positions.Count];
-                    pos.y += 3.5f;
-                    GameObject smoke = new GameObject("OpenCodeCheats_RealSmoke_" + i.ToString());
-                    smoke.hideFlags = HideFlags.HideAndDontSave;
-                    smoke.transform.position = pos;
-
-                    ParticleSystem ps = smoke.AddComponent<ParticleSystem>();
-                    ParticleSystem.MainModule main = ps.main;
-                    main.loop = true;
-                    main.startLifetime = new ParticleSystem.MinMaxCurve(8.0f, 12.0f);
-                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.3f);
-                    main.startSize = new ParticleSystem.MinMaxCurve(8.0f, 13.0f);
-                    main.startColor = new ParticleSystem.MinMaxGradient(
-                        new Color(0.12f, 0.12f, 0.13f, 0.48f),
-                        new Color(0.04f, 0.04f, 0.05f, 0.72f));
-                    main.gravityModifier = -0.12f;
-
-                    ParticleSystem.EmissionModule emission = ps.emission;
-                    emission.rateOverTime = 9f;
-
-                    ParticleSystem.ShapeModule shape = ps.shape;
-                    shape.shapeType = ParticleSystemShapeType.Cone;
-                    shape.angle = 8f;
-                    shape.radius = 2.5f;
-
-                    ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
-                    renderer.renderMode = ParticleSystemRenderMode.Billboard;
-                    if (smokeTexture != null)
-                    {
-                        Shader smokeShader = Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Particles/Additive");
-                        if (smokeShader != null)
-                        {
-                            renderer.material = new Material(smokeShader);
-                            renderer.material.mainTexture = smokeTexture;
-                        }
-                    }
-
-                    ps.Play();
-                    fireObjects.Add(smoke);
-                }
-            }
-
-            CreateSchoolWideSmoke(ec);
             fireTime = 0f;
         }
 

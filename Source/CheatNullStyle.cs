@@ -1209,6 +1209,7 @@ namespace OpenCodeCheats
             {
                 return;
             }
+            text = CheatLoc.T(text);
             GUIStyle style = new GUIStyle(GUI.skin.label);
             style.alignment = TextAnchor.MiddleCenter;
             style.fontStyle = FontStyle.Bold;

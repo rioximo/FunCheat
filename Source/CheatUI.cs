@@ -222,12 +222,65 @@ namespace OpenCodeCheats
             scrollThumbTex.SetPixel(0, 0, new Color(0.160f, 0.720f, 0.440f, 1f));
             scrollThumbTex.Apply();
 
-            LogLines.Add("> FunCheat готов к работе");
+            LogLines.Add(CheatLoc.T("> FunCheat готов к работе"));
+        }
+
+        public static void RebuildFonts()
+        {
+            // Init() creates the first font pair; later language changes may need
+            // a CJK-capable family instead of Segoe UI.
+            if (whiteTex == null)
+            {
+                return;
+            }
+            if (textFont != null)
+            {
+                UnityEngine.Object.Destroy(textFont);
+            }
+            if (semiboldFont != null && semiboldFont != textFont)
+            {
+                UnityEngine.Object.Destroy(semiboldFont);
+            }
+            textFont = CreatePanelFont(13);
+            semiboldFont = CreatePanelFont(14);
+            if (textFont == null)
+            {
+                textFont = Font.CreateDynamicFontFromOSFont("Arial", 13);
+            }
+            if (semiboldFont == null)
+            {
+                semiboldFont = textFont;
+            }
+            stylesReady = false;
+            EnsureStyles();
         }
 
         private static Font CreatePanelFont(int size)
         {
-            string[] names = new string[] { "Segoe UI", "Arial", "Tahoma" };
+            string[] names;
+            if (CheatLoc.NeedsCjkFont)
+            {
+                string code = CheatLoc.Current.Code;
+                if (code == "ja")
+                {
+                    names = new string[] { "Yu Gothic UI", "Meiryo UI", "MS Gothic",
+                        "Arial Unicode MS", "Segoe UI", "Arial" };
+                }
+                else if (code == "ko")
+                {
+                    names = new string[] { "Malgun Gothic", "Gulim",
+                        "Arial Unicode MS", "Segoe UI", "Arial" };
+                }
+                else
+                {
+                    names = new string[] { "Microsoft YaHei UI", "Microsoft YaHei",
+                        "SimHei", "Arial Unicode MS", "Segoe UI", "Arial" };
+                }
+            }
+            else
+            {
+                names = new string[] { "Segoe UI", "Arial", "Tahoma", "Arial Unicode MS" };
+            }
             for (int i = 0; i < names.Length; i++)
             {
                 Font font = Font.CreateDynamicFontFromOSFont(names[i], size);
@@ -311,6 +364,7 @@ namespace OpenCodeCheats
             searchStyle.fontSize = 13;
             searchStyle.normal.textColor = Ink;
             searchStyle.alignment = TextAnchor.MiddleLeft;
+            searchStyle.clipping = TextClipping.Clip;
             searchStyle.padding = new RectOffset(0, 0, 0, 0);
             searchStyle.margin = new RectOffset(0, 0, 0, 0);
             searchStyle.border = new RectOffset(0, 0, 0, 0);
@@ -326,6 +380,7 @@ namespace OpenCodeCheats
             s.normal.textColor = color;
             s.alignment = anchor;
             s.wordWrap = false;
+            s.clipping = TextClipping.Clip;
             s.padding = new RectOffset(0, 0, 0, 0);
             s.margin = new RectOffset(0, 0, 0, 0);
             return s;
@@ -761,7 +816,7 @@ namespace OpenCodeCheats
                     ? "Точка " + (s + 1) + "   " + p.x.ToString("0") + ", " + p.y.ToString("0") + ", " + p.z.ToString("0")
                     : "Точка " + (s + 1) + "   —";
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(label, bodyStyle, GUILayout.Width(cw - 208f), GUILayout.Height(28f));
+                GUILayout.Label(CheatLoc.T(label), bodyStyle, GUILayout.Width(cw - 208f), GUILayout.Height(28f));
                 if (Btn("Сохранить", 96f, 28f, false, false)) CheatActions.SaveQuickPosition(s);
                 GUILayout.Space(8f);
                 if (Btn("Вернуться", 96f, 28f, false, CheatState.HasQuickPosition[s])) CheatActions.LoadQuickPosition(s);
@@ -1086,21 +1141,52 @@ namespace OpenCodeCheats
         private static void DrawSettingsTab()
         {
             Section("ЯЗЫК");
-            GUILayout.BeginHorizontal();
-            if (Btn(CheatState.Language == 0 ? "• Русский" : "Russian", (cw - 8f) / 2f, 30f, false, CheatState.Language == 0))
+            int pickedLanguage = -1;
+            string autoLabel = CheatLoc.T("Авто (системный)");
+            string autoText = (CheatState.Language == CheatLoc.AutoIndex ? "• " : "") +
+                autoLabel + ": " + CheatLoc.PickerName(CheatLoc.SystemLanguageIndex);
+            if (BtnRaw(autoText, cw, 30f, false, CheatState.Language == CheatLoc.AutoIndex))
             {
-                CheatState.Language = 0;
-                CheatState.SettingsTouched = true;
-                CheatActions.SavePrefs();
+                pickedLanguage = CheatLoc.AutoIndex;
             }
-            GUILayout.Space(8f);
-            if (Btn(CheatState.Language == 1 ? "• English" : "English", (cw - 8f) / 2f, 30f, false, CheatState.Language == 1))
+            Small("Авто определяется по языку системы и меняется вместе с ним.");
+
+            GUILayout.Space(6f);
+            float langW = (cw - 8f) / 2f;
+            int column = 0;
+            for (int i = 1; i < CheatLoc.Languages.Length; i++)
             {
-                CheatState.Language = 1;
-                CheatState.SettingsTouched = true;
-                CheatActions.SavePrefs();
+                int index = i;
+                if (column == 0)
+                {
+                    GUILayout.BeginHorizontal();
+                }
+                string label = (CheatState.Language == index ? "• " : "") +
+                    CheatLoc.PickerName(index);
+                if (BtnRaw(label, langW, 30f, false, CheatState.Language == index))
+                {
+                    pickedLanguage = index;
+                }
+                column++;
+                if (column == 2 || index == CheatLoc.Languages.Length - 1)
+                {
+                    if (column == 1)
+                    {
+                        GUILayout.Space(langW + 8f);
+                    }
+                    GUILayout.EndHorizontal();
+                    column = 0;
+                }
+                else
+                {
+                    GUILayout.Space(8f);
+                }
             }
-            GUILayout.EndHorizontal();
+            if (pickedLanguage >= 0)
+            {
+                CheatActions.SetLanguage(pickedLanguage);
+            }
+            Stat("Текущий язык", CheatLoc.Current.Native);
 
             Section("ОФОРМЛЕНИЕ");
             Rect swatches = GUILayoutUtility.GetRect(1f, 34f, GUILayout.ExpandWidth(true));
@@ -1253,7 +1339,7 @@ namespace OpenCodeCheats
             label = CheatLoc.T(label);
             Rect r = GUILayoutUtility.GetRect(1f, 40f, GUILayout.ExpandWidth(true));
             GUI.Label(new Rect(r.x + 4f, r.y, r.width - 96f, 20f), label, smallStyle);
-            string shown = CheatLoc.English
+            string shown = CheatLoc.IsEnglish
                 ? value.ToString(format, CultureInfo.InvariantCulture)
                 : value.ToString(format);
             GUI.Label(new Rect(r.xMax - 88f, r.y, 88f, 20f), shown, valueStyle);
@@ -1319,6 +1405,12 @@ namespace OpenCodeCheats
             return ButtonRect(r, label, danger, primary);
         }
 
+        private static bool BtnRaw(string label, float width, float height, bool danger, bool primary)
+        {
+            Rect r = GUILayoutUtility.GetRect(width, height, GUILayout.Width(width), GUILayout.Height(height));
+            return ButtonRectRaw(r, label, danger, primary);
+        }
+
         private static bool Row2(string a, string b, bool dangerA, bool primaryB, Action actA, Action actB)
         {
             GUILayout.BeginHorizontal();
@@ -1348,7 +1440,11 @@ namespace OpenCodeCheats
 
         private static bool ButtonRect(Rect r, string label, bool danger, bool primary)
         {
-            label = CheatLoc.T(label);
+            return ButtonRectRaw(r, CheatLoc.T(label), danger, primary);
+        }
+
+        private static bool ButtonRectRaw(Rect r, string label, bool danger, bool primary)
+        {
             bool hover = r.Contains(Event.current.mousePosition);
             if (hover) Fill(r, Hover);
             Color edge = danger ? Danger : (primary ? CheatState.Accent : (hover ? CheatState.Accent : Line));
@@ -1540,6 +1636,7 @@ namespace OpenCodeCheats
             else if (info.Scheduled >= 0f) { status = "ЧЕРЕЗ " + info.Scheduled.ToString("0"); statusStyle.normal.textColor = Warning; }
             else if (!info.Available) { status = "НЕТ"; statusStyle.normal.textColor = Muted; }
             else { status = "ГОТОВО"; statusStyle.normal.textColor = CheatState.Accent; }
+            status = CheatLoc.T(status);
             GUI.Label(new Rect(r.xMax - 204f, r.y, 100f, r.height), status, statusStyle);
 
             if (ButtonRect(new Rect(r.xMax - 96f, r.y + 4f, 56f, 22f), info.Active ? "Стоп" : "Старт", false, !info.Active))

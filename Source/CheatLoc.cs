@@ -1,500 +1,419 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace OpenCodeCheats
 {
-    // Локализация интерфейса: русский (по умолчанию) и английский.
-    public static class CheatLoc
+    // Локализация интерфейса. Русский текст в исходниках — основной ключ;
+    // для остальных языков используются словари CheatLoc.Maps.cs.
+    public static partial class CheatLoc
     {
-        private static readonly Dictionary<string, string> Map = Build();
-        private static readonly Dictionary<string, string> Cache = new Dictionary<string, string>();
-        private static readonly string[] Keys;
-
-        public static bool English
+        public sealed class LanguageInfo
         {
-            get { return CheatState.Language == 1; }
+            public readonly string Code;
+            public readonly string Native;
+            public readonly string EnglishName;
+            public readonly bool Cjk;
+
+            public LanguageInfo(string code, string native, string englishName, bool cjk)
+            {
+                Code = code;
+                Native = native;
+                EnglishName = englishName;
+                Cjk = cjk;
+            }
+        }
+
+        public const int AutoIndex = 0;
+        public const int EnglishIndex = 1;
+        public const int RussianIndex = 2;
+        public const int UkrainianIndex = 3;
+        public const int PolishIndex = 4;
+        public const int CzechIndex = 5;
+        public const int SlovakIndex = 6;
+        public const int GermanIndex = 7;
+        public const int FrenchIndex = 8;
+        public const int SpanishIndex = 9;
+        public const int PortugueseIndex = 10;
+        public const int ItalianIndex = 11;
+        public const int DutchIndex = 12;
+        public const int SwedishIndex = 13;
+        public const int DanishIndex = 14;
+        public const int FinnishIndex = 15;
+        public const int NorwegianIndex = 16;
+        public const int RomanianIndex = 17;
+        public const int HungarianIndex = 18;
+        public const int GreekIndex = 19;
+        public const int TurkishIndex = 20;
+        public const int BulgarianIndex = 21;
+        public const int CroatianIndex = 22;
+        public const int LithuanianIndex = 23;
+        public const int LatvianIndex = 24;
+        public const int EstonianIndex = 25;
+        public const int CatalanIndex = 26;
+        public const int ChineseIndex = 27;
+        public const int JapaneseIndex = 28;
+        public const int KoreanIndex = 29;
+        public const int IndonesianIndex = 30;
+        public const int VietnameseIndex = 31;
+
+        public static readonly LanguageInfo[] Languages = new LanguageInfo[]
+        {
+            new LanguageInfo("auto", "Авто", "Auto", false),
+            new LanguageInfo("en", "English", "English", false),
+            new LanguageInfo("ru", "Русский", "Russian", false),
+            new LanguageInfo("uk", "Українська", "Ukrainian", false),
+            new LanguageInfo("pl", "Polski", "Polish", false),
+            new LanguageInfo("cs", "Čeština", "Czech", false),
+            new LanguageInfo("sk", "Slovenčina", "Slovak", false),
+            new LanguageInfo("de", "Deutsch", "German", false),
+            new LanguageInfo("fr", "Français", "French", false),
+            new LanguageInfo("es", "Español", "Spanish", false),
+            new LanguageInfo("pt", "Português (BR)", "Portuguese", false),
+            new LanguageInfo("it", "Italiano", "Italian", false),
+            new LanguageInfo("nl", "Nederlands", "Dutch", false),
+            new LanguageInfo("sv", "Svenska", "Swedish", false),
+            new LanguageInfo("da", "Dansk", "Danish", false),
+            new LanguageInfo("fi", "Suomi", "Finnish", false),
+            new LanguageInfo("no", "Norsk", "Norwegian", false),
+            new LanguageInfo("ro", "Română", "Romanian", false),
+            new LanguageInfo("hu", "Magyar", "Hungarian", false),
+            new LanguageInfo("el", "Ελληνικά", "Greek", false),
+            new LanguageInfo("tr", "Türkçe", "Turkish", false),
+            new LanguageInfo("bg", "Български", "Bulgarian", false),
+            new LanguageInfo("hr", "Hrvatski", "Croatian", false),
+            new LanguageInfo("lt", "Lietuvių", "Lithuanian", false),
+            new LanguageInfo("lv", "Latviešu", "Latvian", false),
+            new LanguageInfo("et", "Eesti", "Estonian", false),
+            new LanguageInfo("ca", "Català", "Catalan", false),
+            new LanguageInfo("zh", "中文（简体）", "Chinese (Simplified)", true),
+            new LanguageInfo("ja", "日本語", "Japanese", true),
+            new LanguageInfo("ko", "한국어", "Korean", true),
+            new LanguageInfo("id", "Bahasa Indonesia", "Indonesian", false),
+            new LanguageInfo("vi", "Tiếng Việt", "Vietnamese", false)
+        };
+
+        private static readonly Dictionary<string, string> Cache =
+            new Dictionary<string, string>();
+        private static readonly Dictionary<int, Dictionary<string, string>> LoadedMaps =
+            new Dictionary<int, Dictionary<string, string>>();
+
+        private static string[] fragmentKeys;
+        private static Dictionary<string, string> englishMap;
+        private static int systemIndex = -1;
+        private static int resolvedIndex = -1;
+        private static int lastSelected = -2;
+
+        public static bool IsEnglish
+        {
+            get { return ResolvedIndex == EnglishIndex; }
+        }
+
+        public static bool IsRussian
+        {
+            get { return ResolvedIndex == RussianIndex; }
+        }
+
+        public static bool NeedsCjkFont
+        {
+            get { return Languages[ResolvedIndex].Cjk; }
+        }
+
+        public static LanguageInfo Current
+        {
+            get { return Languages[ResolvedIndex]; }
+        }
+
+        public static LanguageInfo SystemLanguage
+        {
+            get { return Languages[SystemLanguageIndex]; }
+        }
+
+        public static int SystemLanguageIndex
+        {
+            get
+            {
+                if (systemIndex < 0)
+                {
+                    systemIndex = DetectSystemLanguage();
+                }
+                return systemIndex;
+            }
+        }
+
+        public static int ResolvedIndex
+        {
+            get
+            {
+                int selected = CheatState.Language;
+                if (resolvedIndex < 0 || selected != lastSelected)
+                {
+                    lastSelected = selected;
+                    resolvedIndex = selected <= 0 ? SystemLanguageIndex : ClampLanguage(selected);
+                }
+                return resolvedIndex;
+            }
+        }
+
+        public static int ClampLanguage(int index)
+        {
+            if (index < 0 || index >= Languages.Length)
+            {
+                return AutoIndex;
+            }
+            return index;
+        }
+
+        public static string NativeName(int index)
+        {
+            return Languages[ClampLanguage(index)].Native;
+        }
+
+        public static string PickerName(int index)
+        {
+            LanguageInfo info = Languages[ClampLanguage(index)];
+            // CJK UI fonts often lack Cyrillic/Greek glyphs; use English names
+            // in the picker so every entry stays readable.
+            if (NeedsCjkFont && info.Code != "zh" && info.Code != "ja" && info.Code != "ko")
+            {
+                return info.EnglishName;
+            }
+            return info.Native;
+        }
+
+        public static void Reload()
+        {
+            Cache.Clear();
+            lastSelected = -2;
+            resolvedIndex = -1;
         }
 
         public static string T(string ru)
         {
-            if (!English || string.IsNullOrEmpty(ru)) return ru;
-            string hit;
-            if (Map.TryGetValue(ru, out hit)) return hit;
-            if (Cache.TryGetValue(ru, out hit)) return hit;
-            string s = ru;
-            for (int i = 0; i < Keys.Length; i++)
+            if (string.IsNullOrEmpty(ru))
             {
-                string k = Keys[i];
-                if (k.Length < 2) continue;
-                if (s.IndexOf(k, StringComparison.Ordinal) >= 0)
-                {
-                    s = s.Replace(k, Map[k]);
-                }
+                return ru;
             }
-            Cache[ru] = s;
-            return s;
+            int index = ResolvedIndex;
+            if (index == RussianIndex)
+            {
+                return ru;
+            }
+
+            Dictionary<string, string> map = MapFor(index);
+            string hit;
+            if (map != null && map.TryGetValue(ru, out hit))
+            {
+                return hit;
+            }
+            if (index != EnglishIndex && English != null && English.TryGetValue(ru, out hit))
+            {
+                return hit;
+            }
+
+            string cacheKey = index.ToString() + "|" + ru;
+            if (Cache.TryGetValue(cacheKey, out hit))
+            {
+                return hit;
+            }
+
+            string translated = ReplaceFragments(ru, map);
+            if (translated == ru && index != EnglishIndex)
+            {
+                translated = ReplaceFragments(ru, English);
+            }
+            Cache[cacheKey] = translated;
+            return translated;
         }
 
-        private static Dictionary<string, string> Build()
+        private static Dictionary<string, string> English
         {
-            Dictionary<string, string> d = new Dictionary<string, string>();
-            d["АКТИВНО"] = "ACTIVE";
-            d["СПАВН"] = "SPAWN";
-            d["• Русский"] = "• Russian";
-            d["Статус"] = "Status";
-            d["Игра"] = "Game";
-            d["ЖИЗНИ"] = "LIVES";
-            d["Мир"] = "World";
-            d["НЕТ"] = "NO";
-            d["Игрок"] = "Player";
-            d["СОБЫТИЯ"] = "EVENTS";
-            d["Да"] = "Yes";
-            d["Предметы"] = "Items";
-            d["КАРТА"] = "MAP";
-            d["Уровень"] = "Level";
-            d["ЯЗЫК"] = "LANGUAGE";
-            d["Русский"] = "Russian";
-            d["Язык интерфейса"] = "Interface language";
-            d["  ·  пропущено: "] = "  ·  skipped: ";
-            d[" — видим"] = " — visible";
-            d[" — заморожен"] = " — frozen";
-            d[" — зрит"] = " — sees";
-            d[" — ослеплён"] = " — blinded";
-            d[" — разморожен"] = " — unfrozen";
-            d[" — скрыт"] = " — hidden";
-            d[" (объявление ~3 с)"] = " (announcement ~3 s)";
-            d[" загружен"] = " loaded";
-            d[" м"] = " m";
-            d[" не сохранена"] = " not saved";
-            d[" НЕТ"] = " NO";
-            d[" пуст"] = " empty";
-            d[" с"] = " s";
-            d[" сохранён"] = " saved";
-            d[" сохранена"] = " saved";
-            d[", но ссылка не доверена"] = ", but link not trusted";
-            d["// МЕНЮ ЧИТОВ  v"] = "// CHEAT MENU  v";
-            d["ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS"] = "CHEATS & SETTINGS FOR BALDI'S BASICS PLUS";
-            d["МОДУЛЬ АКТИВЕН"] = "MODULE ACTIVE";
-            d["ПАНЕЛЬ УПРАВЛЕНИЯ // BBP"] = "CONTROL PANEL // BBP";
-            d["Скорость, здоровье, прыжок и телепорт"] = "Speed, health, jump and teleport";
-            d["Инвентарь, выбор и создание предметов"] = "Inventory, selection and item spawning";
-            d["Управление персонажами и их спавн"] = "Character control and spawning";
-            d["Освещение, карта, двери и ориентиры"] = "Lighting, map, doors and markers";
-            d["Жизни, таймер, тетради и статус уровня"] = "Lives, timer, notebooks and level status";
-            d["Случайные события и управление ими"] = "Random events and event controls";
-            d["Переходы между этажами; F6 — секретный"] = "Floor travel; F6 is the secret floor";
-            d["Язык, оформление, обновления и пресеты"] = "Language, appearance, updates and presets";
-            d["+1 мин"] = "+1 min";
-            d["+5 мин"] = "+5 min";
-            d["+Злость"] = "+Anger";
-            d["> ожидание команд"] = "> awaiting commands";
-            d["> терминал инициализирован"] = "> terminal initialized";
-            d["> FunCheat готов к работе"] = "> FunCheat is ready";
-            d["1-й Приз"] = "1st Prize";
-            d["Baldi злее"] = "Baldi angrier";
-            d["Baldi не найден"] = "Baldi not found";
-            d["Baldi получил яблоко"] = "Baldi got an apple";
-            d["Baldi успокоен"] = "Baldi calmed";
-            d["CRT-ТЕРМИНАЛ // BBP"] = "CRT-TERMINAL // BBP";
-            d["Entity NPC не найдена"] = "NPC entity not found";
-            d["F3 — МЕНЮ"] = "F3 — MENU";
-            d["F3 — МЕНЮ   •   1–7 — ВКЛАДКИ"] = "F3 — MENU   •   1–7 — TABS";
-            d["NPC взят: "] = "NPC grabbed: ";
-            d["NPC на карте"] = "NPC on map";
-            d["NPC отпущен: "] = "NPC released: ";
-            d["NPC у игрока: "] = "NPC at player: ";
-            d["YTP уже максимум"] = "YTP already max";
-            d["Активно"] = "Active";
-            d["АКТИВНО "] = "ACTIVE ";
-            d["АКТИВНЫЕ"] = "ACTIVE";
-            d["Активных событий нет"] = "No active events";
-            d["Активных читов"] = "Active cheats";
-            d["Актуальная версия"] = "Latest version";
-            d["Акцент"] = "Accent";
-            d["Баланс"] = "Balance";
-            d["Балди"] = "Baldi";
-            d["Банановая кожура"] = "Banana peel";
-            d["Бег"] = "Run";
-            d["без деталей"] = "no details";
-            d["Без тумана"] = "No fog";
-            d["Бейджик"] = "Nametag";
-            d["Бесконечные"] = "Infinite";
-            d["Бессмертие (Балди)"] = "God mode (Baldi)";
-            d["Бинс"] = "Beans";
-            d["Блокировка"] = "Lock";
-            d["Ботинки"] = "Boots";
-            d["Брать ЛКМ"] = "Grab with LMB";
-            d["БСода"] = "BSODA";
-            d["Будильник"] = "Alarm clock";
-            d["Булли"] = "Bully";
-            d["Буфер обмена недоступен"] = "Clipboard unavailable";
-            d["Буфер обмена пуст"] = "Clipboard is empty";
-            d["В"] = "In";
-            d["В буфере нет конфига OpenCode"] = "No OpenCode config in clipboard";
-            d["В инвентарь"] = "To inventory";
-            d["В мир"] = "To world";
-            d["Вернуться"] = "Back";
-            d["Версия"] = "Version";
-            d["Версия Unity"] = "Unity version";
-            d["Версия игры"] = "Game version";
-            d["Вечеринка"] = "Party";
-            d["Включено NPC: "] = "NPC enabled: ";
-            d["Вне времени"] = "Timeless";
-            d["Возврат к точке "] = "Return to point ";
-            d["Восстановить"] = "Restore";
-            d["Вперёд 12 м"] = "Forward 12 m";
-            d["ВРЕМЯ"] = "TIME";
-            d["ВРЕМЯ 1.00"] = "TIME 1.00";
-            d["ВРЕМЯ x"] = "TIME x";
-            d["Время: +"] = "Time: +";
-            d["Все"] = "All";
-            d["Все вкл"] = "All on";
-            d["Все выкл"] = "All off";
-            d["все доступны"] = "all available";
-            d["Все к игроку"] = "All to player";
-            d["Все тетради уже собраны"] = "All notebooks already collected";
-            d["Все читы выключены"] = "All cheats disabled";
-            d["Вставить"] = "Paste";
-            d["Вся карта"] = "Whole map";
-            d["ВЫБРАННЫЙ"] = "SELECTED";
-            d["Выдано: "] = "Given: ";
-            d["Выдать всё?"] = "Give everything?";
-            d["Выключить всё"] = "Disable all";
-            d["Выносливость ∞"] = "Stamina ∞";
-            d["Выносливость восстановлена"] = "Stamina restored";
-            d["Высота прыжка"] = "Jump height";
-            d["ГОТОВО"] = "READY";
-            d["Готта Свип"] = "Gotta Sweep";
-            d["Гравитация"] = "Gravity";
-            d["да"] = "yes";
-            d["Дальность"] = "Range";
-            d["Дальность меток"] = "Marker range";
-            d["ДВЕРИ"] = "DOORS";
-            d["ДВИЖЕНИЕ"] = "MOVEMENT";
-            d["Действие Baldi недоступно"] = "Baldi action unavailable";
-            d["ДИАГНОСТИКА"] = "DIAGNOSTICS";
-            d["Диетическая БСода"] = "Diet BSODA";
-            d["Директор"] = "Principal";
-            d["Доктор Рефлекс"] = "Dr. Reflex";
-            d["Доступна"] = "Available";
-            d["Доступна версия "] = "Version available ";
-            d["Доступные"] = "Available";
-            d["Жизни"] = "Lives";
-            d["Жизни ∞"] = "Lives ∞";
-            d["Жизни: "] = "Lives: ";
-            d["ЖУРНАЛ"] = "LOG";
-            d["З"] = "S";
-            d["Завершено событий: "] = "Events completed: ";
-            d["Завершено: "] = "Completed: ";
-            d["Завершить"] = "Finish";
-            d["Завершить?"] = "Finish?";
-            d["Загрузить"] = "Load";
-            d["Закройте меню (F3), наведите чёрную точку по центру на NPC и удерживайте ЛКМ. Отпустите кнопку — NPC останется на месте."] = "Close the menu (F3), aim the black dot in the center at an NPC and hold LMB. Release the button — the NPC will stay in place.";
-            d["Закрыто дверей: "] = "Doors closed: ";
-            d["Закрыть"] = "Close";
-            d["Замок"] = "Lock";
-            d["Заморожено NPC: "] = "NPC frozen: ";
-            d["Заморозить"] = "Freeze";
-            d["Заморозка"] = "Freeze";
-            d["Заново?"] = "Again?";
-            d["Запереть"] = "Lock";
-            d["Запущено: "] = "Started: ";
-            d["Заспавнен: "] = "Spawned: ";
-            d["Заспавнено у цели: "] = "Spawned at target: ";
-            d["Заспавнено: "] = "Spawned: ";
-            d["ЗАХВАТ NPC"] = "NPC GRAB";
-            d["Зелье невидимости"] = "Invisibility elixir";
-            d["Злость"] = "Anger";
-            d["ИГРА"] = "GAME";
-            d["ИГРОК"] = "PLAYER";
-            d["Инвентарь"] = "Inventory";
-            d["Инвентарь очищен"] = "Inventory cleared";
-            d["Инвентарь полон"] = "Inventory full";
-            d["Индикатор"] = "Indicator";
-            d["ИНФОРМАЦИЯ"] = "INFO";
-            d["О ПРОГРАММЕ"] = "ABOUT";
-            d["К"] = "To";
-            d["К Baldi"] = "To Baldi";
-            d["К курсору"] = "To crosshair";
-            d["К лифту"] = "To elevator";
-            d["К предмету"] = "To item";
-            d["Камера сброшена"] = "Camera reset";
-            d["Карта"] = "Map";
-            d["Карта закрыта"] = "Map closed";
-            d["Карта недоступна"] = "Map unavailable";
-            d["Карта открыта"] = "Map opened";
-            d["Карта полностью открыта"] = "Map fully revealed";
-            d["Квадратный ключ"] = "Square key";
-            d["Ключ от кабинета"] = "Detention key";
-            d["Конфиг вставлен"] = "Config pasted";
-            d["Конфиг повреждён"] = "Config corrupted";
-            d["Конфиг скопирован"] = "Config copied";
-            d["Координаты вне карты"] = "Coordinates outside map";
-            d["Координаты: введи X, Y и Z числами"] = "Coordinates: enter X, Y and Z as numbers";
-            d["Копировать"] = "Copy";
-            d["Крафтерс"] = "Crafters";
-            d["Круглый ключ"] = "Circle key";
-            d["Крюк-кошка"] = "Grappling hook";
-            d["Курсор скрыт: цель — точка по центру, управление игроком мышью отключено."] = "The cursor is hidden: the target is the center dot, mouse control of the player is disabled.";
-            d["Ластик"] = "Eraser";
-            d["Лимит выносливости"] = "Stamina limit";
-            d["Линейка"] = "Ruler";
-            d["Линейка восстановлена"] = "Ruler restored";
-            d["Линейка сломана"] = "Ruler broken";
-            d["Лифт"] = "Elevator";
-            d["Лифт не найден"] = "Elevator not found";
-            d["Локальная сборка новее репозитория"] = "Local build is newer than repository";
-            d["Локаут"] = "Lockout";
-            d["МАССОВО"] = "BULK";
-            d["Масштаб"] = "Scale";
-            d["Масштаб времени"] = "Time scale";
-            d["Масштаб времени меняется во вкладке «Игра»."] = "Time scale is changed in the \"Game\" tab.";
-            d["Мел"] = "Chalkles";
-            d["Меню"] = "Menu";
-            d["Метки NPC"] = "NPC markers";
-            d["Метки в мире"] = "World markers";
-            d["Метки предметов"] = "Item markers";
-            d["Метки тетрадей"] = "Notebook markers";
-            d["МИР"] = "WORLD";
-            d["Миссис Помп"] = "Mrs. Pomp";
-            d["МОДЕЛЬ"] = "MODEL";
-            d["Наводнение"] = "Flood";
-            d["Настройки"] = "Settings";
-            d["Настройки сброшены"] = "Settings reset";
-            d["Не найден префаб события: "] = "Event prefab not found: ";
-            d["Не найден таймер событий игры"] = "Game event timer not found";
-            d["Не найдена подходящая комната"] = "No suitable room found";
-            d["не проверялось"] = "not checked";
-            d["не удалось запустить установщик"] = "failed to start installer";
-            d["Не удалось открыть страницу: "] = "Failed to open page: ";
-            d["Неверный формат позиции"] = "Invalid position format";
-            d["Некорректные координаты"] = "Invalid coordinates";
-            d["нет"] = "no";
-            d["Нет активного уровня"] = "No active level";
-            d["Нет активной игры"] = "No active game";
-            d["Нет доступных событий"] = "No available events";
-            d["Нет доступных событий для запуска"] = "No events available to start";
-            d["Нет предметов"] = "No items";
-            d["Нет уровня"] = "No level";
-            d["Ножницы"] = "Scissors";
-            d["Обзор мышью"] = "Mouse look";
-            d["Облачко"] = "Cumulo";
-            d["ОБНОВЛЕНИЕ"] = "UPDATE";
-            d["Обновление применяется после перезапуска игры."] = "The update is applied after restarting the game.";
-            d["Ожидает перезапуска"] = "Awaiting restart";
-            d["Окно отцентрировано"] = "Window centered";
-            d["ОПИСАНИЕ"] = "DESCRIPTION";
-            d["Ослепить"] = "Blind";
-            d["Ослеплено NPC: "] = "NPC blinded: ";
-            d["Отключено NPC: "] = "NPC disabled: ";
-            d["Открыто дверей: "] = "Doors opened: ";
-            d["Открыть"] = "Open";
-            d["Отмена"] = "Cancel";
-            d["Отпереть"] = "Unlock";
-            d["ОФОРМЛЕНИЕ"] = "APPEARANCE";
-            d["Очистить"] = "Clear";
-            d["Очистить шум"] = "Clear noise";
-            d["Очистить?"] = "Clear?";
-            d["Очистка шумов недоступна"] = "Noise clearing unavailable";
-            d["Очки YTP"] = "YTP points";
-            d["Очки недоступны"] = "Points unavailable";
-            d["Ошибка выдачи: "] = "Give error: ";
-            d["Ошибка запуска: "] = "Start error: ";
-            d["Ошибка карты: "] = "Map error: ";
-            d["Ошибка обновления: "] = "Update error: ";
-            d["Ошибка остановки: "] = "Stop error: ";
-            d["Ошибка проверки: "] = "Check error: ";
-            d["Ошибка скачивания: "] = "Download error: ";
-            d["Ошибка спавна NPC: "] = "NPC spawn error: ";
-            d["Ошибка спавна: "] = "Spawn error: ";
-            d["Патчи"] = "Patches";
-            d["ПАТЧИ: "] = "PATCHES: ";
-            d["ПАТЧИ: OK"] = "PATCHES: OK";
-            d["Пачка наклеек"] = "Sticker pack";
-            d["Перезапустить"] = "Restart";
-            d["Перейти"] = "Go";
-            d["Перемешка учеников"] = "Student shuffle";
-            d["ПЛАГИН"] = "PLUGIN";
-            d["Плейтайм"] = "Playtime";
-            d["По типу"] = "By type";
-            d["Поддержка"] = "Support";
-            d["Позиции вне комнаты"] = "Positions outside room";
-            d["Позиция Baldi недоступна"] = "Baldi position unavailable";
-            d["Позиция вне комнаты"] = "Position outside room";
-            d["Позиция вставлена"] = "Position pasted";
-            d["Позиция лифта недоступна"] = "Elevator position unavailable";
-            d["Позиция скопирована: "] = "Position copied: ";
-            d["Поиск"] = "Search";
-            d["Показано NPC: "] = "NPC shown: ";
-            d["Показать"] = "Show";
-            d["Портальный плакат"] = "Portal poster";
-            d["ПРАВА"] = "PERMISSIONS";
-            d["Предмет"] = "Item";
-            d["Предмет вне карты"] = "Item outside map";
-            d["ПРЕДМЕТЫ"] = "ITEMS";
-            d["Предметы в мире не найдены"] = "No items found in world";
-            d["Пресет "] = "Preset ";
-            d["ПРЕСЕТЫ"] = "PRESETS";
-            d["Применить"] = "Apply";
-            d["Проверить"] = "Check";
-            d["Проверка обновлений..."] = "Checking for updates...";
-            d["Проездной"] = "Bus pass";
-            d["Прозрело NPC: "] = "NPC sight restored: ";
-            d["Прозреть"] = "Restore sight";
-            d["Прыжок везде"] = "Jump anywhere";
-            d["пустой ответ сервера"] = "empty server response";
-            d["Пятиугольный ключ"] = "Pentagon key";
-            d["Разблокировано дверей: "] = "Doors unlocked: ";
-            d["размер DLL вне допустимого диапазона"] = "DLL size out of allowed range";
-            d["Разморожено NPC: "] = "NPC unfrozen: ";
-            d["Разморозить"] = "Unfreeze";
-            d["Рост"] = "Height";
-            d["С"] = "N";
-            d["Сброс"] = "Reset";
-            d["Сброс камеры"] = "Reset camera";
-            d["Сбросить"] = "Reset";
-            d["Сбросить?"] = "Reset?";
-            d["Свет"] = "Light";
-            d["Свисток директора"] = "Principal's whistle";
-            d["СИСТЕМА: ОНЛАЙН"] = "SYSTEM: ONLINE";
-            d["Скачано. Применится после перезапуска игры."] = "Downloaded. Will apply after restarting the game.";
-            d["Скачать и обновить"] = "Download and update";
-            d["Скачивание обновления..."] = "Downloading update...";
-            d["Скорость ×1"] = "Speed ×1";
-            d["Скорость и дальность сброшены"] = "Speed and range reset";
-            d["Скорость полёта"] = "Flight speed";
-            d["Скотч"] = "Tape";
-            d["Скрыто NPC: "] = "NPC hidden: ";
-            d["Скрытый полёт"] = "Stealth flight";
-            d["Следующее"] = "Next";
-            d["слишком большой ответ"] = "response too large";
-            d["Сломать"] = "Break";
-            d["Слот "] = "Slot ";
-            d["Случайная"] = "Random";
-            d["Случайное"] = "Random";
-            d["Случайные события заблокированы"] = "Random events blocked";
-            d["Случайные события разрешены"] = "Random events allowed";
-            d["Случайный"] = "Random";
-            d["Сначала проверьте обновления"] = "Check for updates first";
-            d["Собрано"] = "Collected";
-            d["Собрано NPC: "] = "NPC collected: ";
-            d["Собрано тетрадей: "] = "Notebooks collected: ";
-            d["Собрать"] = "Collect";
-            d["Собрать все"] = "Collect all";
-            d["Собрать все тетради?"] = "Collect all notebooks?";
-            d["Событие не активно: "] = "Event not active: ";
-            d["События"] = "Events";
-            d["Сохранить"] = "Save";
-            d["Спавн"] = "Spawn";
-            d["Спавн ×"] = "Spawn ×";
-            d["СПИСОК"] = "LIST";
-            d["Список предметов пуст"] = "Item list is empty";
-            d["Ссылка на DLL не доверена"] = "DLL link not trusted";
-            d["Старт"] = "Start";
-            d["СТАТУС"] = "STATUS";
-            d["Стоп"] = "Stop";
-            d["Стоп все"] = "Stop all";
-            d["Страница"] = "Page";
-            d["Странный ключ"] = "Weird key";
-            d["Таймер"] = "Timer";
-            d["Таймер ∞"] = "Timer ∞";
-            d["Тайная комната"] = "Secret room";
-            d["ТЕКСТУРЫ"] = "TEXTURES";
-            d["Текущая"] = "Current";
-            d["ТЕЛЕПОРТ"] = "TELEPORT";
-            d["Телепорт в случайную комнату"] = "Teleport to random room";
-            d["Телепорт вперёд: 12 м"] = "Teleport forward: 12 m";
-            d["Телепорт выполнен"] = "Teleport done";
-            d["Телепорт к Baldi"] = "Teleport to Baldi";
-            d["Телепорт к лифту"] = "Teleport to elevator";
-            d["Телепорт к: "] = "Teleport to: ";
-            d["Телепорт: "] = "Teleport: ";
-            d["Телепортёр"] = "Teleporter";
-            d["Телепортировано NPC: "] = "NPC teleported: ";
-            d["Терминальное меню для Baldi's Basics Plus. Все изменения применяются сразу, настройки сохраняются между запусками."] = "A terminal menu for Baldi's Basics Plus. All changes apply instantly, settings are saved between launches.";
-            d["FunCheat — внутриигровые читы и настройки. Выбери раздел слева: изменения применяются сразу."] = "FunCheat is an in-game cheats and settings panel. Choose a section on the left; changes apply instantly.";
-            d["Тест"] = "Test";
-            d["ТЕТРАДИ"] = "NOTEBOOKS";
-            d["Тетрадь · "] = "Notebook · ";
-            d["Точка "] = "Point ";
-            d["Треугольный ключ"] = "Triangle key";
-            d["Туман"] = "Fog";
-            d["Удалено заспавненных NPC: "] = "Spawned NPC removed: ";
-            d["Удалить моих"] = "Remove mine";
-            d["Удлинитель руки"] = "Reach extender";
-            d["Уже активно: "] = "Already active: ";
-            d["УРОВЕНЬ"] = "LEVEL";
-            d["Уровень завершён"] = "Level completed";
-            d["Уровень перезапущен"] = "Level restarted";
-            d["Успокоить"] = "Calm";
-            d["файл не является DLL"] = "file is not a DLL";
-            d["Ходьба"] = "Walk";
-            d["Цель вне карты"] = "Target outside map";
-            d["Центр окна"] = "Window center";
-            d["ЧАТ"] = "CHAT";
-            d["ЧЕРЕЗ "] = "IN ";
-            d["Четвертак"] = "Quarter";
-            d["Шестиугольный ключ"] = "Hexagon key";
-            d["Шум"] = "Noise";
-            d["Шум недоступен"] = "Noise unavailable";
-            d["Шум создан"] = "Noise made";
-            d["Шумы Baldi очищены"] = "Baldi noises cleared";
-            d["Щёлчок (линейка)"] = "Click (ruler)";
-            d["Энергетический батончик"] = "Zesty bar";
-            d["Яблоко"] = "Apple";
-            d["Яркость"] = "Brightness";
+            get
+            {
+                if (englishMap == null)
+                {
+                    englishMap = BuildMapEn();
+                }
+                return englishMap;
+            }
+        }
 
-            // Null Style
-            d["Фаза"] = "Phase";
-            d["Голос"] = "Voice";
-            d["Замирание"] = "Freeze";
-            d["Погоня"] = "Chase";
-            d["Не активно"] = "Inactive";
-            d["Активен"] = "Active";
-            d["Тетради"] = "Notebooks";
-            d["Запустить Null Style"] = "Start Null Style";
-            d["Остановить Null Style"] = "Stop Null Style";
-            d["Null Style уже активен"] = "Null Style is already active";
-            d["Null Style не активен"] = "Null Style is not active";
-            d["Null Style: Балди начинает говорить..."] = "Null Style: Baldi starts speaking...";
-            d["Балди замер на полуслове..."] = "Baldi froze mid-sentence...";
-            d["Null Style: собери все тетради"] = "Null Style: collect all notebooks";
-            d["NULL догнал тебя"] = "NULL caught you";
-            d["Null Style завершён: все тетради собраны"] = "Null Style complete: all notebooks collected";
-            d["Null Style остановлен"] = "Null Style stopped";
-            d["Голос Null Style не загружен"] = "Null Style voice failed to load";
-            d["Балди замирает на полуслове, все персонажи исчезают, тетради сбрасываются. Собери все тетради, чтобы вернуть всё."] = "Baldi freezes mid-sentence, all characters vanish, and notebooks reset. Collect every notebook to bring everything back.";
+        private static Dictionary<string, string> MapFor(int index)
+        {
+            if (index == EnglishIndex)
+            {
+                return English;
+            }
+            if (index == RussianIndex)
+            {
+                return null;
+            }
 
-            // Floors
-            d["Этажи"] = "Floors";
-            d["ЭТАЖИ"] = "FLOORS";
-            d["Текущий"] = "Current";
-            d["Вы здесь"] = "You are here";
-            d["секретный"] = "secret";
-            d["СЕКРЕТНЫЙ ЭТАЖ"] = "SECRET FLOOR";
-            d["Переход работает через лифт: игрок окажется в кабине нужного этажа."] = "Travel uses the elevator: you will appear in the cabin on the chosen floor.";
-            d["Шестой этаж: пустая сломанная школа, 19 тетрадей, никто не гонится."] = "Sixth floor: an empty broken school, 19 notebooks, nobody chases you.";
-            d["F6: ровно 19 настоящих классов, по одной Math Machine в каждом. Реши задания — появятся тетради."] = "F6: exactly 19 actual classrooms, one Math Machine in each. Solve the problems to reveal the notebooks.";
-            d["F6: решите задания в 19 Math Machine и соберите тетради."] = "F6: solve the problems in 19 Math Machines and collect the notebooks.";
-            d["Кабинетов"] = "Classrooms";
-            d["Math Machine"] = "Math Machines";
-            d["Тетрадей"] = "Notebooks";
-            d["Секретный этаж покинут"] = "Left the secret floor";
-            d["F6: сломанная школа. Соберите 19 тетрадей."] = "F6: broken school. Collect 19 notebooks.";
-            d["Все 19 тетрадей собраны!"] = "All 19 notebooks collected!";
-            d["Переход на этаж "] = "Traveling to floor ";
-            d["Этаж недоступен"] = "Floor unavailable";
-            d["Идёт загрузка, подождите"] = "Loading, please wait";
-            d["Сначала начните игру"] = "Start a game first";
-            d["Не удалось сменить этаж: "] = "Could not change floor: ";
-            return d;
+            Dictionary<string, string> map;
+            if (LoadedMaps.TryGetValue(index, out map))
+            {
+                return map;
+            }
+
+            switch (index)
+            {
+                case UkrainianIndex: map = BuildMapUk(); break;
+                case PolishIndex: map = BuildMapPl(); break;
+                case CzechIndex: map = BuildMapCs(); break;
+                case SlovakIndex: map = BuildMapSk(); break;
+                case GermanIndex: map = BuildMapDe(); break;
+                case FrenchIndex: map = BuildMapFr(); break;
+                case SpanishIndex: map = BuildMapEs(); break;
+                case PortugueseIndex: map = BuildMapPt(); break;
+                case ItalianIndex: map = BuildMapIt(); break;
+                case DutchIndex: map = BuildMapNl(); break;
+                case SwedishIndex: map = BuildMapSv(); break;
+                case DanishIndex: map = BuildMapDa(); break;
+                case FinnishIndex: map = BuildMapFi(); break;
+                case NorwegianIndex: map = BuildMapNo(); break;
+                case RomanianIndex: map = BuildMapRo(); break;
+                case HungarianIndex: map = BuildMapHu(); break;
+                case GreekIndex: map = BuildMapEl(); break;
+                case TurkishIndex: map = BuildMapTr(); break;
+                case BulgarianIndex: map = BuildMapBg(); break;
+                case CroatianIndex: map = BuildMapHr(); break;
+                case LithuanianIndex: map = BuildMapLt(); break;
+                case LatvianIndex: map = BuildMapLv(); break;
+                case EstonianIndex: map = BuildMapEt(); break;
+                case CatalanIndex: map = BuildMapCa(); break;
+                case ChineseIndex: map = BuildMapZh(); break;
+                case JapaneseIndex: map = BuildMapJa(); break;
+                case KoreanIndex: map = BuildMapKo(); break;
+                case IndonesianIndex: map = BuildMapId(); break;
+                case VietnameseIndex: map = BuildMapVi(); break;
+                default: map = English; break;
+            }
+            if (map == null)
+            {
+                map = English;
+            }
+            LoadedMaps[index] = map;
+            return map;
+        }
+
+        private static string ReplaceFragments(string text, Dictionary<string, string> map)
+        {
+            if (map == null || fragmentKeys == null)
+            {
+                return text;
+            }
+            string result = text;
+            for (int i = 0; i < fragmentKeys.Length; i++)
+            {
+                string key = fragmentKeys[i];
+                if (key.Length < 2 || result.IndexOf(key, StringComparison.Ordinal) < 0)
+                {
+                    continue;
+                }
+                string value;
+                if (!map.TryGetValue(key, out value))
+                {
+                    continue;
+                }
+                result = ReplaceBounded(result, key, value);
+            }
+            return result;
+        }
+
+        private static string ReplaceBounded(string text, string key, string value)
+        {
+            int start = 0;
+            while (true)
+            {
+                int index = text.IndexOf(key, start, StringComparison.Ordinal);
+                if (index < 0)
+                {
+                    break;
+                }
+                int end = index + key.Length;
+                bool leftOk = index == 0 || !IsWordChar(text[index - 1]) || !IsWordChar(key[0]);
+                bool rightOk = end >= text.Length || !IsWordChar(text[end]) ||
+                    !IsWordChar(key[key.Length - 1]);
+                if (leftOk && rightOk)
+                {
+                    text = text.Substring(0, index) + value + text.Substring(end);
+                    start = index + value.Length;
+                }
+                else
+                {
+                    start = index + 1;
+                }
+            }
+            return text;
+        }
+
+        private static bool IsWordChar(char c)
+        {
+            return char.IsLetterOrDigit(c);
+        }
+
+        private static void EnsureFragmentKeys()
+        {
+            if (fragmentKeys != null)
+            {
+                return;
+            }
+            List<string> keys = new List<string>(English.Keys);
+            keys.Sort(delegate(string a, string b) { return b.Length.CompareTo(a.Length); });
+            fragmentKeys = keys.ToArray();
+        }
+
+        private static int DetectSystemLanguage()
+        {
+            try
+            {
+                switch (Application.systemLanguage)
+                {
+                    case UnityEngine.SystemLanguage.English: return EnglishIndex;
+                    case UnityEngine.SystemLanguage.Russian: return RussianIndex;
+                    case UnityEngine.SystemLanguage.Ukrainian: return UkrainianIndex;
+                    case UnityEngine.SystemLanguage.Polish: return PolishIndex;
+                    case UnityEngine.SystemLanguage.Czech: return CzechIndex;
+                    case UnityEngine.SystemLanguage.Slovak: return SlovakIndex;
+                    case UnityEngine.SystemLanguage.German: return GermanIndex;
+                    case UnityEngine.SystemLanguage.French: return FrenchIndex;
+                    case UnityEngine.SystemLanguage.Spanish: return SpanishIndex;
+                    case UnityEngine.SystemLanguage.Portuguese: return PortugueseIndex;
+                    case UnityEngine.SystemLanguage.Italian: return ItalianIndex;
+                    case UnityEngine.SystemLanguage.Dutch: return DutchIndex;
+                    case UnityEngine.SystemLanguage.Swedish: return SwedishIndex;
+                    case UnityEngine.SystemLanguage.Danish: return DanishIndex;
+                    case UnityEngine.SystemLanguage.Finnish: return FinnishIndex;
+                    case UnityEngine.SystemLanguage.Norwegian: return NorwegianIndex;
+                    case UnityEngine.SystemLanguage.Romanian: return RomanianIndex;
+                    case UnityEngine.SystemLanguage.Hungarian: return HungarianIndex;
+                    case UnityEngine.SystemLanguage.Greek: return GreekIndex;
+                    case UnityEngine.SystemLanguage.Turkish: return TurkishIndex;
+                    case UnityEngine.SystemLanguage.Bulgarian: return BulgarianIndex;
+                    case UnityEngine.SystemLanguage.SerboCroatian: return CroatianIndex;
+                    case UnityEngine.SystemLanguage.Lithuanian: return LithuanianIndex;
+                    case UnityEngine.SystemLanguage.Latvian: return LatvianIndex;
+                    case UnityEngine.SystemLanguage.Estonian: return EstonianIndex;
+                    case UnityEngine.SystemLanguage.Catalan: return CatalanIndex;
+                    case UnityEngine.SystemLanguage.Chinese:
+                    case UnityEngine.SystemLanguage.ChineseSimplified:
+                    case UnityEngine.SystemLanguage.ChineseTraditional: return ChineseIndex;
+                    case UnityEngine.SystemLanguage.Japanese: return JapaneseIndex;
+                    case UnityEngine.SystemLanguage.Korean: return KoreanIndex;
+                    case UnityEngine.SystemLanguage.Indonesian: return IndonesianIndex;
+                    case UnityEngine.SystemLanguage.Vietnamese: return VietnameseIndex;
+                    default: return EnglishIndex;
+                }
+            }
+            catch (Exception)
+            {
+                return EnglishIndex;
+            }
         }
 
         static CheatLoc()
         {
-            List<string> k = new List<string>(Map.Keys);
-            k.Sort(delegate(string a, string b) { return b.Length.CompareTo(a.Length); });
-            Keys = k.ToArray();
+            EnsureFragmentKeys();
         }
     }
 }

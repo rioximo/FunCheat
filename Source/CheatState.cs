@@ -88,7 +88,7 @@ namespace OpenCodeCheats
         public static bool PrefsLoaded;
         public static bool SettingsTouched;
 
-        // Язык интерфейса: 0 — русский, 1 — английский.
+        // Язык интерфейса: 0 — авто (язык системы), далее индексы CheatLoc.Languages.
         public static int Language;
 
 

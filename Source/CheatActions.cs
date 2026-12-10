@@ -3040,16 +3040,45 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = PlayerPrefs.GetInt("oc_accent", 0);
             CheatState.ShowTooltips = PlayerPrefs.GetInt("oc_tips", 1) == 1;
             CheatState.ShowWatermark = PlayerPrefs.GetInt("oc_mark", 1) == 1;
-            CheatState.Language = Mathf.Clamp(PlayerPrefs.GetInt("oc_lang", 0), 0, 1);
+            // v2: 0 — авто по языку системы. Старые настройки 0/1 означали
+            // русский/английский, поэтому переносим их без потери выбора.
+            int language;
+            if (PlayerPrefs.HasKey("oc_lang_v2"))
+            {
+                language = PlayerPrefs.GetInt("oc_lang_v2", CheatLoc.AutoIndex);
+            }
+            else if (PlayerPrefs.HasKey("oc_lang"))
+            {
+                language = PlayerPrefs.GetInt("oc_lang", 0) == 1
+                    ? CheatLoc.EnglishIndex : CheatLoc.RussianIndex;
+            }
+            else
+            {
+                language = CheatLoc.AutoIndex;
+            }
+            CheatState.Language = CheatLoc.ClampLanguage(language);
+            CheatLoc.Reload();
+            CheatUI.RebuildFonts();
             // Удалённые в 2.2.0 графические режимы больше не читаются и очищаются.
             RemoveObsoleteGraphicsPrefs();
             ClampSettings();
         }
 
+        public static void SetLanguage(int index)
+        {
+            CheatState.Language = CheatLoc.ClampLanguage(index);
+            CheatState.SettingsTouched = true;
+            CheatLoc.Reload();
+            CheatUI.RebuildFonts();
+            SavePrefs();
+        }
+
         public static void SavePrefs()
         {
             PlayerPrefs.SetInt("oc_version", 1);
-            PlayerPrefs.SetInt("oc_lang", CheatState.Language);
+            PlayerPrefs.SetInt("oc_lang_v2", CheatState.Language);
+            // Legacy key for older plugin builds: 0 = Russian, 1 = English.
+            PlayerPrefs.SetInt("oc_lang", CheatLoc.ResolvedIndex == CheatLoc.EnglishIndex ? 1 : 0);
             PlayerPrefs.SetInt("oc_god", CheatState.GodMode ? 1 : 0);
             PlayerPrefs.SetInt("oc_stamina", CheatState.InfiniteStamina ? 1 : 0);
             PlayerPrefs.SetInt("oc_ytp", CheatState.InfiniteYtp ? 1 : 0);

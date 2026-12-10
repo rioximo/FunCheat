@@ -274,7 +274,7 @@ namespace OpenCodeCheats
                 }
             }
             // РџРѕР·РёС†РёРѕРЅРЅС‹Р№ СЂРµР·РµСЂРІ РѕРїР°СЃРµРЅ: РїСЂРё РїСЂРѕРїСѓС‰РµРЅРЅРѕРј СЌС‚Р°Р¶Рµ РѕРЅ РІРµСЂРЅС‘С‚
-            // С‡СѓР¶СѓСЋ СЃС†РµРЅСѓ. Р›СѓС‡С€Рµ С‡РµСЃС‚РЅРѕ СЃРєР°Р·Р°С‚СЊ "РЅРµРґРѕСЃС‚СѓРїРЅРѕ".
+            // С‡СѓР¶СѓСЋ СЃС†РµРЅСѓ. Р›СѓС‡С€Рµ С‡РµСЃС‚РЅРѕ СЃРєР°Р·Р°С‚СЊ "недоступно".
             return null;
         }
 
@@ -556,19 +556,19 @@ namespace OpenCodeCheats
             BaseGameManager manager = Singleton<BaseGameManager>.Instance;
             if (core == null || manager == null || CheatState.Player == null || !manager.GameReady)
             {
-                CheatUI.Notify("РЎРЅР°С‡Р°Р»Р° РЅР°С‡РЅРёС‚Рµ РёРіСЂСѓ", CheatUI.Warning);
+                CheatUI.Notify("Сначала начните игру", CheatUI.Warning);
                 return;
             }
             if (AdditiveSceneManager.Instance != null && AdditiveSceneManager.Instance.Busy)
             {
-                CheatUI.Notify("РРґС‘С‚ Р·Р°РіСЂСѓР·РєР°, РїРѕРґРѕР¶РґРёС‚Рµ", CheatUI.Warning);
+                CheatUI.Notify("Идёт загрузка, подождите", CheatUI.Warning);
                 return;
             }
 
             SceneObject target = floor == SecretFloor ? GetSecretScene() : SceneForFloor(floor);
             if (target == null)
             {
-                CheatUI.Notify("Р­С‚Р°Р¶ РЅРµРґРѕСЃС‚СѓРїРµРЅ", CheatUI.Warning);
+                CheatUI.Notify("Этаж недоступен", CheatUI.Warning);
                 return;
             }
 
@@ -598,13 +598,13 @@ namespace OpenCodeCheats
                     }
                 }
                 CheatState.CloseRequested = true;
-                CheatUI.Notify("РџРµСЂРµС…РѕРґ РЅР° СЌС‚Р°Р¶ " + floor, CheatUI.Success);
+                CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
             }
             catch (Exception ex)
             {
                 pendingTarget = null;
                 pendingTitle = null;
-                CheatUI.Notify("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРјРµРЅРёС‚СЊ СЌС‚Р°Р¶: " + ex.Message, CheatUI.Danger);
+                CheatUI.Notify("Не удалось сменить этаж: " + ex.Message, CheatUI.Danger);
             }
         }
 
@@ -1227,7 +1227,7 @@ namespace OpenCodeCheats
 
             if (wasActive)
             {
-                CheatUI.Notify("РЎРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ РїРѕРєРёРЅСѓС‚", CheatUI.Success);
+                CheatUI.Notify("Секретный этаж покинут", CheatUI.Success);
             }
         }
 
@@ -2135,14 +2135,14 @@ namespace OpenCodeCheats
             if (secretFound >= SecretNotebookTarget)
             {
                 OpenSecretExit();
-                CheatUI.Notify("Р’СЃРµ 19 С‚РµС‚СЂР°РґРµР№ СЃРѕР±СЂР°РЅС‹!", CheatUI.Success);
+                CheatUI.Notify("Все 19 тетрадей собраны!", CheatUI.Success);
             }
         }
 
         // РџРѕСЃР»Рµ 19 С‚РµС‚СЂР°РґРµР№ РѕР±С‹С‡РЅС‹Р№ AllNotebooks() РЅРµ РІС‹Р·С‹РІР°РµС‚СЃСЏ, РїРѕСЌС‚РѕРјСѓ
         // Р»РёС„С‚С‹ РѕСЃС‚Р°СЋС‚СЃСЏ Р·Р°РєСЂС‹С‚С‹РјРё, Р° РєРЅРѕРїРєР° РІС‹С…РѕРґР° РѕР±РµСЃС‚РѕС‡РµРЅРЅРѕР№. РџРѕРІС‚РѕСЂСЏРµРј
         // РєР»СЋС‡РµРІСѓСЋ С‡Р°СЃС‚СЊ AllNotebooks Р±РµР· РїРѕР±РѕС‡РЅС‹С… СЌС„С„РµРєС‚РѕРІ (РіРѕР»РѕСЃ Р‘Р°Р»РґРё,
-        // РїРѕСЂС‡Р° Р·Р°РґР°РЅРёР№): РѕР±РЅСѓР»СЏРµРј "СЃР»РѕРјР°РЅРЅС‹Рµ" Р»РёС„С‚С‹ Рё РїРµСЂРµРІРѕРґРёРј РІСЃРµ РєР°Р±РёРЅС‹
+        // РїРѕСЂС‡Р° Р·Р°РґР°РЅРёР№): РѕР±РЅСѓР»СЏРµРј "сломанные" Р»РёС„С‚С‹ Рё РїРµСЂРµРІРѕРґРёРј РІСЃРµ РєР°Р±РёРЅС‹
         // РІ OpenForExit. РРјРµРЅРЅРѕ OpenForExit (3), Р° РЅРµ Open (2) РІРєР»СЋС‡Р°РµС‚
         // РєРЅРѕРїРєСѓ Р»РёС„С‚Р° Рё СЂР°Р·СЂРµС€Р°РµС‚ РІС‹Р№С‚Рё СЃ СЌС‚Р°Р¶Р°.
         private static void OpenSecretExit()
@@ -2381,7 +2381,7 @@ namespace OpenCodeCheats
             {
             }
 
-            // РџР°СЂР° "РґС‹СЂ" РІ РїРѕР»Сѓ.
+            // РџР°СЂР° "дыр" РІ РїРѕР»Сѓ.
             for (int attempt = 0; attempt < 24 && holes < 2 && hole != null; attempt++)
             {
                 try
@@ -2574,7 +2574,7 @@ namespace OpenCodeCheats
                         }
                     }
                 }
-                // РўСЂРµС‰РёРЅС‹, СѓС…РѕРґСЏС‰РёРµ РѕС‚ "РґС‹СЂС‹" РІ СЃС‚РµРЅСѓ.
+                // РўСЂРµС‰РёРЅС‹, СѓС…РѕРґСЏС‰РёРµ РѕС‚ "дыры" РІ СЃС‚РµРЅСѓ.
                 for (int line = 0; line < 4; line++)
                 {
                     int x = (int)(Noise(line * 5 + 1, 7) * size);

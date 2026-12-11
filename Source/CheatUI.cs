@@ -184,6 +184,11 @@ namespace OpenCodeCheats
 
         public static readonly List<string> LogLines = new List<string>();
 
+        public static Font TextFont
+        {
+            get { return textFont; }
+        }
+
         public static void Init()
         {
             textFont = CreatePanelFont(13);

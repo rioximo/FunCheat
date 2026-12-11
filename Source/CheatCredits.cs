@@ -21,31 +21,69 @@ namespace OpenCodeCheats
         private const float FallbackSongLength = 209.51f;
 
         private const string CreditsTitle = "F U N C H E A T";
+        private const string CreditsSubtitle = "C R E D I T S";
 
-        private static string BuildCreditsText()
+        private enum CreditKind
         {
-            return CheatLoc.T("Идея и разработка") + "\n" +
-                "rioximo\n" +
-                "\n" +
-                "GitHub\n" +
-                "github.com/rioximo\n" +
-                "\n" +
-                "GameBanana\n" +
-                "gamebanana.com/mods/754123\n" +
-                "\n" +
-                CheatLoc.T("Музыка") + "\n" +
-                "mimary — лучшие подружки (slowed down)\n" +
-                "Алёна Швец\n" +
-                "\n" +
-                "Baldi's Basics Plus\n" +
-                "Basically Games\n" +
-                "\n" +
-                CheatLoc.T("Версия плагина 2.7.0") + "\n" +
-                "\n" +
-                CheatLoc.T("Ты прошёл все этажи школы,") + "\n" +
-                CheatLoc.T("использовав хотя бы одну функцию чита.") + "\n" +
-                "\n" +
-                CheatLoc.T("Спасибо за игру!");
+            Role,
+            Name,
+            Note,
+            Thanks,
+            Space
+        }
+
+        private sealed class CreditEntry
+        {
+            public readonly string Text;
+            public readonly CreditKind Kind;
+
+            public CreditEntry(string text, CreditKind kind)
+            {
+                Text = text;
+                Kind = kind;
+            }
+        }
+
+        private static List<CreditEntry> creditEntries;
+
+        private static void BuildCreditEntries()
+        {
+            List<CreditEntry> list = new List<CreditEntry>();
+
+            AddCredit(list, CreditKind.Role, CheatLoc.T("Идея и разработка"));
+            AddCredit(list, CreditKind.Name, "rioximo");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Role, "GitHub");
+            AddCredit(list, CreditKind.Note, "github.com/rioximo/FunCheat");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Role, CheatLoc.T("Музыка"));
+            AddCredit(list, CreditKind.Name, "mimary - лучшие подружки (slowed down)");
+            AddCredit(list, CreditKind.Note, "Алёна Швец");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Role, "Baldi's Basics Plus");
+            AddCredit(list, CreditKind.Note, "Basically Games");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Note, CheatLoc.T("Версия плагина 2.7.0"));
+            AddCredit(list, CreditKind.Space, "");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Note, CheatLoc.T("Ты прошёл все этажи школы,"));
+            AddCredit(list, CreditKind.Note, CheatLoc.T("использовав хотя бы одну функцию чита."));
+            AddCredit(list, CreditKind.Space, "");
+            AddCredit(list, CreditKind.Space, "");
+
+            AddCredit(list, CreditKind.Thanks, CheatLoc.T("Спасибо за игру!"));
+
+            creditEntries = list;
+        }
+
+        private static void AddCredit(List<CreditEntry> list, CreditKind kind, string text)
+        {
+            list.Add(new CreditEntry(text, kind));
         }
 
         private static bool active;
@@ -58,8 +96,12 @@ namespace OpenCodeCheats
         private static AudioClip clip;
         private static Texture2D background;
         private static bool backgroundTried;
-        private static GUIStyle creditsStyle;
         private static GUIStyle titleStyle;
+        private static GUIStyle subtitleStyle;
+        private static GUIStyle roleStyle;
+        private static GUIStyle nameStyle;
+        private static GUIStyle noteStyle;
+        private static GUIStyle thanksStyle;
         private static float pendingWinSince;
         private static bool sawDancingBaldi;
         private static float savedTimeScale = 1f;
@@ -385,6 +427,7 @@ namespace OpenCodeCheats
             muteScanTimer = 0f;
 
             EnsureBackground();
+            BuildCreditEntries();
 
             if (source == null)
             {
@@ -536,8 +579,9 @@ namespace OpenCodeCheats
             }
 
             float total = songLength > 0f ? songLength : FallbackSongLength;
-            float progress = Mathf.Clamp01((Time.unscaledTime - startTime) / total);
-            float tNow = Time.unscaledTime - startTime;
+            float elapsed = Time.unscaledTime - startTime;
+            float progress = Mathf.Clamp01(elapsed / total);
+            float tNow = elapsed;
 
             Texture2D tex = EnsureBackground();
             GUI.color = Color.white;
@@ -548,7 +592,8 @@ namespace OpenCodeCheats
                 float w = tex.width * scale;
                 float h = tex.height * scale;
                 float panX = -progress * 36f;
-                GUI.DrawTexture(new Rect((Screen.width - w) * 0.5f + panX, (Screen.height - h) * 0.5f, w, h),
+                float panY = Mathf.Sin(progress * Mathf.PI) * 10f;
+                GUI.DrawTexture(new Rect((Screen.width - w) * 0.5f + panX, (Screen.height - h) * 0.5f + panY, w, h),
                     tex, ScaleMode.StretchToFill, true, 0f);
             }
             else
@@ -560,54 +605,175 @@ namespace OpenCodeCheats
 
             DrawFloatingSparks();
             DrawBottomShade();
-            DrawVignette();
-            float fade = Mathf.Min(Mathf.Clamp01(progress / 0.05f), Mathf.Clamp01((1f - progress) / 0.05f));
 
-            float columnX = Screen.width * 0.55f + Mathf.Sin(tNow * 0.6f) * 6f;
+            float columnX = Screen.width * 0.55f + Mathf.Sin(tNow * 0.35f) * 4f;
             float columnWidth = Screen.width * 0.42f;
-            GUIStyle style = GetCreditsStyle();
-            float baseSize = Mathf.Clamp(Screen.height / 26f, 18f, 36f);
-            style.fontSize = Mathf.RoundToInt(baseSize + Mathf.Sin(tNow * 2.2f) * 1.5f);
-            string creditsText = BuildCreditsText();
-            float textHeight = style.CalcHeight(new GUIContent(creditsText), columnWidth);
+            float baseSize = Mathf.Clamp(Screen.height / 36f, 18f, 32f);
+            float fade = Mathf.Min(Mathf.Clamp01(progress / 0.03f), Mathf.Clamp01((1f - progress) / 0.04f));
+
+            PrepareCreditStyles(baseSize);
+            if (creditEntries == null)
+            {
+                BuildCreditEntries();
+            }
+
+            float textHeight = 0f;
+            for (int i = 0; i < creditEntries.Count; i++)
+            {
+                CreditEntry entry = creditEntries[i];
+                textHeight += EntryHeight(entry, columnWidth, baseSize) + EntrySpacing(entry.Kind);
+            }
+
             GUIStyle title = GetTitleStyle();
             float titleHeight = title.CalcHeight(new GUIContent(CreditsTitle), columnWidth);
-            float groupHeight = titleHeight + 28f + textHeight;
-            float startY = Screen.height + 30f;
-            float endY = -groupHeight - 30f;
-            float y = startY + (endY - startY) * progress;
-            Rect titleRect = new Rect(columnX, y, columnWidth, titleHeight);
-            Rect rect = new Rect(columnX, y + titleHeight + 28f, columnWidth, textHeight);
+            GUIStyle subtitle = GetSubtitleStyle(baseSize);
+            float subtitleHeight = subtitle.CalcHeight(new GUIContent(CreditsSubtitle), columnWidth);
+            float headerHeight = titleHeight + subtitleHeight + 12f;
+            float groupHeight = headerHeight + 24f + textHeight;
 
-            DrawAccentLine(rect.x, y - 14f, rect.width, fade);
-            DrawAccentLine(rect.x, y + groupHeight + 10f, rect.width, fade);
+            float startY = Screen.height + 40f;
+            float endY = -groupHeight - 40f;
+            float scroll = Mathf.SmoothStep(0f, 1f, progress);
+            float y = startY + (endY - startY) * scroll;
 
-            title.normal.textColor = new Color(1f, 0.55f, 0.15f, 0.35f * fade);
-            GUI.Label(new Rect(titleRect.x - 2f, titleRect.y - 2f, titleRect.width, titleRect.height), CreditsTitle, title);
-            GUI.Label(new Rect(titleRect.x + 2f, titleRect.y + 2f, titleRect.width, titleRect.height), CreditsTitle, title);
-            title.normal.textColor = new Color(1f, 1f, 1f, fade);
-            GUI.Label(titleRect, CreditsTitle, title);
+            DrawTextPanel(columnX, columnWidth, fade);
+            DrawVignette();
 
-            style.normal.textColor = new Color(0f, 0f, 0f, 0.45f * fade);
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), creditsText, style);
-            style.normal.textColor = new Color(1f, 1f, 1f, fade);
-            GUI.Label(rect, creditsText, style);
+            GUI.color = new Color(1f, 1f, 1f, fade);
+
+            float glow = 0.5f + 0.5f * Mathf.Sin(tNow * 1.6f);
+            title.normal.textColor = new Color(1f, 0.52f, 0.16f, 0.20f + 0.14f * glow);
+            GUI.Label(new Rect(columnX - 3f, y - 3f, columnWidth, titleHeight), CreditsTitle, title);
+            GUI.Label(new Rect(columnX + 3f, y + 3f, columnWidth, titleHeight), CreditsTitle, title);
+            title.normal.textColor = new Color(1f, 0.52f, 0.16f, 0.18f + 0.10f * glow);
+            GUI.Label(new Rect(columnX, y - 7f, columnWidth, titleHeight), CreditsTitle, title);
+            title.normal.textColor = Color.white;
+            GUI.Label(new Rect(columnX, y, columnWidth, titleHeight), CreditsTitle, title);
+
+            float subtitleY = y + titleHeight + 2f;
+            subtitle.normal.textColor = new Color(1f, 0.72f, 0.40f, 0.95f);
+            GUI.Label(new Rect(columnX, subtitleY, columnWidth, subtitleHeight), CreditsSubtitle, subtitle);
+
+            float lineY = subtitleY + subtitleHeight + 12f;
+            DrawAccentLine(columnX + columnWidth * 0.18f, lineY, columnWidth * 0.64f, fade);
+
+            float textY = lineY + 22f;
+            for (int i = 0; i < creditEntries.Count; i++)
+            {
+                CreditEntry entry = creditEntries[i];
+                if (entry.Kind == CreditKind.Space)
+                {
+                    textY += baseSize * 0.55f;
+                    continue;
+                }
+                GUIStyle style = CreditStyle(entry.Kind);
+                float height = style.CalcHeight(new GUIContent(entry.Text), columnWidth);
+                if (textY + height >= -24f && textY <= Screen.height + 24f)
+                {
+                    Rect rect = new Rect(columnX, textY, columnWidth, height);
+                    Color main = style.normal.textColor;
+                    style.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
+                    GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), entry.Text, style);
+                    style.normal.textColor = main;
+                    GUI.Label(rect, entry.Text, style);
+                }
+                textY += height + EntrySpacing(entry.Kind);
+            }
+
             GUI.color = Color.white;
+
+            DrawEdgeFades();
+            DrawProgressBar(progress, fade);
+            DrawOpeningAndEndingFade(elapsed, total);
         }
 
         private static GUIStyle GetTitleStyle()
         {
             if (titleStyle == null)
             {
-                titleStyle = new GUIStyle(GUI.skin.label);
-                titleStyle.alignment = TextAnchor.UpperCenter;
+                titleStyle = NewCreditStyle();
                 titleStyle.wordWrap = false;
-                titleStyle.richText = false;
                 titleStyle.fontStyle = FontStyle.Bold;
             }
-            titleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(Screen.height / 11f, 36f, 76f));
+            titleStyle.font = CreditsFont();
+            titleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(Screen.height / 13f, 32f, 68f));
             titleStyle.normal.textColor = Color.white;
             return titleStyle;
+        }
+
+        private static GUIStyle GetSubtitleStyle(float baseSize)
+        {
+            if (subtitleStyle == null)
+            {
+                subtitleStyle = NewCreditStyle();
+                subtitleStyle.wordWrap = false;
+                subtitleStyle.fontStyle = FontStyle.Bold;
+            }
+            subtitleStyle.font = CreditsFont();
+            subtitleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(baseSize * 0.62f, 12f, 20f));
+            subtitleStyle.normal.textColor = new Color(1f, 0.72f, 0.40f, 1f);
+            return subtitleStyle;
+        }
+
+        private static void DrawTextPanel(float columnX, float columnWidth, float fade)
+        {
+            float left = columnX - 56f;
+            float right = columnX + columnWidth + 56f;
+            if (right <= 0f || left >= Screen.width)
+            {
+                return;
+            }
+            const int steps = 16;
+            float width = (right - left) / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                float t = (i + 0.5f) / steps;
+                float alpha = 0.15f * Mathf.Sin(t * Mathf.PI) * fade;
+                GUI.color = new Color(0f, 0f, 0f, alpha);
+                GUI.DrawTexture(new Rect(left + i * width, 0f, width + 1f, Screen.height), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
+
+        private static void DrawEdgeFades()
+        {
+            const int steps = 18;
+            float strip = Mathf.Max(9f, Screen.height * 0.011f);
+            for (int i = 0; i < steps; i++)
+            {
+                float alpha = 0.58f * (1f - i / (float)steps);
+                GUI.color = new Color(0f, 0f, 0f, alpha);
+                GUI.DrawTexture(new Rect(0f, i * strip, Screen.width, strip + 1f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(0f, Screen.height - (i + 1) * strip, Screen.width, strip + 1f), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
+
+        private static void DrawProgressBar(float progress, float fade)
+        {
+            float width = Mathf.Min(Screen.width * 0.18f, 260f);
+            float x = (Screen.width - width) * 0.5f;
+            float y = Screen.height - 28f;
+            GUI.color = new Color(0f, 0f, 0f, 0.40f * fade);
+            GUI.DrawTexture(new Rect(x - 1f, y - 1f, width + 2f, 3f), Texture2D.whiteTexture);
+            GUI.color = new Color(1f, 0.62f, 0.28f, 0.85f * fade);
+            GUI.DrawTexture(new Rect(x, y, width * Mathf.Clamp01(progress), 2f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private static void DrawOpeningAndEndingFade(float elapsed, float total)
+        {
+            float opening = Mathf.Clamp01(1f - elapsed / 1.2f);
+            float remaining = total - elapsed;
+            float ending = remaining < 2.8f ? Mathf.Clamp01((2.8f - remaining) / 2.8f) : 0f;
+            float alpha = Mathf.Max(opening, ending);
+            if (alpha <= 0.001f)
+            {
+                return;
+            }
+            GUI.color = new Color(0f, 0f, 0f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
         }
 
         private static void DrawVignette()
@@ -675,18 +841,121 @@ namespace OpenCodeCheats
             return v - Mathf.Floor(v);
         }
 
-        private static GUIStyle GetCreditsStyle()
+        private static Font CreditsFont()
         {
-            if (creditsStyle == null)
+            try
             {
-                creditsStyle = new GUIStyle(GUI.skin.label);
-                creditsStyle.alignment = TextAnchor.UpperCenter;
-                creditsStyle.wordWrap = true;
-                creditsStyle.richText = false;
+                Font font = CheatUI.TextFont;
+                if (font != null)
+                {
+                    return font;
+                }
             }
-            creditsStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(Screen.height / 26f, 18f, 36f));
-            creditsStyle.normal.textColor = Color.white;
-            return creditsStyle;
+            catch (Exception)
+            {
+            }
+            try
+            {
+                return GUI.skin != null ? GUI.skin.label.font : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static GUIStyle NewCreditStyle()
+        {
+            GUIStyle style = new GUIStyle(GUI.skin.label);
+            style.alignment = TextAnchor.UpperCenter;
+            style.wordWrap = true;
+            style.richText = false;
+            style.clipping = TextClipping.Clip;
+            style.padding = new RectOffset(0, 0, 0, 0);
+            style.margin = new RectOffset(0, 0, 0, 0);
+            return style;
+        }
+
+        private static void PrepareCreditStyles(float baseSize)
+        {
+            Font font = CreditsFont();
+            if (roleStyle == null)
+            {
+                roleStyle = NewCreditStyle();
+                roleStyle.fontStyle = FontStyle.Bold;
+            }
+            if (nameStyle == null)
+            {
+                nameStyle = NewCreditStyle();
+                nameStyle.fontStyle = FontStyle.Bold;
+            }
+            if (noteStyle == null)
+            {
+                noteStyle = NewCreditStyle();
+            }
+            if (thanksStyle == null)
+            {
+                thanksStyle = NewCreditStyle();
+                thanksStyle.fontStyle = FontStyle.Bold;
+            }
+
+            roleStyle.font = font;
+            roleStyle.fontSize = Mathf.RoundToInt(baseSize * 0.70f);
+            roleStyle.normal.textColor = new Color(1f, 0.62f, 0.30f, 1f);
+
+            nameStyle.font = font;
+            nameStyle.fontSize = Mathf.RoundToInt(baseSize * 1.08f);
+            nameStyle.normal.textColor = Color.white;
+
+            noteStyle.font = font;
+            noteStyle.fontSize = Mathf.RoundToInt(baseSize * 0.78f);
+            noteStyle.normal.textColor = new Color(0.90f, 0.90f, 0.90f, 1f);
+
+            thanksStyle.font = font;
+            thanksStyle.fontSize = Mathf.RoundToInt(baseSize * 1.38f);
+            thanksStyle.normal.textColor = new Color(1f, 0.86f, 0.62f, 1f);
+        }
+
+        private static GUIStyle CreditStyle(CreditKind kind)
+        {
+            switch (kind)
+            {
+                case CreditKind.Role:
+                    return roleStyle;
+                case CreditKind.Name:
+                    return nameStyle;
+                case CreditKind.Thanks:
+                    return thanksStyle;
+                default:
+                    return noteStyle;
+            }
+        }
+
+        private static float EntryHeight(CreditEntry entry, float width, float baseSize)
+        {
+            if (entry.Kind == CreditKind.Space)
+            {
+                return baseSize * 0.55f;
+            }
+            GUIStyle style = CreditStyle(entry.Kind);
+            return style.CalcHeight(new GUIContent(entry.Text), width);
+        }
+
+        private static float EntrySpacing(CreditKind kind)
+        {
+            switch (kind)
+            {
+                case CreditKind.Role:
+                    return 2f;
+                case CreditKind.Name:
+                    return 16f;
+                case CreditKind.Note:
+                    return 8f;
+                case CreditKind.Thanks:
+                    return 8f;
+                default:
+                    return 0f;
+            }
         }
 
         private static Texture2D EnsureBackground()

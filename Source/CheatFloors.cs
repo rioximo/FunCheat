@@ -330,7 +330,7 @@ namespace OpenCodeCheats
                 }
                 secretScene.name = "OpenCodeCheats_Floor6";
                 secretScene.hideFlags = HideFlags.DontSave;
-                ConfigureSecretClassroomGeneration(secretScene);
+                ConfigureSecretClassroomGenerationV2(secretScene);
                 secretScene.levelNo = template.levelNo;
                 secretScene.levelTitle = "F6";
                 secretScene.nameKey = "F6";
@@ -343,6 +343,224 @@ namespace OpenCodeCheats
                 secretScene = null;
             }
             return secretScene;
+        }
+
+        // V2: в 0.14.7 у шаблонных SceneObject поле levelObject пустое, а сами
+        // LevelObject лежат в randomizedLevelObject[].selection. Старая версия
+        // выходила по null и F6 строился как обычный этаж (8-9 классов).
+        private static bool ConfigureSecretClassroomGenerationV2(SceneObject scene)
+        {
+            if (scene == null)
+            {
+                return false;
+            }
+            try
+            {
+                List<LevelObject> sources = new List<LevelObject>();
+                HashSet<LevelObject> seenSources = new HashSet<LevelObject>();
+                if (scene.levelObject != null && seenSources.Add(scene.levelObject))
+                {
+                    sources.Add(scene.levelObject);
+                }
+                if (scene.randomizedLevelObject != null)
+                {
+                    for (int i = 0; i < scene.randomizedLevelObject.Length; i++)
+                    {
+                        WeightedLevelObject weighted = scene.randomizedLevelObject[i];
+                        if (weighted != null && weighted.selection != null && seenSources.Add(weighted.selection))
+                        {
+                            sources.Add(weighted.selection);
+                        }
+                    }
+                }
+                if (sources.Count == 0)
+                {
+                    Debug.LogWarning("[FunCheat] F6 has no LevelObject templates");
+                    return false;
+                }
+
+                List<WeightedRoomAsset> mathClassrooms = new List<WeightedRoomAsset>();
+                HashSet<RoomAsset> uniqueAssets = new HashSet<RoomAsset>();
+                RoomGroup templateGroup = null;
+                for (int s = 0; s < sources.Count; s++)
+                {
+                    RoomGroup[] groups = sources[s].roomGroup;
+                    if (groups == null)
+                    {
+                        continue;
+                    }
+                    for (int i = 0; i < groups.Length; i++)
+                    {
+                        RoomGroup group = groups[i];
+                        if (group == null || group.potentialRooms == null)
+                        {
+                            continue;
+                        }
+                        for (int j = 0; j < group.potentialRooms.Length; j++)
+                        {
+                            WeightedRoomAsset weighted = group.potentialRooms[j];
+                            RoomAsset roomAsset = weighted == null ? null : weighted.selection;
+                            if (IsMathMachineClassroom(roomAsset))
+                            {
+                                if (uniqueAssets.Add(roomAsset))
+                                {
+                                    mathClassrooms.Add(weighted);
+                                }
+                                if (templateGroup == null)
+                                {
+                                    templateGroup = group;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (mathClassrooms.Count == 0)
+                {
+                    RoomAsset[] assets = Resources.FindObjectsOfTypeAll<RoomAsset>();
+                    for (int i = 0; i < assets.Length; i++)
+                    {
+                        RoomAsset asset = assets[i];
+                        if (IsMathMachineClassroom(asset) && uniqueAssets.Add(asset))
+                        {
+                            WeightedRoomAsset weighted = new WeightedRoomAsset();
+                            weighted.selection = asset;
+                            weighted.weight = 1;
+                            mathClassrooms.Add(weighted);
+                        }
+                    }
+                    if (templateGroup == null)
+                    {
+                        for (int s = 0; s < sources.Count && templateGroup == null; s++)
+                        {
+                            if (sources[s].roomGroup != null && sources[s].roomGroup.Length > 0)
+                            {
+                                templateGroup = sources[s].roomGroup[0];
+                            }
+                        }
+                    }
+                }
+
+                if (mathClassrooms.Count == 0 || templateGroup == null)
+                {
+                    Debug.LogWarning("[FunCheat] F6 has no classroom RoomAsset with MathMachine activity");
+                    return false;
+                }
+
+                List<LevelObject> configuredList = new List<LevelObject>();
+                for (int s = 0; s < sources.Count; s++)
+                {
+                    LevelObject source = sources[s];
+                    LevelObject configured = UnityEngine.Object.Instantiate(source) as LevelObject;
+                    if (configured == null)
+                    {
+                        continue;
+                    }
+
+                    List<RoomGroup> adjustedGroups = new List<RoomGroup>();
+                    if (source.roomGroup != null)
+                    {
+                        for (int i = 0; i < source.roomGroup.Length; i++)
+                        {
+                            RoomGroup group = source.roomGroup[i];
+                            if (group == null)
+                            {
+                                continue;
+                            }
+                            List<WeightedRoomAsset> remaining = new List<WeightedRoomAsset>();
+                            if (group.potentialRooms != null)
+                            {
+                                for (int j = 0; j < group.potentialRooms.Length; j++)
+                                {
+                                    WeightedRoomAsset weighted = group.potentialRooms[j];
+                                    RoomAsset roomAsset = weighted == null ? null : weighted.selection;
+                                    if (!IsMathMachineClassroom(roomAsset) &&
+                                        (roomAsset == null || roomAsset.category != RoomCategory.Class))
+                                    {
+                                        remaining.Add(weighted);
+                                    }
+                                }
+                            }
+                            RoomGroup copy = CopyRoomGroup(group, remaining.ToArray());
+                            if (copy.potentialRooms.Length == 0)
+                            {
+                                copy.minRooms = 0;
+                                copy.maxRooms = 0;
+                            }
+                            adjustedGroups.Add(copy);
+                        }
+                    }
+
+                    RoomGroup mathGroup = CopyRoomGroup(templateGroup, mathClassrooms.ToArray());
+                    mathGroup.name = "FunCheat F6 MathMachine Classrooms";
+                    mathGroup.minRooms = SecretNotebookTarget;
+                    mathGroup.maxRooms = SecretNotebookTarget;
+                    adjustedGroups.Insert(0, mathGroup);
+                    configured.roomGroup = adjustedGroups.ToArray();
+
+                    configured.minSize = new IntVector2(Mathf.Max(configured.minSize.x, 64),
+                        Mathf.Max(configured.minSize.z, 64));
+                    configured.maxSize = new IntVector2(Mathf.Max(configured.maxSize.x, 96),
+                        Mathf.Max(configured.maxSize.z, 96));
+                    configured.minPlots = Mathf.Max(configured.minPlots, 24);
+                    configured.maxPlots = Mathf.Max(Mathf.Max(configured.maxPlots, configured.minPlots), 36);
+                    configured.potentialSpecialRooms = WithoutClassRooms(configured.potentialSpecialRooms);
+                    if (configured.potentialSpecialRooms.Length == 0)
+                    {
+                        configured.minSpecialRooms = 0;
+                        configured.maxSpecialRooms = 0;
+                    }
+                    configured.potentialPrePlotSpecialHalls = WithoutClassRooms(configured.potentialPrePlotSpecialHalls);
+                    if (configured.potentialPrePlotSpecialHalls.Length == 0)
+                    {
+                        configured.minPrePlotSpecialHalls = 0;
+                        configured.maxPrePlotSpecialHalls = 0;
+                    }
+                    configured.potentialPostPlotSpecialHalls = WithoutClassRooms(configured.potentialPostPlotSpecialHalls);
+                    if (configured.potentialPostPlotSpecialHalls.Length == 0)
+                    {
+                        configured.minPostPlotSpecialHalls = 0;
+                        configured.maxPostPlotSpecialHalls = 0;
+                    }
+                    configured.forcedNpcs = new NPC[0];
+                    configuredList.Add(configured);
+                }
+
+                if (configuredList.Count == 0)
+                {
+                    Debug.LogWarning("[FunCheat] F6 LevelObject clone failed");
+                    return false;
+                }
+
+                if (scene.potentialNPCs == null)
+                {
+                    scene.potentialNPCs = new List<WeightedNPC>();
+                }
+                else
+                {
+                    scene.potentialNPCs.Clear();
+                }
+                scene.forcedNpcs = new NPC[0];
+                scene.additionalNPCs = 0;
+                scene.levelObject = configuredList[0];
+                scene.randomizedLevelObject = new WeightedLevelObject[configuredList.Count];
+                for (int i = 0; i < configuredList.Count; i++)
+                {
+                    scene.randomizedLevelObject[i] = new WeightedLevelObject();
+                    scene.randomizedLevelObject[i].selection = configuredList[i];
+                    scene.randomizedLevelObject[i].weight = 1;
+                }
+                scene.previousLevels = new SceneObject[0];
+
+                Debug.Log("[FunCheat] F6 generation V2 set to exactly 19 MathMachine classrooms; templates=" +
+                    mathClassrooms.Count + ", sources=" + configuredList.Count);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[FunCheat] F6 classroom generation V2 setup failed: " + ex.Message);
+                return false;
+            }
         }
 
         private static bool ConfigureSecretClassroomGeneration(SceneObject scene)
@@ -441,17 +659,23 @@ namespace OpenCodeCheats
                 mathGroup.name = "FunCheat F6 MathMachine Classrooms";
                 mathGroup.minRooms = SecretNotebookTarget;
                 mathGroup.maxRooms = SecretNotebookTarget;
-                adjustedGroups.Add(mathGroup);
+                // Classroom group goes first: the builder satisfies room-group
+                // minimums in order, and F6 needs all 19 classrooms placed
+                // before other groups consume plots.
+                adjustedGroups.Insert(0, mathGroup);
                 configured.roomGroup = adjustedGroups.ToArray();
 
                 // Enlarge only this private F6 LevelObject so 19 actual classroom
                 // assets have enough space; normal floors keep their original data.
-                configured.minSize = new IntVector2(Mathf.Max(configured.minSize.x, 48),
-                    Mathf.Max(configured.minSize.z, 48));
-                configured.maxSize = new IntVector2(Mathf.Max(configured.maxSize.x, 64),
-                    Mathf.Max(configured.maxSize.z, 64));
-                configured.minPlots = Mathf.Max(configured.minPlots, 4);
-                configured.maxPlots = Mathf.Max(configured.maxPlots, configured.minPlots);
+                // Plot and grid sizes well above a normal floor: with the stock
+                // floor-5 values (5-8 plots) the builder only managed 8-9 of the
+                // required 19 classrooms before running out of plots.
+                configured.minSize = new IntVector2(Mathf.Max(configured.minSize.x, 64),
+                    Mathf.Max(configured.minSize.z, 64));
+                configured.maxSize = new IntVector2(Mathf.Max(configured.maxSize.x, 96),
+                    Mathf.Max(configured.maxSize.z, 96));
+                configured.minPlots = Mathf.Max(configured.minPlots, 24);
+                configured.maxPlots = Mathf.Max(Mathf.Max(configured.maxPlots, configured.minPlots), 36);
                 configured.potentialSpecialRooms = WithoutClassRooms(configured.potentialSpecialRooms);
                 if (configured.potentialSpecialRooms.Length == 0)
                 {

@@ -631,7 +631,9 @@ namespace OpenCodeCheats
             float headerHeight = titleHeight + subtitleHeight + 12f;
             float groupHeight = headerHeight + 24f + textHeight;
 
-            float startY = Screen.height + 40f;
+            // Start with the header already on screen (fading in at the lower
+            // right); starting below the screen left the first ~30s blank.
+            float startY = Screen.height * 0.75f;
             float endY = -groupHeight - 40f;
             float scroll = Mathf.SmoothStep(0f, 1f, progress);
             float y = startY + (endY - startY) * scroll;

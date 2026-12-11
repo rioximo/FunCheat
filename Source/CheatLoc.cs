@@ -188,6 +188,15 @@ namespace OpenCodeCheats
             resolvedIndex = -1;
         }
 
+        private static string PlainDashes(string s)
+        {
+            if (string.IsNullOrEmpty(s))
+            {
+                return s;
+            }
+            return s.Replace('\u2014', '-').Replace('\u2013', '-');
+        }
+
         public static string T(string ru)
         {
             if (string.IsNullOrEmpty(ru))
@@ -197,24 +206,24 @@ namespace OpenCodeCheats
             int index = ResolvedIndex;
             if (index == RussianIndex)
             {
-                return ru;
+                return PlainDashes(ru);
             }
 
             Dictionary<string, string> map = MapFor(index);
             string hit;
             if (map != null && map.TryGetValue(ru, out hit))
             {
-                return hit;
+                return PlainDashes(hit);
             }
             if (index != EnglishIndex && English != null && English.TryGetValue(ru, out hit))
             {
-                return hit;
+                return PlainDashes(hit);
             }
 
             string cacheKey = index.ToString() + "|" + ru;
             if (Cache.TryGetValue(cacheKey, out hit))
             {
-                return hit;
+                return PlainDashes(hit);
             }
 
             string translated = ReplaceFragments(ru, map);
@@ -223,7 +232,7 @@ namespace OpenCodeCheats
                 translated = ReplaceFragments(ru, English);
             }
             Cache[cacheKey] = translated;
-            return translated;
+            return PlainDashes(translated);
         }
 
         private static Dictionary<string, string> English

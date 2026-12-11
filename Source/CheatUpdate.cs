@@ -13,11 +13,11 @@ namespace OpenCodeCheats
     // сторонних зависимостей: читаем обычный текстовый manifest по HTTPS.
     public static class CheatUpdate
     {
-        public const string Owner = "s49712165-hash";
+        public const string Owner = "rioximo";
         public const string Repo = "FunCheat";
         public const string Branch = "main";
-        public const string ManifestUrl = "https://raw.githubusercontent.com/s49712165-hash/FunCheat/main/update.txt";
-        public const string PageUrl = "https://github.com/s49712165-hash/FunCheat";
+        public const string ManifestUrl = "https://raw.githubusercontent.com/rioximo/FunCheat/main/update.txt";
+        public const string PageUrl = "https://github.com/rioximo/FunCheat";
         public const string DllName = "FunCheat.dll";
         public const string PendingName = "FunCheat.dll.new";
         public const string ScriptName = "apply_update.cmd";
@@ -189,8 +189,12 @@ namespace OpenCodeCheats
             string prefix = "https://raw.githubusercontent.com/";
             if (!url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
             string rest = url.Substring(prefix.Length);
+            // Репозиторий переехал с s49712165-hash на rioximo; старые ссылки
+            // GitHub по-прежнему отдаёт, поэтому принимаем обоих владельцев.
             string head = Owner + "/" + Repo + "/";
-            return rest.StartsWith(head, StringComparison.OrdinalIgnoreCase);
+            if (rest.StartsWith(head, StringComparison.OrdinalIgnoreCase)) return true;
+            string legacyHead = "s49712165-hash/" + Repo + "/";
+            return rest.StartsWith(legacyHead, StringComparison.OrdinalIgnoreCase);
         }
 
         public static string UrlStatus()

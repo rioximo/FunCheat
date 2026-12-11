@@ -1429,25 +1429,13 @@ namespace OpenCodeCheats
             }
             try
             {
-                AudioManager audMan = GetEnvironmentAudioManager();
-                if (audMan != null)
-                {
-                    if (baldiAnnounceSound != null)
-                    {
-                        UnityEngine.Object.Destroy(baldiAnnounceSound);
-                    }
-                    // Отдельный SoundObject без анимации: это не ТВ-аниматор.
-                    baldiAnnounceSound = MakeVoiceSound(baldiClip, false);
-                    audMan.PlaySingle(baldiAnnounceSound);
-                }
-                else
-                {
-                    PlayBaldiFallback(baldiClip);
-                }
+                // Слышимый голос — только прямым AudioSource. audMan.PlaySingle
+                // с рантайм-SoundObject в этой версии игры молча не играет:
+                // устройство менеджера остаётся пустым, голос не слышно.
+                PlayBaldiFallback(baldiClip);
             }
             catch (Exception)
             {
-                PlayBaldiFallback(baldiClip);
             }
 
             // Рот анимируем сами по точным кадрам клипа BaldiTVSpeak:
@@ -1988,25 +1976,11 @@ namespace OpenCodeCheats
             }
             try
             {
-                if (nullSoundObject != null)
-                {
-                    UnityEngine.Object.Destroy(nullSoundObject);
-                }
-                nullSoundObject = MakeVoiceSound(nullClip, false);
-                AudioManager audMan = GetEnvironmentAudioManager();
-                if (audMan != null)
-                {
-                    // Точно так же, как игра проигрывает озвучку объявления ивента.
-                    audMan.PlaySingle(nullSoundObject);
-                }
-                else
-                {
-                    PlayNullFallback(nullClip);
-                }
+                // Прямой AudioSource вместо audMan.PlaySingle (см. PlayBaldiAnnouncement).
+                PlayNullFallback(nullClip);
             }
             catch (Exception)
             {
-                PlayNullFallback(nullClip);
             }
         }
 
@@ -2172,6 +2146,11 @@ namespace OpenCodeCheats
 
         private static void PlayBaldiFallback(AudioClip clip)
         {
+            if (baldiSource != null)
+            {
+                UnityEngine.Object.Destroy(baldiSource.gameObject);
+                baldiSource = null;
+            }
             GameObject go = new GameObject("OpenCodeCheats_BaldiVoice");
             go.hideFlags = HideFlags.HideAndDontSave;
             baldiSource = go.AddComponent<AudioSource>();
@@ -2191,6 +2170,11 @@ namespace OpenCodeCheats
 
         private static void PlayNullFallback(AudioClip clip)
         {
+            if (nullSource != null)
+            {
+                UnityEngine.Object.Destroy(nullSource.gameObject);
+                nullSource = null;
+            }
             GameObject go = new GameObject("OpenCodeCheats_NullVoice");
             go.hideFlags = HideFlags.HideAndDontSave;
             nullSource = go.AddComponent<AudioSource>();
@@ -3578,24 +3562,11 @@ namespace OpenCodeCheats
             }
             try
             {
-                if (outroAnnounceSound != null)
-                {
-                    UnityEngine.Object.Destroy(outroAnnounceSound);
-                }
-                outroAnnounceSound = MakeVoiceSound(clip, false);
-                AudioManager audMan = GetEnvironmentAudioManager();
-                if (audMan != null)
-                {
-                    audMan.PlaySingle(outroAnnounceSound);
-                }
-                else
-                {
-                    PlayBaldiFallback(clip);
-                }
+                // Прямой AudioSource вместо audMan.PlaySingle (см. PlayBaldiAnnouncement).
+                PlayBaldiFallback(clip);
             }
             catch (Exception)
             {
-                PlayBaldiFallback(clip);
             }
 
             try
@@ -6646,9 +6617,13 @@ namespace OpenCodeCheats
             taken = true;
             try
             {
-                if (audPickup != null && audMan != null)
+                if (audPickup != null && audPickup.soundClip != null)
                 {
-                    audMan.PlaySingle(audPickup);
+                    AudioSource src = GetComponent<AudioSource>();
+                    if (src == null) src = gameObject.AddComponent<AudioSource>();
+                    src.spatialBlend = 0f;
+                    src.ignoreListenerPause = true;
+                    src.PlayOneShot(audPickup.soundClip);
                 }
             }
             catch (Exception)

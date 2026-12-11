@@ -67,7 +67,7 @@ namespace OpenCodeCheats
             AddCredit(list, CreditKind.Note, "Basically Games");
             AddCredit(list, CreditKind.Space, "");
 
-            AddCredit(list, CreditKind.Note, CheatLoc.T("Версия плагина 2.7.0"));
+            AddCredit(list, CreditKind.Note, CheatLoc.T("Версия плагина 2.7.0").Replace("2.7.0", CheatState.Version));
             AddCredit(list, CreditKind.Space, "");
             AddCredit(list, CreditKind.Space, "");
 

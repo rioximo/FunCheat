@@ -3011,7 +3011,10 @@ namespace OpenCodeCheats
             CheatState.FreeLook = PlayerPrefs.GetInt("oc_look", 0) == 1;
             CheatState.LightEverywhere = PlayerPrefs.GetInt("oc_light", 0) == 1;
             CheatState.NoFog = PlayerPrefs.GetInt("oc_fog", 0) == 1;
-            CheatState.FreezeNpcs = PlayerPrefs.GetInt("oc_freeze", 0) == 1;
+            // Freeze NPCs не восстанавливаем из сейва: включённая с прошлого
+            // запуска заморозка оставляет Балди застывшим на старте этажа,
+            // и его приветствие не запускается. Тоггл действует только в сессии.
+            CheatState.FreezeNpcs = false;
             CheatState.BlockRandomEvents = PlayerPrefs.GetInt("oc_block", 0) == 1;
             CheatState.NpcDragEnabled = PlayerPrefs.GetInt("oc_npcdrag", 0) == 1;
             CheatState.Invisible = PlayerPrefs.GetInt("oc_invis", 0) == 1;
@@ -3092,7 +3095,9 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_look", CheatState.FreeLook ? 1 : 0);
             PlayerPrefs.SetInt("oc_light", CheatState.LightEverywhere ? 1 : 0);
             PlayerPrefs.SetInt("oc_fog", CheatState.NoFog ? 1 : 0);
-            PlayerPrefs.SetInt("oc_freeze", CheatState.FreezeNpcs ? 1 : 0);
+            // Не сохраняем FreezeNpcs между запусками (см. LoadPrefs), заодно
+            // сбрасываем старое значение у тех, у кого оно уже записано.
+            PlayerPrefs.SetInt("oc_freeze", 0);
             PlayerPrefs.SetInt("oc_block", CheatState.BlockRandomEvents ? 1 : 0);
             PlayerPrefs.SetInt("oc_npcdrag", CheatState.NpcDragEnabled ? 1 : 0);
             PlayerPrefs.SetInt("oc_invis", CheatState.Invisible ? 1 : 0);

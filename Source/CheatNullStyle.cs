@@ -2166,6 +2166,9 @@ namespace OpenCodeCheats
             baldiSource.bypassReverbZones = true;
             baldiSource.ignoreListenerPause = true;
             baldiSource.Play();
+            // Страховка: источник не должен остаться на паузе, если PauseVoice
+            // успел сработать в вызове раньше нас (меню в момент старта события).
+            baldiSource.UnPause();
         }
 
         private static void PlayNullFallback(AudioClip clip)
@@ -2190,6 +2193,7 @@ namespace OpenCodeCheats
             nullSource.bypassReverbZones = true;
             nullSource.ignoreListenerPause = true;
             nullSource.Play();
+            nullSource.UnPause();
         }
 
         private static void PauseVoice(bool pause)

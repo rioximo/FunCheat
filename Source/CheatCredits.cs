@@ -696,7 +696,8 @@ namespace OpenCodeCheats
                 titleStyle.fontStyle = FontStyle.Bold;
             }
             titleStyle.font = CreditsFont();
-            titleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(Screen.height / 13f, 32f, 68f));
+            titleStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(
+                Mathf.Min(Screen.height / 13f, Screen.width / 26f), 28f, 68f));
             titleStyle.normal.textColor = Color.white;
             return titleStyle;
         }

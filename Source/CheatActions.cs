@@ -95,8 +95,15 @@ namespace OpenCodeCheats
                 CheatState.LifeTimer = 1f;
                 if (CheatState.InfiniteLives)
                 {
-                    core.SetLives(99, true);
-                    core.SetAttempts(99);
+                    // Пока игра не запущена (экран лифта), 99 жизней ставить нельзя:
+                    // ElevatorScreen.UpdateLives индексирует lifeImages[Lives+1]
+                    // и падает, после чего StartGame/BeginPlay никогда не вызываются.
+                    BaseGameManager mgr = Singleton<BaseGameManager>.Instance;
+                    if (mgr != null && mgr.GameReady)
+                    {
+                        core.SetLives(99, true);
+                        core.SetAttempts(99);
+                    }
                 }
                 if (CheatState.NoTimeLimit)
                 {

@@ -23,6 +23,10 @@ namespace OpenCodeCheats
         private static FieldInfo elevatorFloorField;
         private static FieldInfo playStartedField;
         private static PropertyInfo textProperty;
+        private static FieldInfo screenReadyField;
+        private static ElevatorScreen elevWatchAttempted;
+        private static float elevWatchAttemptAt = -1f;
+        private static float elevStuckSince = -1f;
 
         public static int CurrentFloor()
         {
@@ -330,6 +334,7 @@ namespace OpenCodeCheats
             {
                 UpdatePendingTitle();
                 UpdatePitstopWatch();
+                UpdateElevatorWatch();
             }
             catch (Exception)
             {
@@ -408,6 +413,89 @@ namespace OpenCodeCheats
             }
             catch (Exception)
             {
+            }
+        }
+
+        // ElevatorScreen.Update сначала ставит свой readyToStart и вызывает
+        // UpdateLives() (индекс lifeImages[Lives+1]), и только потом StartGame().
+        // С InfiniteLives (Lives=99) UpdateLives бросает IndexOutOfRangeException
+        // и StartGame никогда не вызывается: игра залипает в кабине лифта с
+        // timeScale=0. Если экран активен, ядро готово, а игра так и не
+        // стартовала за пару секунд — запускаем StartGame вручную.
+        private static void UpdateElevatorWatch()
+        {
+            ElevatorScreen screen = Singleton<ElevatorScreen>.Instance;
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            if (screen == null || manager == null || core == null || manager is PitstopGameManager)
+            {
+                elevStuckSince = -1f;
+                return;
+            }
+            if (!screen.isActiveAndEnabled || screen.gameObject == null || !screen.gameObject.activeInHierarchy ||
+                !core.readyToStart || manager.GameReady)
+            {
+                elevStuckSince = -1f;
+                return;
+            }
+            if (screenReadyField == null)
+            {
+                screenReadyField = Compat.ResolveField(typeof(ElevatorScreen), "readyToStart",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            }
+            bool screenReady = false;
+            if (screenReadyField != null)
+            {
+                object value = screenReadyField.GetValue(screen);
+                screenReady = value is bool && (bool)value;
+            }
+            if (!screenReady)
+            {
+                elevStuckSince = -1f;
+                return;
+            }
+            if (playStartedField == null)
+            {
+                playStartedField = Compat.ResolveField(typeof(BaseGameManager), "playStarted",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            }
+            if (playStartedField != null)
+            {
+                object value = playStartedField.GetValue(manager);
+                if (value is bool && (bool)value)
+                {
+                    elevStuckSince = -1f;
+                    return;
+                }
+            }
+            float now = Time.unscaledTime;
+            if (elevStuckSince < 0f)
+            {
+                elevStuckSince = now;
+            }
+            if (now - elevStuckSince < 1.5f)
+            {
+                return;
+            }
+            if (elevWatchAttempted == screen && now - elevWatchAttemptAt < 5f)
+            {
+                return;
+            }
+            elevWatchAttempted = screen;
+            elevWatchAttemptAt = now;
+            try
+            {
+                MethodInfo startGame = typeof(ElevatorScreen).GetMethod("StartGame",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (startGame != null)
+                {
+                    startGame.Invoke(screen, null);
+                    Debug.Log("[FunCheat] elevator screen watchdog: StartGame invoked");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[FunCheat] elevator watchdog failed: " + ex.Message);
             }
         }
 
@@ -536,6 +624,9 @@ namespace OpenCodeCheats
             pendingTarget = null;
             pendingTitle = null;
             floors.Clear();
+            elevWatchAttempted = null;
+            elevWatchAttemptAt = -1f;
+            elevStuckSince = -1f;
         }
     }
 }

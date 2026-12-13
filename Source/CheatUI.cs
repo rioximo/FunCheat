@@ -1469,6 +1469,9 @@ namespace OpenCodeCheats
                 ClearFocus();
                 if (e.button == 0)
                 {
+                    // ЛКМ тоже запоминает выбор: иначе «В мир» получает null
+                    // и ошибочно показывает «Нет активной игры».
+                    SelectedSpawnItem = item;
                     CheatActions.GiveItem(item);
                     e.Use();
                 }

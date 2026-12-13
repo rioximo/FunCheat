@@ -847,7 +847,12 @@ namespace OpenCodeCheats
         public static void GiveItem(ItemObject item)
         {
             ItemManager itm = CheatState.Items;
-            if (itm == null || item == null)
+            if (item == null)
+            {
+                CheatUI.Notify("Сначала выберите предмет", CheatUI.Warning);
+                return;
+            }
+            if (itm == null)
             {
                 CheatUI.Notify("Нет активной игры", CheatUI.Danger);
                 return;
@@ -1902,7 +1907,12 @@ namespace OpenCodeCheats
             EnvironmentController ec = CheatState.Ec;
             PlayerManager pm = CheatState.Player;
             CoreGameManager core = CheatState.Core;
-            if (ec == null || pm == null || item == null)
+            if (item == null)
+            {
+                CheatUI.Notify("Сначала выберите предмет", CheatUI.Warning);
+                return;
+            }
+            if (ec == null || pm == null)
             {
                 CheatUI.Notify("Нет активной игры", CheatUI.Danger);
                 return;
@@ -1929,6 +1939,23 @@ namespace OpenCodeCheats
                 RoomController room = cell == null ? null : cell.room;
                 if (room == null)
                 {
+                    // Точка прицела могла лечь в коридор/стену вне комнат:
+                    // идём от неё обратно к игроку, пока не найдём комнату.
+                    Vector3 toPlayer = pm.transform.position;
+                    for (int step = 1; step <= 10 && room == null; step++)
+                    {
+                        Vector3 sample = Vector3.Lerp(pos, toPlayer, step / 10f);
+                        Cell sampleCell = ec.CellFromPosition(sample);
+                        RoomController sampleRoom = sampleCell == null ? null : sampleCell.room;
+                        if (sampleRoom != null)
+                        {
+                            pos = sample;
+                            room = sampleRoom;
+                        }
+                    }
+                }
+                if (room == null)
+                {
                     CheatUI.Notify("Позиция вне комнаты", CheatUI.Danger);
                     return;
                 }
@@ -1945,7 +1972,12 @@ namespace OpenCodeCheats
         {
             EnvironmentController ec = CheatState.Ec;
             PlayerManager pm = CheatState.Player;
-            if (ec == null || pm == null || item == null)
+            if (item == null)
+            {
+                CheatUI.Notify("Сначала выберите предмет", CheatUI.Warning);
+                return;
+            }
+            if (ec == null || pm == null)
             {
                 CheatUI.Notify("Нет активной игры", CheatUI.Danger);
                 return;

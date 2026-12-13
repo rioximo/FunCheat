@@ -1427,6 +1427,11 @@ namespace OpenCodeCheats
 
         public static void UpdateNpcMapIcons()
         {
+            // Метки NPC на карте убраны по запросу: остаются только обычные
+            // экранные метки (DrawMarkers). Старый код ниже больше не вызывается.
+            ClearNpcMapIcons();
+            return;
+#pragma warning disable 162
             if (!CheatState.NpcMapMarkers)
             {
                 ClearNpcMapIcons();
@@ -1456,17 +1461,38 @@ namespace OpenCodeCheats
             }
             CheatState.NpcMapIconMap = map;
 
+            RefreshNpcCache();
             List<NPC> npcs = ec.Npcs;
-            if (npcs == null)
+            if (npcs == null || npcs.Count == 0)
             {
                 npcs = CheatState.NpcCache;
             }
+            // Для карты не требуем activeInHierarchy: при открытой карте игра
+            // может временно деактивировать NPC, иконки от этого пропадали.
+            // Берём всех из кэша/ec.Npcs и из сцены без фильтра активности.
             List<NPC> active = new List<NPC>();
+            HashSet<int> seenMap = new HashSet<int>();
             for (int i = 0; i < npcs.Count; i++)
             {
                 NPC npc = npcs[i];
-                if (npc == null || npc.gameObject == null || !npc.gameObject.activeInHierarchy) continue;
-                active.Add(npc);
+                if (npc == null || npc.gameObject == null) continue;
+                if (seenMap.Add(npc.GetInstanceID())) active.Add(npc);
+            }
+            for (int i = 0; i < CheatState.NpcCache.Count; i++)
+            {
+                NPC npc = CheatState.NpcCache[i];
+                if (npc == null || npc.gameObject == null) continue;
+                if (seenMap.Add(npc.GetInstanceID())) active.Add(npc);
+            }
+            // FindObjectsOfType не видит неактивные объекты, а FindObjectsOfTypeAll
+            // видит и префабы-ассеты: оставляем только NPC из загруженных сцен.
+            NPC[] sceneNpcs = Resources.FindObjectsOfTypeAll<NPC>();
+            for (int i = 0; i < sceneNpcs.Length; i++)
+            {
+                NPC npc = sceneNpcs[i];
+                if (npc == null || npc.gameObject == null) continue;
+                if (!npc.gameObject.scene.IsValid()) continue;
+                if (seenMap.Add(npc.GetInstanceID())) active.Add(npc);
             }
 
             for (int i = CheatState.NpcMapIconTargets.Count - 1; i >= 0; i--)
@@ -1517,6 +1543,7 @@ namespace OpenCodeCheats
             {
                 // Карта может быть ещё не инициализирована на первом кадре уровня.
             }
+#pragma warning restore 162
         }
 
         public static void ClearNpcMapIcons()
@@ -1546,11 +1573,26 @@ namespace OpenCodeCheats
                 }
                 MapIcon icon = map.AddIcon(template, npc.transform, color);
                 if (icon == null) return null;
+                // Instantiate копирует поля transform/spriteRenderer клона ссылками
+                // на шаблон: UpdatePosition двигал бы сам шаблон, а клон оставался
+                // на (0,-1000,0). Чиним поля на настоящем клоне.
+                icon.transform = icon.gameObject.transform;
+                icon.spriteRenderer = icon.gameObject.GetComponent<SpriteRenderer>();
+                // AddIcon уже успел подёргать трансформ шаблона своим UpdatePosition.
+                template.transform.parent = null;
+                template.transform.position = new Vector3(0f, -1000f, 0f);
+                template.transform.localScale = Vector3.one;
                 if (icon.spriteRenderer != null)
                 {
                     icon.spriteRenderer.sprite = GetNpcMapIconSprite();
                     icon.spriteRenderer.color = color;
+                    // Иначе точка может оказаться под спрайтом тайла карты.
+                    icon.spriteRenderer.sortingOrder = 100;
                 }
+                // Тайл-родитель может быть масштабирован: задаём мировой размер иконки.
+                float parentScale = icon.transform.parent == null ? 1f : icon.transform.parent.lossyScale.x;
+                float worldIconSize = 1.2f;
+                icon.transform.localScale = Vector3.one * (parentScale > 0.0001f ? worldIconSize / parentScale : worldIconSize);
                 return icon;
             }
             catch (Exception)
@@ -1592,6 +1634,9 @@ namespace OpenCodeCheats
                 sr.sprite = GetNpcMapIconSprite();
                 MapIcon icon = go.AddComponent<MapIcon>();
                 icon.spriteRenderer = sr;
+                // В 0.14.3 MapIcon.UpdatePosition пишет в поле transform (не свойство):
+                // без него AddIcon падает с NRE и иконка на карте не появляется.
+                icon.transform = go.transform;
                 go.transform.position = new Vector3(0f, -1000f, 0f);
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 CheatState.NpcMapIconTemplate = icon;
@@ -2757,10 +2802,26 @@ namespace OpenCodeCheats
             }
             CheatState.NpcCacheTime = Time.unscaledTime;
             CheatState.NpcCache.Clear();
-            for (int i = 0; i < ec.Npcs.Count; i++)
+            // В 0.14.3 список ec.Npcs не содержит часть NPC (например, натурального
+            // Балди): он ведётся только спавнером EC. Добираем активных NPC сцены.
+            HashSet<int> seenNpc = new HashSet<int>();
+            List<NPC> npcSrc = ec.Npcs;
+            if (npcSrc != null)
             {
-                NPC npc = ec.Npcs[i];
-                if (npc != null && npc.gameObject.activeSelf)
+                for (int i = 0; i < npcSrc.Count; i++)
+                {
+                    NPC npc = npcSrc[i];
+                    if (npc != null && npc.gameObject.activeSelf && seenNpc.Add(npc.GetInstanceID()))
+                    {
+                        CheatState.NpcCache.Add(npc);
+                    }
+                }
+            }
+            NPC[] sceneNpcs = UnityEngine.Object.FindObjectsOfType<NPC>();
+            for (int i = 0; i < sceneNpcs.Length; i++)
+            {
+                NPC npc = sceneNpcs[i];
+                if (npc != null && npc.gameObject.activeInHierarchy && seenNpc.Add(npc.GetInstanceID()))
                 {
                     CheatState.NpcCache.Add(npc);
                 }

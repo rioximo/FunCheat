@@ -13,6 +13,7 @@ FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, 
 - Removed the unused game-text translator. The language setting now affects only the FunCheat interface.
 - Reduced the download from 54.2 MB to about 14 MB by dropping unused assets and re-encoding the two remaining audio tracks.
 - Cleaned up the menu: no update section, no outdated entries, and the Settings tab no longer mentions updates.
+- Fixed world markers: NPC/item/notebook markers no longer vanish off-screen — they clamp to the screen edge with a direction arrow, and NPCs missing from the game's own list are now picked up from the scene. Removed the NPC-on-map markers.
 - Credits still roll once after clearing all five floors (with a cheat enabled), then return to the main menu.
 
 ## Notes

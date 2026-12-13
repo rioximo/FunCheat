@@ -931,7 +931,6 @@ namespace OpenCodeCheats
             }
 
             Section("КАРТА");
-            Toggle("NPC на карте", ref CheatState.NpcMapMarkers);
             Row2("Вся карта", "Сброс камеры", false, true,
                 delegate { CheatActions.RevealMap(); }, delegate { CheatActions.ResetCamera(); });
             Row2("Открыть", "Закрыть", false, false,
@@ -1666,6 +1665,8 @@ namespace OpenCodeCheats
             PlayerManager pm = CheatState.Player;
             CoreGameManager core = CheatState.Core;
             if (ec == null || pm == null || core == null) return;
+            // При открытой карте мировые метки не нужны: они лезут поверх неё.
+            if (core.MapOpen) return;
             GameCamera gameCamera = core.GetCamera(pm.playerNumber);
             Camera cam = gameCamera == null ? null : gameCamera.camCom;
             if (cam == null) return;
@@ -1724,10 +1725,26 @@ namespace OpenCodeCheats
         private static void Marker(Camera cam, Vector3 world, string text, Color accent)
         {
             Vector3 screen = cam.WorldToScreenPoint(world);
-            if (screen.z <= 0f) return;
             float x = screen.x;
             float y = Screen.height - screen.y;
-            if (x < 50f || x > Screen.width - 50f || y < 24f || y > Screen.height - 24f) return;
+            // GPS-метка: цели за камерой и вне кадра не отбрасываем, а зеркалим
+            // относительно центра экрана и клампим к его краям со стрелкой.
+            if (screen.z <= 0f) { x = Screen.width - x; y = Screen.height - y; }
+            bool offLeft = x < 64f;
+            bool offRight = x > Screen.width - 64f;
+            bool offTop = y < 28f;
+            bool offBottom = y > Screen.height - 28f;
+            x = Mathf.Clamp(x, 64f, Screen.width - 64f);
+            y = Mathf.Clamp(y, 28f, Screen.height - 28f);
+            if (offLeft || offRight || offTop || offBottom)
+            {
+                string arrow = "";
+                if (offTop) arrow += "▲";
+                if (offBottom) arrow += "▼";
+                if (offLeft) arrow += "◀";
+                if (offRight) arrow += "▶";
+                text = arrow + " " + text;
+            }
 
             text = Fit(text, smallStyle, 190f);
             float w = smallStyle.CalcSize(new GUIContent(text)).x + 12f;

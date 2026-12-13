@@ -1300,7 +1300,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Мова інтерфейсу";
-            d["Язык, оформление, обновления и пресеты"] = "Мова, дизайн, оновлення та пресети";
+            d["Язык, оформление и пресеты"] = "Мова, дизайн і пресети";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Яскравість";
             d["Ясен шум"] = "Ясен шум";
@@ -2687,7 +2687,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Język interfejsu";
-            d["Язык, оформление, обновления и пресеты"] = "Język, projekt, aktualizacje i ustawienia wstępne";
+            d["Язык, оформление и пресеты"] = "Język, projekt i ustawienia wstępne";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Jasność";
             d["Ясен шум"] = "Ясен шум";
@@ -4074,7 +4074,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Jazyk rozhraní";
-            d["Язык, оформление, обновления и пресеты"] = "Jazyk, design, aktualizace a předvolby";
+            d["Язык, оформление и пресеты"] = "Jazyk, design a předvolby";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Jas";
             d["Ясен шум"] = "Ясен шум";
@@ -5461,7 +5461,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Jazyk rozhrania";
-            d["Язык, оформление, обновления и пресеты"] = "Jazyk, dizajn, aktualizácie a predvoľby";
+            d["Язык, оформление и пресеты"] = "Jazyk, dizajn a predvoľby";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Jas";
             d["Ясен шум"] = "Ясен шум";
@@ -6848,7 +6848,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Schnittstellensprache";
-            d["Язык, оформление, обновления и пресеты"] = "Sprache, Design, Updates und Voreinstellungen";
+            d["Язык, оформление и пресеты"] = "Sprache, Design und Voreinstellungen";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Helligkeit";
             d["Ясен шум"] = "Ясен шум";
@@ -8235,7 +8235,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Langue de l'interface";
-            d["Язык, оформление, обновления и пресеты"] = "Langue, conception, mises à jour et préréglages";
+            d["Язык, оформление и пресеты"] = "Langue, conception et préréglages";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Luminosité";
             d["Ясен шум"] = "Ясен шум";
@@ -9622,7 +9622,7 @@ namespace OpenCodeCheats
             d["Яблуко"] = "Яблуко";
             d["Ябълка"] = "Ябълка";
             d["Язык интерфейса"] = "Idioma de la interfaz";
-            d["Язык, оформление, обновления и пресеты"] = "Idioma, diseño, actualizaciones y ajustes preestablecidos.";
+            d["Язык, оформление и пресеты"] = "Idioma, diseño y ajustes preestablecidos";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Brillo";
             d["Ясен шум"] = "Ясен шум";

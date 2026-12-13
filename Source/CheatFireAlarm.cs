@@ -49,13 +49,6 @@ namespace OpenCodeCheats
                 return;
             }
 
-            // F6 является полностью отдельным этажом и не должен получать пожарную сцену.
-            if (CheatFloors.SecretActive)
-            {
-                Stop();
-                return;
-            }
-
             if (alarmEc != ec)
             {
                 Stop();

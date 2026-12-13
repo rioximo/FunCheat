@@ -9,18 +9,6 @@ namespace OpenCodeCheats
     // именам во время загрузки и пропускает те, которых нет в конкретной версии.
     internal static class CheatPatches
     {
-        // Штатная фоновая мелодия блокируется только на секретном F6.
-        // На остальных этажах штатная музыка и озвучка работают как обычно.
-        public static bool PrefixNoVanillaMusic()
-        {
-            return !CheatFloors.SuppressNpcs;
-        }
-
-        public static void PostfixSilenceVanillaMusic()
-        {
-            CheatFloors.SilenceVanillaMusic();
-        }
-
         public static bool PrefixSkipMenu()
         {
             bool menuBlocks = CheatState.MenuOpen;
@@ -64,12 +52,6 @@ namespace OpenCodeCheats
             CheatEvents.RegisterTimer(__0, __result);
         }
 
-        // Секретный шестой этаж пустой: не даём игре заспавнить персонажей.
-        public static bool PrefixSecretFloorSpawn()
-        {
-            return !CheatFloors.SuppressNpcs;
-        }
-
         public static void PostfixSchoolPower(RoomController __instance, bool __0)
         {
             CheatFireAlarm.RequestRefresh();
@@ -83,17 +65,6 @@ namespace OpenCodeCheats
         public static void PostfixFinishLevel(BaseGameManager __instance)
         {
             CheatCredits.OnLevelFinished(__instance);
-        }
-
-        // «Начать новую игру» на экране создания: если выбран Null Style,
-        // режим включается (или запуск блокируется, пока режим закрыт).
-        public static bool PrefixMainNewPress(MenuButton __instance)
-        {
-            if (__instance == null || __instance.gameObject == null || __instance.gameObject.name != "MainNew")
-            {
-                return true;
-            }
-            return CheatNullStyle.OnMainNewPress();
         }
 
         // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:

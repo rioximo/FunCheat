@@ -231,8 +231,6 @@ namespace OpenCodeCheats
 
             if (environment != null)
             {
-                TryPatch(harmony, environment, "SpawnNPCs", "PrefixSecretFloorSpawn", null,
-                    NoArgs, "EnvironmentController.SpawnNPCs");
                 TryPatch(harmony, environment, "SetAllLights", null, "PostfixAllLights",
                     new Type[] { typeof(bool) }, "EnvironmentController.SetAllLights");
             }
@@ -240,35 +238,11 @@ namespace OpenCodeCheats
             TryPatch(harmony, typeof(BaseGameManager), "FinishLevel", null, "PostfixFinishLevel",
                 NoArgs, "BaseGameManager.FinishLevel");
 
-            Type menuButton = ResolveType("MenuButton");
-            TryPatch(harmony, menuButton, "Press", "PrefixMainNewPress", null,
-                NoArgs, "MenuButton.Press");
-            Type standardMenuButton = ResolveType("StandardMenuButton");
-            TryPatch(harmony, standardMenuButton, "Press", "PrefixMainNewPress", null,
-                NoArgs, "StandardMenuButton.Press");
-
             Type roomController = ResolveType("RoomController");
             if (roomController != null)
             {
                 TryPatch(harmony, roomController, "SetPower", null, "PostfixSchoolPower",
                     new Type[] { typeof(bool) }, "RoomController.SetPower");
-            }
-
-            // Только на F6 блокируем штатную фоновую музыку; остальные звуки,
-            // включая реплики персонажей, не затрагиваются.
-            Type musicManager = ResolveType("MusicManager");
-            if (musicManager != null)
-            {
-                TryPatch(harmony, musicManager, "PlayMidi", "PrefixNoVanillaMusic", null,
-                    new Type[] { typeof(string), typeof(bool) }, "MusicManager.PlayMidi(string,bool)");
-                TryPatch(harmony, musicManager, "PlayMidi", "PrefixNoVanillaMusic", null,
-                    new Type[] { typeof(string), typeof(float), typeof(bool) }, "MusicManager.PlayMidi(string,float,bool)");
-                TryPatch(harmony, musicManager, "QueueFile", "PrefixNoVanillaMusic", null,
-                    new Type[] { ResolveType("LoopingSoundObject"), typeof(bool) }, "MusicManager.QueueFile");
-                TryPatch(harmony, musicManager, "StartFileQueue", "PrefixNoVanillaMusic", null,
-                    NoArgs, "MusicManager.StartFileQueue");
-                TryPatch(harmony, musicManager, "Update", null, "PostfixSilenceVanillaMusic",
-                    NoArgs, "MusicManager.Update(music guard)");
             }
 
         }

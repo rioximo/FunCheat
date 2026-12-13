@@ -52,7 +52,7 @@ namespace OpenCodeCheats
             "Жизни, таймер, тетради и статус уровня",
             "Случайные события и управление ими",
             "Переходы между этажами F1-F5 через лифт",
-            "Язык, оформление, обновления и пресеты"
+            "Язык, оформление и пресеты"
         };
 
         // One inline icon set: 8x8 monochrome glyphs, drawn with primitives.
@@ -1132,30 +1132,6 @@ namespace OpenCodeCheats
             }
             Small("Масштаб времени меняется во вкладке «Игра».");
 
-            Section("ОБНОВЛЕНИЕ");
-            Stat("Текущая", CheatState.Version);
-            Stat("Доступна", string.IsNullOrEmpty(CheatState.LatestVersion) ? "-" : CheatState.LatestVersion);
-            Stat("Статус", CheatState.UpdateStatus);
-            if (!string.IsNullOrEmpty(CheatState.UpdateNotes)) Small(CheatState.UpdateNotes);
-            if (CheatState.UpdateScheduled)
-            {
-                Row2("Страница", "Ожидает перезапуска", false, false,
-                    delegate { CheatUpdate.OpenPage(); }, null);
-            }
-            else if (CheatState.UpdateAvailable)
-            {
-                Row2("Страница", "Скачать и обновить", false, true,
-                    delegate { CheatUpdate.OpenPage(); },
-                    delegate { CheatUpdate.Install(); });
-            }
-            else
-            {
-                Row2("Проверить", "Страница", false, false,
-                    delegate { CheatUpdate.Check(); },
-                    delegate { CheatUpdate.OpenPage(); });
-            }
-            Small("Обновление применяется после перезапуска игры.");
-
             Section("ПРЕСЕТЫ");
             for (int slot = 1; slot <= 3; slot++)
             {
@@ -1195,7 +1171,6 @@ namespace OpenCodeCheats
             Small("Этажи: кнопки F1-F5. Переход идёт через лифт, игрок окажется в кабине нужного этажа.");
             Small("Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить её.");
             Small("Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню.");
-            Small("Настройки: язык интерфейса (авто по системе или вручную), акцент оформления, индикатор, проверка обновлений и страница релизов, пресеты в трёх слотах, копирование и вставка настроек, центр окна, выключить всё, диагностика патчей, полный сброс настроек.");
             Small("Требования: Baldi's Basics Plus 0.14 и новее, BepInEx 5.4.23.6 и новее. Установка: распаковать архив в папку игры, чтобы появился файл BepInEx/plugins/FunCheat/FunCheat.dll, затем запустить игру и нажать F3.");
             Small("Автор: rioximo. Код и релизы: github.com/rioximo/FunCheat.");
             Section("ДИАГНОСТИКА");
@@ -1559,7 +1534,7 @@ namespace OpenCodeCheats
             Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
             Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
             float nameW = Mathf.Max(40f, r.width - 210f);
-            string displayName = info.IsNullStyle ? info.CustomName : CheatLoc.T(CheatEvents.EventName(info.Type));
+            string displayName = CheatLoc.T(CheatEvents.EventName(info.Type));
             GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(displayName, bodyStyle, nameW), bodyStyle);
 
             string status;
@@ -1572,18 +1547,12 @@ namespace OpenCodeCheats
 
             if (ButtonRect(new Rect(r.xMax - 96f, r.y + 3f, 56f, 22f), info.Active ? "Стоп" : "Старт", false, !info.Active))
             {
-                if (info.IsNullStyle)
-                {
-                    if (info.Active) CheatNullStyle.Stop();
-                    else CheatNullStyle.Start();
-                }
-                else if (info.Active) CheatEvents.StopEvent(info.Type);
+                if (info.Active) CheatEvents.StopEvent(info.Type);
                 else CheatEvents.StartEvent(info.Type);
             }
             if (ButtonRect(new Rect(r.xMax - 34f, r.y + 3f, 30f, 22f), "×", true, false))
             {
-                if (info.IsNullStyle) CheatNullStyle.Stop();
-                else CheatEvents.StopEvent(info.Type);
+                CheatEvents.StopEvent(info.Type);
             }
         }
 
@@ -1750,17 +1719,6 @@ namespace OpenCodeCheats
                 }
             }
 
-            // Тетради Null Style не входят в ec.notebooks, метим их отдельно.
-            List<GameObject> extraNotebooks = CheatNullStyle.ExtraNotebookObjects;
-            for (int i = 0; i < extraNotebooks.Count; i++)
-            {
-                GameObject go = extraNotebooks[i];
-                if (go == null || !go.activeInHierarchy) continue;
-                float distance = Vector3.Distance(origin, go.transform.position);
-                if (distance > range) continue;
-                Marker(cam, go.transform.position + Vector3.up * 1.2f,
-                    CheatLoc.T("Тетрадь · ") + distance.ToString("0") + CheatLoc.T(" м"), CheatState.Accent);
-            }
         }
 
         private static void Marker(Camera cam, Vector3 world, string text, Color accent)

@@ -18,8 +18,6 @@ namespace OpenCodeCheats
             public bool Active;
             public bool Available;
             public float Scheduled;
-            public bool IsNullStyle;
-            public string CustomName;
         }
 
         public static string EventName(RandomEventType type)

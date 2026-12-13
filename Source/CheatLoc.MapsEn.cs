@@ -1318,7 +1318,7 @@ namespace OpenCodeCheats
             d["Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню."] = "Credits: after clearing all five floors with at least one cheat enabled, custom credits with music play and return you to the main menu.";
             d["Все пять этажей пройдены."] = "All five floors cleared.";
             d["FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."] = "FunCheat - cheats and settings for Baldi's Basics Plus. Eight tabs: Player, Items, NPC, World, Game, Events, Floors and Settings. Press F3 to open the menu, use keys 1-8 to switch tabs, and changes apply immediately. The Floors tab moves between F1 and F5 through the elevator. If the lights are off across the whole school, a fire alarm starts. Language changes only the cheat interface: game texts, posters and voice acting stay as they are in the game. The full guide for every function is in Settings, Help and functions.";
-            d["Язык, оформление, обновления и пресеты"] = "Language, design, updates and presets";
+            d["Язык, оформление и пресеты"] = "Language, design and presets";
             d["Яркост"] = "Яркост";
             d["Яркость"] = "Brightness";
             d["Ясен шум"] = "Ясен шум";

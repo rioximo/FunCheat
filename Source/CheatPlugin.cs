@@ -22,7 +22,6 @@ namespace OpenCodeCheats
         {
             CheatUI.Init();
             CheatActions.LoadPrefs();
-            CheatUpdate.Startup();
 
             harmony = new Harmony(CheatState.Guid);
             try
@@ -82,14 +81,6 @@ namespace OpenCodeCheats
                 {
                     ApplyCursor(false);
                 }
-                // The green notebook note is a mouse-driven overlay: keep the
-                // cursor unlocked while it is on screen, even if the game
-                // re-locks it every frame.
-                if (CheatNullStyle.NoteOpen && Cursor.lockState != CursorLockMode.None)
-                {
-                    ApplyCursor(false);
-                }
-
                 // Один(level-triggered) источник F3: не обновляем защёлку без фокуса,
                 // иначе удержание клавиши при переключении окна закрывает меню повторно.
                 bool f3Down = NativeInput.IsDown(0x72) || NativeInput.LegacyKey(KeyCode.F3);
@@ -117,9 +108,6 @@ namespace OpenCodeCheats
 
                 CheatActions.Apply();
                 CheatActions.LateApply();
-                CheatNullStyle.UpdateMode();
-                CheatNullStyle.Update();
-                CheatNullStyle.AutoUpdate();
                 CheatFloors.Update();
                 // Язык чита переводит только интерфейс FunCheat. Тексты игры,
                 // постеры и кнопочные текстуры не трогаем, озвучку не меняем.
@@ -143,9 +131,6 @@ namespace OpenCodeCheats
                     return;
                 }
                 CheatFloors.LateUpdate();
-                // Страхуемся от музыкальных источников игры, которые могли
-                // быть запущены напрямую, минуя вызовы PlayMidi.
-                CheatFloors.SilenceVanillaMusic();
             }
             catch (Exception)
             {
@@ -168,7 +153,6 @@ namespace OpenCodeCheats
                 CheatUI.DrawMarkers();
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
-                CheatNullStyle.DrawOverlay();
             }
             catch (Exception ex)
             {
@@ -332,7 +316,6 @@ namespace OpenCodeCheats
 
         private void OnDestroy()
         {
-            CheatNullStyle.Cleanup();
             CheatFloors.Cleanup();
             CheatNpcDrag.Cancel();
             CheatActions.ResetTimeModifiers();

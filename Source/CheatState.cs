@@ -49,6 +49,7 @@ namespace OpenCodeCheats
         public static float LightIntensity = 2.2f;
         public static int SpawnCount = 1;
         public static string NpcSearch = "";
+        public static string SeedInput = "";
         public static string CoordX = "0";
         public static string CoordY = "0";
         public static string CoordZ = "0";

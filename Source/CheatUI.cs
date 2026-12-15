@@ -989,6 +989,18 @@ namespace OpenCodeCheats
                 delegate { CheatUI.Confirm("Завершить?", CheatActions.FinishLevel); },
                 delegate { CheatUI.Confirm("Заново?", CheatActions.RestartLevel); });
 
+            Section("СИД УРОВНЯ");
+            Stat("Текущий сид", CheatSeed.CurrentSeedText());
+            Search("Введите сид", CheatState.SeedInput, 0x5EAF23,
+                delegate(string v) { CheatState.SeedInput = v; });
+            Row2("Применить", "Случайный", false, true,
+                delegate { CheatSeed.ApplyNextFromInput(); },
+                delegate { CheatSeed.RandomizeFromInput(); });
+            Row2("Копировать", "Перегенерировать этаж", false, false,
+                delegate { CheatSeed.CopyCurrent(); },
+                delegate { CheatUI.Confirm("Перегенерировать этаж с этим сидом?", CheatSeed.RegenerateCurrentFromInput); });
+            Small("«Применить» задаёт сид для следующего этажа. «Перегенерировать этаж» перезапускает текущий этаж с этим сидом.");
+
             Section("СТАТУС");
             PlayerManager pm = CheatState.Player;
             if (pm != null && CheatState.Core != null)

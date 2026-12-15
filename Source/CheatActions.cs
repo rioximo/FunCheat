@@ -2433,6 +2433,7 @@ namespace OpenCodeCheats
             CheatState.LightIntensity = 2.2f;
             CheatState.SpawnCount = 1;
             CheatState.NpcSearch = "";
+            CheatState.SeedInput = "";
             CheatState.CoordX = "0";
             CheatState.CoordY = "0";
             CheatState.CoordZ = "0";

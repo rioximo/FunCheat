@@ -18,12 +18,19 @@ namespace OpenCodeCheats
         private static float refreshAt;
         private static float pitWatchTimer;
         private static float pitWatchStart = -1f;
-        private static PitstopGameManager pitAttempted;
+        private static PitstopGameManager pitWatchManager;
+        private static PitstopGameManager pitBeginFor;
+        private static float pitBeginAt = -1f;
+        private static PitstopGameManager pitAdvanceFor;
+        private static float pitReadySince = -1f;
+        private static bool pendingAutoAdvance;
 
         private static FieldInfo elevatorFloorField;
         private static FieldInfo playStartedField;
         private static PropertyInfo textProperty;
         private static FieldInfo screenReadyField;
+        private static FieldInfo generatorFinishedField;
+        private static FieldInfo managerEcField;
         private static ElevatorScreen elevWatchAttempted;
         private static float elevWatchAttemptAt = -1f;
         private static float elevStuckSince = -1f;
@@ -210,60 +217,123 @@ namespace OpenCodeCheats
             {
                 return;
             }
-            CoreGameManager core = Singleton<CoreGameManager>.Instance;
-            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
-            if (core == null || manager == null || CheatState.Player == null || !manager.GameReady)
-            {
-                CheatUI.Notify("Сначала начните игру", CheatUI.Warning);
-                return;
-            }
-            if (AdditiveSceneManager.Instance != null && AdditiveSceneManager.Instance.Busy)
-            {
-                CheatUI.Notify("Идёт загрузка, подождите", CheatUI.Warning);
-                return;
-            }
-
             SceneObject target = SceneForFloor(floor);
             if (target == null)
             {
                 CheatUI.Notify("Этаж недоступен", CheatUI.Warning);
                 return;
             }
+            if (StartFloorChange(target, "F" + floor))
+            {
+                CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
+            }
+        }
+
+        // Общий запуск перехода на нужный этаж (кнопка этажа и Seed Control).
+        // Из обычного уровня грузим сцену лифта напрямую и затем сами
+        // продолжаем переход, чтобы не зависеть от ручного нажатия кнопки.
+        public static bool StartFloorChange(SceneObject target, string title)
+        {
+            CoreGameManager core = Singleton<CoreGameManager>.Instance;
+            BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+            if (core == null || manager == null || target == null ||
+                CheatState.Player == null || !manager.GameReady)
+            {
+                CheatUI.Notify("Сначала начните игру", CheatUI.Warning);
+                return false;
+            }
+            if (AdditiveSceneManager.Instance != null && AdditiveSceneManager.Instance.Busy)
+            {
+                CheatUI.Notify("Идёт загрузка, подождите", CheatUI.Warning);
+                return false;
+            }
 
             try
             {
                 pendingTarget = target;
-                pendingTitle = "F" + floor;
+                pendingTitle = title;
                 pendingAt = Time.unscaledTime;
-                core.nextLevel = target;
+                pendingAutoAdvance = false;
+                pitReadySince = -1f;
 
                 if (manager is PitstopGameManager)
                 {
                     // Уже в лифте: обычная кнопка лифта везёт на нужный этаж.
+                    core.nextLevel = target;
                     manager.LoadNextLevel();
                 }
                 else
                 {
-                    // Кладём игрока в лифт с панелью нужного этажа.
+                    MethodInfo load = ResolveLoadSceneObject();
+                    if (load == null)
+                    {
+                        pendingTarget = null;
+                        pendingTitle = null;
+                        CheatUI.Notify("Этаж недоступен", CheatUI.Warning);
+                        return false;
+                    }
+                    pitBeginFor = null;
+                    pitBeginAt = -1f;
+                    pitAdvanceFor = null;
+                    pendingAutoAdvance = true;
+                    core.nextLevel = target;
+
+                    // Готовим старую сцену так же, как штатный переход, чтобы
+                    // core.readyToStart не остался true от прошлого уровня.
+                    try
+                    {
+                        MethodInfo prepare = Compat.ResolveMethod(typeof(BaseGameManager),
+                            "PrepareToLoad", Type.EmptyTypes);
+                        if (prepare != null)
+                        {
+                            prepare.Invoke(manager, null);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    try
+                    {
+                        core.PrepareForReload();
+                    }
+                    catch (Exception)
+                    {
+                    }
+
                     if (!LoadPitstop(manager, target))
                     {
-                        // Резерв: обычный переход через экран результатов.
-                        if (core.sceneObject != null)
-                        {
-                            core.sceneObject.nextLevel = target;
-                        }
-                        manager.LoadNextLevel();
+                        pendingAutoAdvance = false;
+                        pendingTarget = null;
+                        pendingTitle = null;
+                        CheatUI.Notify("Не удалось сменить этаж", CheatUI.Danger);
+                        return false;
                     }
                 }
                 CheatState.CloseRequested = true;
-                CheatUI.Notify("Переход на этаж " + floor, CheatUI.Success);
+                return true;
             }
             catch (Exception ex)
             {
                 pendingTarget = null;
                 pendingTitle = null;
+                pendingAutoAdvance = false;
                 CheatUI.Notify("Не удалось сменить этаж: " + ex.Message, CheatUI.Danger);
+                return false;
             }
+        }
+
+        private static MethodInfo ResolveLoadSceneObject()
+        {
+            MethodInfo load = typeof(MainGameManager).GetMethod("LoadSceneObject",
+                BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new Type[] { typeof(SceneObject), typeof(bool) }, null);
+            if (load == null)
+            {
+                load = typeof(BaseGameManager).GetMethod("LoadSceneObject",
+                    BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new Type[] { typeof(SceneObject), typeof(bool) }, null);
+            }
+            return load;
         }
 
         private static bool LoadPitstop(BaseGameManager manager, SceneObject target)
@@ -289,15 +359,7 @@ namespace OpenCodeCheats
             }
             try
             {
-                MethodInfo load = typeof(MainGameManager).GetMethod("LoadSceneObject",
-                    BindingFlags.Instance | BindingFlags.NonPublic, null,
-                    new Type[] { typeof(SceneObject), typeof(bool) }, null);
-                if (load == null)
-                {
-                    load = typeof(BaseGameManager).GetMethod("LoadSceneObject",
-                        BindingFlags.Instance | BindingFlags.NonPublic, null,
-                        new Type[] { typeof(SceneObject), typeof(bool) }, null);
-                }
+                MethodInfo load = ResolveLoadSceneObject();
                 if (load == null)
                 {
                     return false;
@@ -473,7 +535,9 @@ namespace OpenCodeCheats
             {
                 elevStuckSince = now;
             }
-            if (now - elevStuckSince < 1.5f)
+            // Штатный StartDelay занимает 2 секунды; не вмешиваемся, пока он
+            // идёт, и страхуем только реально зависший экран.
+            if (now - elevStuckSince < 3.5f)
             {
                 return;
             }
@@ -506,16 +570,20 @@ namespace OpenCodeCheats
             if (pitstop == null)
             {
                 pitWatchStart = -1f;
+                pitWatchManager = null;
+                pitReadySince = -1f;
                 return;
             }
 
             float now = Time.unscaledTime;
-            if (pitWatchStart < 0f)
+            if (pitWatchManager != pitstop)
             {
+                pitWatchManager = pitstop;
                 pitWatchStart = now;
                 pitWatchTimer = now - 1f;
+                pitReadySince = -1f;
             }
-            if (now - pitWatchTimer < 1f)
+            if (now - pitWatchTimer < 0.25f)
             {
                 return;
             }
@@ -544,6 +612,39 @@ namespace OpenCodeCheats
                     {
                     }
                 }
+                if (generatorFinishedField == null)
+                {
+                    generatorFinishedField = Compat.ResolveField(typeof(BaseGameManager), "generatorFinished",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                }
+                bool generatorFinished = false;
+                if (generatorFinishedField != null)
+                {
+                    try
+                    {
+                        object value = generatorFinishedField.GetValue(manager);
+                        generatorFinished = value is bool && (bool)value;
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+                if (managerEcField == null)
+                {
+                    managerEcField = Compat.ResolveField(typeof(BaseGameManager), "ec",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                }
+                bool ecReady = false;
+                if (managerEcField != null)
+                {
+                    try
+                    {
+                        ecReady = managerEcField.GetValue(manager) != null;
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
                 AdditiveSceneManager add = AdditiveSceneManager.Instance;
                 bool busy = add != null && add.Busy;
                 ElevatorScreen screen = Singleton<ElevatorScreen>.Instance;
@@ -555,11 +656,16 @@ namespace OpenCodeCheats
                 // Ручной переход на этаж грузит сцену лифта напрямую, без
                 // ElevatorScreen. В обычной игре именно его StartDelay вызывает
                 // BaseGameManager.BeginPlay(), а без экрана timeScale навсегда
-                // остаётся нулём. Запускаем игру сами, как только уровень готов.
-                if (!paused && !busy && readyToStart && !gameReady && !playStarted && !screenActive &&
-                    pitAttempted != pitstop)
+                // остаётся нулём. Запускаем игру сами, но только после того, как
+                // сцена и менеджер действительно инициализированы.
+                bool pitstopReady = !paused && !busy && readyToStart && !gameReady && !playStarted &&
+                                    !screenActive && generatorFinished && ecReady;
+                bool canRetryBegin = pitBeginFor != pitstop ||
+                                     (!playStarted && now - pitBeginAt > 1f);
+                if (pitstopReady && canRetryBegin)
                 {
-                    pitAttempted = pitstop;
+                    pitBeginFor = pitstop;
+                    pitBeginAt = now;
                     try
                     {
                         manager.BeginPlay();
@@ -567,15 +673,16 @@ namespace OpenCodeCheats
                     }
                     catch (Exception ex)
                     {
+                        pitBeginFor = null;
+                        pitBeginAt = -1f;
                         Debug.LogWarning("[FunCheat] pitstop BeginPlay failed: " + ex.Message);
                     }
                 }
 
                 // Мягкое восстановление: если мир уже запущен, а timeScale
-                // почему-то остался на нуле (например, после меню чита),
-                // возвращаем его. До BeginPlay этого не делаем — иначе игрок
-                // окажется в полузапущенной сцене без управления.
-                if (!paused && Time.timeScale <= 0f && (gameReady || pitAttempted == pitstop))
+                // почему-то остался на нуле, возвращаем его. До BeginPlay этого
+                // не делаем — иначе игрок окажется в полузапущенной сцене.
+                if (!paused && !CheatState.MenuOpen && gameReady && Time.timeScale <= 0f)
                 {
                     Time.timeScale = 1f;
                 }
@@ -595,12 +702,48 @@ namespace OpenCodeCheats
                     }
                 }
 
+                // После ручного перехода через pitstop сами продолжаем переход
+                // на выбранный этаж, как только игра в лифте запустилась.
+                if (pendingAutoAdvance && pendingTarget != null && !paused && gameReady &&
+                    playStarted && !busy && screen == null)
+                {
+                    if (pitReadySince < 0f)
+                    {
+                        pitReadySince = now;
+                    }
+                    if (now - pitReadySince >= 0.15f && pitAdvanceFor != pitstop)
+                    {
+                        pitAdvanceFor = pitstop;
+                        pendingAutoAdvance = false;
+                        if (core != null)
+                        {
+                            core.nextLevel = pendingTarget;
+                        }
+                        try
+                        {
+                            pitstop.LoadNextLevel();
+                            Debug.Log("[FunCheat] pitstop auto LoadNextLevel -> " + pendingTarget.name);
+                        }
+                        catch (Exception ex)
+                        {
+                            pendingAutoAdvance = true;
+                            pitAdvanceFor = null;
+                            pitReadySince = -1f;
+                            Debug.LogWarning("[FunCheat] pitstop auto LoadNextLevel failed: " + ex.Message);
+                        }
+                    }
+                }
+                else if (!gameReady || !playStarted || paused || screen != null)
+                {
+                    pitReadySince = -1f;
+                }
+
                 if (!gameReady || Time.timeScale <= 0f)
                 {
                     string state = "ts=" + Time.timeScale.ToString("0.##") + " paused=" + paused +
                                    " readyToStart=" + readyToStart + " busy=" + busy +
                                    " screen=" + screenActive + " playStarted=" + playStarted +
-                                   " ready=" + gameReady;
+                                   " ready=" + gameReady + " gen=" + generatorFinished + " ec=" + ecReady;
                     if (entity != null)
                     {
                         state = state + " frozen=" + entity.Frozen + " interactionOff=" + entity.InteractionDisabled +
@@ -623,7 +766,11 @@ namespace OpenCodeCheats
         {
             pendingTarget = null;
             pendingTitle = null;
+            pendingAutoAdvance = false;
             floors.Clear();
+            pitWatchManager = null;
+            pitBeginFor = null;
+            pitAdvanceFor = null;
             elevWatchAttempted = null;
             elevWatchAttemptAt = -1f;
             elevStuckSince = -1f;

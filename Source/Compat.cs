@@ -238,6 +238,13 @@ namespace OpenCodeCheats
             TryPatch(harmony, typeof(BaseGameManager), "FinishLevel", null, "PostfixFinishLevel",
                 NoArgs, "BaseGameManager.FinishLevel");
 
+            Type elevatorScreen = ResolveType("ElevatorScreen");
+            if (elevatorScreen != null)
+            {
+                TryPatch(harmony, elevatorScreen, "UpdateLives", "PrefixUpdateLives", null,
+                    NoArgs, "ElevatorScreen.UpdateLives");
+            }
+
             Type roomController = ResolveType("RoomController");
             if (roomController != null)
             {

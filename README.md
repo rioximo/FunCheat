@@ -15,7 +15,7 @@ FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, 
 - Items tab shows 4 columns on wide screens, and item cards no longer repeat the type caption when it matches the name.
 - Removed the outdated "Center window" button: the menu is now a fixed fullscreen screen.
 - Controls help now mentions the mouse wheel and the scrollbar instead of dragging the window, and the MENU/TABS footer labels are translated in every language.
-- All 8 tabs, hotkeys 1-8, F3 toggle, 32 interface languages, tooltips, confirmation dialogs, notifications, markers and the function guide are preserved.
+- All 8 tabs, hotkeys 1-8, F3 toggle, 31 interface languages, tooltips, confirmation dialogs, notifications, markers and the function guide are preserved.
 
 ## Notes
 - Requires Baldi's Basics Plus 0.14+ and BepInEx 5.

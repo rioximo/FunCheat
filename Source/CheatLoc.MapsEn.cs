@@ -7,7 +7,7 @@ namespace OpenCodeCheats
     {
         internal static Dictionary<string, string> BuildMapEn()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  ·  skipped: ";
             d[" (объявление ~3 с)"] = " (announcement ~3 s)";
             d[" загружен"] = " loaded";
@@ -62,7 +62,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Balance";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Banana peel";
-            d["Бег"] = "running";
+            d["Бег"] = "Running";
             d["Без тумана"] = "No fog";
             d["Бейджик"] = "Badge";
             d["Бесконечные"] = "Endless";
@@ -99,7 +99,7 @@ namespace OpenCodeCheats
             d["Время: +"] = "Time: +";
             d["Все"] = "All";
             d["Все вкл"] = "All on";
-            d["Все выкл"] = "Everything is off";
+            d["Все выкл"] = "All off";
             d["Все к игроку"] = "All to the player";
             d["Все пять этажей пройдены."] = "All five floors cleared.";
             d["Все тетради уже собраны"] = "All notebooks have already been collected";
@@ -124,7 +124,7 @@ namespace OpenCodeCheats
             d["Дальность меток"] = "Tag range";
             d["Движение: noclip и скрытый полёт с настройкой скорости, прыжок в любом месте, высота прыжка, рост игрока, дальность взаимодействия, обзор мышью, заморозка игрока."] = "Movement: noclip and hidden flight with speed setting, jump anywhere, jump height, player height, interaction range, mouse look, freeze player.";
             d["Действие Baldi недоступно"] = "Baldi action is not available";
-            d["Диетическая БСода"] = "Diet BSOD";
+            d["Диетическая БСода"] = "Diet BSODA";
             d["Директор"] = "Director";
             d["Доктор Рефлекс"] = "Doctor Reflex";
             d["Доступные"] = "Available";
@@ -144,7 +144,7 @@ namespace OpenCodeCheats
             d["Закройте меню (F3), наведите чёрную точку по центру на NPC и удерживайте ЛКМ. Отпустите кнопку — NPC останется на месте."] = "Close the menu (F3), center the black dot on the NPC and hold LMB. Release the button - the NPC will remain in place.";
             d["Закрыто дверей: "] = "Doors closed: ";
             d["Закрыть"] = "Close";
-            d["Замок"] = "Castle";
+            d["Замок"] = "Door lock";
             d["Заморожено NPC: "] = "Frozen NPC: ";
             d["Заморозить"] = "Freeze";
             d["Заморозка"] = "Freezing";
@@ -191,7 +191,7 @@ namespace OpenCodeCheats
             d["Копировать"] = "Copy";
             d["Крафтерс"] = "Crafters";
             d["Круглый ключ"] = "Round key";
-            d["Крюк-кошка"] = "grappling hook";
+            d["Крюк-кошка"] = "Grappling hook";
             d["Курсор скрыт: цель — точка по центру, управление игроком мышью отключено."] = "The cursor is hidden: the target is a point in the center, the player's mouse control is disabled.";
             d["Ластик"] = "Eraser";
             d["Лимит выносливости"] = "Stamina limit";
@@ -201,7 +201,7 @@ namespace OpenCodeCheats
             d["Лифт"] = "Elevator";
             d["Лифт не найден"] = "Elevator not found";
             d["Локаут"] = "Lockout";
-            d["МАССОВО"] = "MASSIVELY";
+            d["МАССОВО"] = "BULK";
             d["МИР"] = "WORLD";
             d["МОДЕЛЬ"] = "MODEL";
             d["МОДУЛЬ АКТИВЕН"] = "MODULE ACTIVE";
@@ -210,11 +210,13 @@ namespace OpenCodeCheats
             d["Масштаб времени меняется во вкладке «Игра»."] = "The time scale changes in the “Game” tab.";
             d["Мел"] = "Chalk";
             d["Меню"] = "Menu";
-            d["Метки NPC"] = "NPC tags";
+            d["МЕНЮ"] = "MENU";
+            d["ВКЛАДКИ"] = "TABS";
+            d["Метки NPC"] = "NPC markers";
             d["Метки в мире"] = "Tags in the world";
             d["Метки предметов"] = "Item tags";
             d["Метки тетрадей"] = "Notebook labels";
-            d["Мир"] = "world";
+            d["Мир"] = "World";
             d["Мир: яркость и сила света, без тумана, FOV, обзор мышью, метки NPC, предметов и тетрадей в мире с настройкой дальности, NPC на карте, открыть всю карту, сброс камеры, открыть и закрыть карту, все двери открыть, закрыть, запереть и отпереть."] = "World: brightness and light intensity, no fog, FOV, mouse look, NPC, item and notebook markers in the world with range setting, NPCs on the map, reveal the whole map, reset camera, open and close the map, open, close, lock and unlock all doors.";
             d["Миссис Помп"] = "Mrs. Pomp";
             d["Музыка"] = "Music";
@@ -256,7 +258,7 @@ namespace OpenCodeCheats
             d["Очистить шум"] = "Clear Noise";
             d["Очистить?"] = "Clear?";
             d["Очистка шумов недоступна"] = "Noise cleaning is not available";
-            d["Очки YTP"] = "YTP Points";
+            d["Очки YTP"] = "YTP points";
             d["Очки недоступны"] = "Points not available";
             d["Ошибка выдачи: "] = "Issue error: ";
             d["Ошибка запуска: "] = "Startup error: ";
@@ -297,6 +299,16 @@ namespace OpenCodeCheats
             d["Показано NPC: "] = "NPC shown: ";
             d["Показать"] = "Show";
             d["Портальный плакат"] = "Portal poster";
+            d["Потерянная видеокассета"] = "Lost Video Tape";
+            d["Потерянная дискета"] = "Lost Floppy Disk";
+            d["Потерянная книга"] = "Lost Book";
+            d["Потерянная ручная марионетка"] = "Lost Hand Puppet";
+            d["Потерянная фигурка"] = "Lost Action Figure";
+            d["Потерянное плюшевое животное"] = "Lost Stuffed Animal";
+            d["Потерянные игральные карты"] = "Lost Playing Cards";
+            d["Потерянный игрушечный паровозик"] = "Lost Toy Train";
+            d["Потерянный контроллер"] = "Lost Controller";
+            d["Потерянный маркер"] = "Lost Marker";
             d["Предмет"] = "Item";
             d["Предмет вне карты"] = "Item off map";
             d["Предметы"] = "Items";
@@ -306,7 +318,7 @@ namespace OpenCodeCheats
             d["Применить"] = "Apply";
             d["Проездной"] = "Travel card";
             d["Прозрело NPC: "] = "NPC has seen the light: ";
-            d["Прозреть"] = "see the light";
+            d["Прозреть"] = "See the light";
             d["Прыжок везде"] = "Jump everywhere";
             d["Пятиугольный ключ"] = "Pentagonal key";
             d["Разблокировано дверей: "] = "Unlocked doors: ";
@@ -322,7 +334,7 @@ namespace OpenCodeCheats
             d["СПРАВКА И ФУНКЦИИ"] = "HELP AND FUNCTIONS";
             d["СТАТУС"] = "STATUS";
             d["Сброс"] = "Reset";
-            d["Сброс камеры"] = "Resetting the camera";
+            d["Сброс камеры"] = "Reset camera";
             d["Сбросить"] = "Reset";
             d["Сбросить?"] = "Reset?";
             d["Свет"] = "Light";
@@ -337,7 +349,7 @@ namespace OpenCodeCheats
             d["Скрыто NPC: "] = "Hidden NPCs: ";
             d["Скрытый полёт"] = "Stealth flight";
             d["Следующее"] = "Next";
-            d["Сломать"] = "break";
+            d["Сломать"] = "Break";
             d["Слот "] = "Slot ";
             d["Случайная"] = "Random";
             d["Случайное"] = "Random";
@@ -400,7 +412,7 @@ namespace OpenCodeCheats
             d["Уже активно: "] = "Already active: ";
             d["Українська"] = "Українська";
             d["Управление персонажами и их спавн"] = "Character management and spawning";
-            d["Управление: F3 открывает и закрывает меню, клавиши 1-8 переключают вкладки, окно перетаскивается за шапку."] = "Controls: F3 opens and closes the menu, keys 1-8 switch tabs, the window can be dragged by its header.";
+            d["Управление: F3 открывает и закрывает меню, клавиши 1-8 переключают вкладки, колесо мыши и полоса прокрутки листают содержимое."] = "Controls: F3 opens and closes the menu, keys 1-8 switch tabs, the mouse wheel and the scrollbar scroll the contents.";
             d["Уровень"] = "Level";
             d["Уровень завершён"] = "Level completed";
             d["Уровень перезапущен"] = "Level restarted";
@@ -411,7 +423,7 @@ namespace OpenCodeCheats
             d["ЧАТ"] = "CHAT";
             d["ЧЕРЕЗ "] = "THROUGH ";
             d["ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS"] = "CHEATS AND SETTINGS FOR BALDI'S BASICS PLUS";
-            d["Четвертак"] = "Thursday";
+            d["Четвертак"] = "Quarter";
             d["Шестиугольный ключ"] = "Hex key";
             d["Шум"] = "Noise";
             d["Шум недоступен"] = "Noise is not available";
@@ -1438,6 +1450,33 @@ namespace OpenCodeCheats
             d["• Русский"] = "• Russian";
             d["• російська"] = "• російська";
             d["• руски"] = "• руски";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
     }

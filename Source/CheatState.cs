@@ -9,7 +9,7 @@ namespace OpenCodeCheats
     {
         public const string Guid = "com.opencode.baldicheat";
         public const string Name = "FunCheat";
-        public const string Version = "2.9.1";
+        public const string Version = "2.9.2";
 
         public static bool MenuOpen;
         public static bool CloseRequested;
@@ -39,6 +39,11 @@ namespace OpenCodeCheats
         public static float MarkerRange = 80f;
         public static bool ShowTooltips = true;
         public static bool ShowWatermark = true;
+
+        // Своя фоновая музыка пользователя.
+        public static bool CustomMusicEnabled;
+        public static string CustomMusicPath = "";
+        public static float CustomMusicVolume = 0.5f;
 
         public static float MapIconUpdateTimer = -1000f;
 
@@ -100,7 +105,7 @@ namespace OpenCodeCheats
 
         public static readonly Color[] Accents = new Color[]
         {
-            new Color(0.30f, 0.80f, 0.72f, 1f), // teal default
+            new Color(0.42f, 0.78f, 1.00f, 1f), // sky blue default (PineDebug)
             new Color(1.00f, 0.83f, 0.25f, 1f), // yellow
             new Color(0.30f, 0.85f, 1.00f, 1f), // cyan
             new Color(1.00f, 0.42f, 0.66f, 1f), // pink

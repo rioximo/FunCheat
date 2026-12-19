@@ -7,7 +7,7 @@ namespace OpenCodeCheats
     {
         internal static Dictionary<string, string> BuildMapUk()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · пропущено: ";
             d[" (объявление ~3 с)"] = " (оголошення ~3 с)";
             d[" загружен"] = " завантажений";
@@ -62,7 +62,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Баланс";
             d["Балди"] = "Балді";
             d["Банановая кожура"] = "Бананова шкірка";
-            d["Бег"] = "біг";
+            d["Бег"] = "Біг";
             d["Без тумана"] = "Без туману";
             d["Бейджик"] = "Бейдж";
             d["Бесконечные"] = "Нескінченний";
@@ -1438,12 +1438,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• російська";
             d["• російська"] = "• російська";
             d["• руски"] = "• руський";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapPl()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · pominięte: ";
             d[" (объявление ~3 с)"] = " (zapowiedź ~3 s)";
             d[" загружен"] = " załadowany";
@@ -1498,7 +1525,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Równowaga";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Skórka od banana";
-            d["Бег"] = "bieganie";
+            d["Бег"] = "Bieganie";
             d["Без тумана"] = "Żadnej mgły";
             d["Бейджик"] = "Odznaka";
             d["Бесконечные"] = "Nieskończone";
@@ -2874,12 +2901,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• Rosyjski";
             d["• російська"] = "• російська";
             d["• руски"] = "• rosyjski";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapCs()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · přeskočeno: ";
             d[" (объявление ~3 с)"] = " (oznámení ~3 s)";
             d[" загружен"] = " nabito";
@@ -2934,7 +2988,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Rovnováha";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Banánová slupka";
-            d["Бег"] = "běžící";
+            d["Бег"] = "Běžící";
             d["Без тумана"] = "Žádná mlha";
             d["Бейджик"] = "Odznak";
             d["Бесконечные"] = "Nekonečné";
@@ -4310,12 +4364,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• ruština";
             d["• російська"] = "• російська";
             d["• руски"] = "• руски";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapSk()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · preskočené: ";
             d[" (объявление ~3 с)"] = " (oznámenie ~3 s)";
             d[" загружен"] = " naložené";
@@ -4370,7 +4451,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Zostatok";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Banánová šupka";
-            d["Бег"] = "beh";
+            d["Бег"] = "Beh";
             d["Без тумана"] = "Žiadna hmla";
             d["Бейджик"] = "Odznak";
             d["Бесконечные"] = "Nekonečné";
@@ -5746,12 +5827,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• ruský";
             d["• російська"] = "• російська";
             d["• руски"] = "• руски";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapDe()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · übersprungen: ";
             d[" (объявление ~3 с)"] = " (Ansage ~3 s)";
             d[" загружен"] = " geladen";
@@ -5806,7 +5914,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Gleichgewicht";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Bananenschale";
-            d["Бег"] = "laufen";
+            d["Бег"] = "Laufen";
             d["Без тумана"] = "Kein Nebel";
             d["Бейджик"] = "Abzeichen";
             d["Бесконечные"] = "Endlos";
@@ -5843,7 +5951,7 @@ namespace OpenCodeCheats
             d["Время: +"] = "Zeit: +";
             d["Все"] = "Alle";
             d["Все вкл"] = "Alles an";
-            d["Все выкл"] = "Alles ist aus";
+            d["Все выкл"] = "Alles aus";
             d["Все к игроку"] = "Alles für den Spieler";
             d["Все пять этажей пройдены."] = "All five floors cleared.";
             d["Все тетради уже собраны"] = "Alle Notizbücher wurden bereits eingesammelt";
@@ -5945,7 +6053,7 @@ namespace OpenCodeCheats
             d["Лифт"] = "Aufzug";
             d["Лифт не найден"] = "Aufzug nicht gefunden";
             d["Локаут"] = "Aussperrung";
-            d["МАССОВО"] = "RIESIG";
+            d["МАССОВО"] = "MASSENWEISE";
             d["МИР"] = "WELT";
             d["МОДЕЛЬ"] = "MODELL";
             d["МОДУЛЬ АКТИВЕН"] = "MODUL AKTIV";
@@ -5954,7 +6062,7 @@ namespace OpenCodeCheats
             d["Масштаб времени меняется во вкладке «Игра»."] = "Die Zeitskala ändert sich im Reiter „Spiel“.";
             d["Мел"] = "Kreide";
             d["Меню"] = "Menü";
-            d["Метки NPC"] = "NPC-Tags";
+            d["Метки NPC"] = "NPC-Marker";
             d["Метки в мире"] = "Tags in der Welt";
             d["Метки предметов"] = "Artikel-Tags";
             d["Метки тетрадей"] = "Notizbuchetiketten";
@@ -6050,7 +6158,7 @@ namespace OpenCodeCheats
             d["Применить"] = "Bewerben";
             d["Проездной"] = "Reisekarte";
             d["Прозрело NPC: "] = "NPC hat das Licht gesehen: ";
-            d["Прозреть"] = "sehe das Licht";
+            d["Прозреть"] = "Licht sehen";
             d["Прыжок везде"] = "Springe überall hin";
             d["Пятиугольный ключ"] = "Fünfeckiger Schlüssel";
             d["Разблокировано дверей: "] = "Unverschlossene Türen: ";
@@ -6066,7 +6174,7 @@ namespace OpenCodeCheats
             d["СПРАВКА И ФУНКЦИИ"] = "HELP AND FUNCTIONS";
             d["СТАТУС"] = "STATUS";
             d["Сброс"] = "Zurücksetzen";
-            d["Сброс камеры"] = "Zurücksetzen der Kamera";
+            d["Сброс камеры"] = "Kamera zurücksetzen";
             d["Сбросить"] = "Zurücksetzen";
             d["Сбросить?"] = "Zurücksetzen?";
             d["Свет"] = "Licht";
@@ -6081,7 +6189,7 @@ namespace OpenCodeCheats
             d["Скрыто NPC: "] = "Versteckte NPCs: ";
             d["Скрытый полёт"] = "Stealth-Flug";
             d["Следующее"] = "Als nächstes";
-            d["Сломать"] = "Pause";
+            d["Сломать"] = "Zerbrechen";
             d["Слот "] = "Steckplatz ";
             d["Случайная"] = "Zufällig";
             d["Случайное"] = "Zufällig";
@@ -7182,12 +7290,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• Russisch";
             d["• російська"] = "• російська";
             d["• руски"] = "• Russisch";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapFr()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · sauté : ";
             d[" (объявление ~3 с)"] = " (annonce ~3 s)";
             d[" загружен"] = " chargé";
@@ -7242,7 +7377,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Solde";
             d["Балди"] = "Baldi";
             d["Банановая кожура"] = "Peau de banane";
-            d["Бег"] = "courir";
+            d["Бег"] = "Courir";
             d["Без тумана"] = "Pas de brouillard";
             d["Бейджик"] = "Insigne";
             d["Бесконечные"] = "Sans fin";
@@ -8618,12 +8753,39 @@ namespace OpenCodeCheats
             d["• Русский"] = "• Russe";
             d["• російська"] = "• rose";
             d["• руски"] = "• Russes";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
 
         internal static Dictionary<string, string> BuildMapEs()
         {
-            Dictionary<string, string> d = new Dictionary<string, string>(1430);
+            Dictionary<string, string> d = new Dictionary<string, string>(1457);
             d["  ·  пропущено: "] = "  · omitido: ";
             d[" (объявление ~3 с)"] = " (anuncio ~3 s)";
             d[" загружен"] = " cargado";
@@ -8678,7 +8840,7 @@ namespace OpenCodeCheats
             d["Баланс"] = "Saldo";
             d["Балди"] = "baldi";
             d["Банановая кожура"] = "cáscara de plátano";
-            d["Бег"] = "corriendo";
+            d["Бег"] = "Corriendo";
             d["Без тумана"] = "sin niebla";
             d["Бейджик"] = "Insignia";
             d["Бесконечные"] = "Sin fin";
@@ -10054,6 +10216,33 @@ namespace OpenCodeCheats
             d["• Русский"] = "• ruso";
             d["• російська"] = "• російська";
             d["• руски"] = "• rusos";
+            d["Вверх"] = "Up";
+            d["Выключено"] = "Disabled";
+            d["Громкость музыки"] = "Music volume";
+            d["Ждёт вступления"] = "Waiting for intro";
+            d["Загрузка..."] = "Loading...";
+            d["Здесь нет папок и аудиофайлов."] = "No folders or audio files here.";
+            d["Играет"] = "Playing";
+            d["МУЗЫКА"] = "MUSIC";
+            d["На паузе"] = "Paused";
+            d["Не удалось загрузить файл"] = "Failed to load file";
+            d["Не удалось прочитать аудиофайл"] = "Failed to read audio file";
+            d["Обзор файлов"] = "Browse files";
+            d["Обновить"] = "Refresh";
+            d["Остановить"] = "Stop";
+            d["Ошибка: "] = "Error: ";
+            d["Своя музыка"] = "Custom music";
+            d["Скрыть обзор"] = "Hide browser";
+            d["Текущая папка: "] = "Current folder: ";
+            d["Трек загружен: "] = "Track loaded: ";
+            d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["Файл не выбран"] = "No file selected";
+            d["Файл не найден"] = "File not found";
+            d["Формат не поддерживается"] = "Format not supported";
+            d["Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A."] = "The track plays after the intro and repeats. WAV, OGG, MP3 or M4A.";
+            d["Папки"] = "Folders";
+            d["Аудиофайлы"] = "Audio files";
+            d["Файл: "] = "File: ";
             return d;
         }
     }

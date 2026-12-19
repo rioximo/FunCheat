@@ -45,6 +45,7 @@ namespace OpenCodeCheats
             try
             {
                 CheatCredits.Update();
+                CheatMusic.Update();
                 if (CheatCredits.Active)
                 {
                     Time.timeScale = 0f;
@@ -318,6 +319,7 @@ namespace OpenCodeCheats
         {
             CheatFloors.Cleanup();
             CheatNpcDrag.Cancel();
+            CheatMusic.Cleanup();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

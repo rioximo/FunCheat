@@ -1,33 +1,51 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using UnityEngine;
 
 namespace OpenCodeCheats
 {
     public static class CheatUI
     {
-        // Geometry: compact plain panel - navigation, workspace and info column.
-        public const float WinW = 1020f;
-        public const float WinH = 600f;
-        public const float HeaderH = 46f;
-        public const float FooterH = 24f;
-        public const float SidebarW = 166f;
-        public const float InfoW = 212f;
-        public const float Pad = 10f;
+        // Geometry: airy three-column workspace on an 8px rhythm.
+        public const float WinW = 1080f;
+        public const float WinH = 672f;
+        public const float HeaderH = 60f;
+        public const float FooterH = 28f;
+        public const float SidebarW = 192f;
+        public const float InfoW = 232f;
+        public const float Pad = 16f;
         public const float TabsH = 0f;
 
-        // Frosted dark palette: translucent layered surfaces over the dimmed game.
-        public static readonly Color Surface = new Color(0.070f, 0.080f, 0.100f, 0.82f);
-        public static readonly Color Raised = new Color(0.100f, 0.110f, 0.130f, 0.80f);
-        public static readonly Color Line = new Color(1f, 1f, 1f, 0.16f);
-        public static readonly Color LineSoft = new Color(1f, 1f, 1f, 0.09f);
-        public static readonly Color Ink = new Color(0.900f, 0.925f, 0.955f, 1f);
-        public static readonly Color Muted = new Color(0.640f, 0.690f, 0.750f, 1f);
-        public static readonly Color Hover = new Color(1f, 1f, 1f, 0.10f);
-        public static readonly Color Danger = new Color(0.980f, 0.390f, 0.430f, 1f);
-        public static readonly Color Success = new Color(0.370f, 0.830f, 0.650f, 1f);
-        public static readonly Color Warning = new Color(0.960f, 0.730f, 0.330f, 1f);
+        private const float Inset = 10f;
+        private const float BtnH = 30f;
+        private const float ScrollReserve = 14f;
+
+        // "PineDebug": deep blue glass, sky-blue outlines, bright icon tiles and
+        // one huge pixel title. Everything sits on a fullscreen overlay so the
+        // game keeps showing through, just like the reference menu.
+        public static readonly Color Surface = new Color(0.043f, 0.063f, 0.106f, 0.970f);
+        public static readonly Color Raised = new Color(0.086f, 0.122f, 0.180f, 0.970f);
+        public static readonly Color Sunken = new Color(0.024f, 0.039f, 0.070f, 0.940f);
+        public static readonly Color Line = new Color(0.52f, 0.76f, 0.98f, 0.30f);
+        public static readonly Color LineSoft = new Color(0.52f, 0.76f, 0.98f, 0.13f);
+        public static readonly Color Ink = new Color(0.945f, 0.972f, 1f, 1f);
+        public static readonly Color Muted = new Color(0.620f, 0.720f, 0.860f, 1f);
+        public static readonly Color Faint = new Color(0.420f, 0.520f, 0.680f, 1f);
+        public static readonly Color Hover = new Color(0.40f, 0.72f, 1f, 0.10f);
+        public static readonly Color Danger = new Color(1f, 0.420f, 0.460f, 1f);
+        public static readonly Color Success = new Color(0.400f, 0.880f, 0.620f, 1f);
+        public static readonly Color Warning = new Color(1f, 0.780f, 0.340f, 1f);
+
+        // Menu chrome: bright sky border for the launcher tiles.
+        public static readonly Color Sky = new Color(0.440f, 0.780f, 1f, 1f);
+        public static readonly Color TileFill = new Color(0.100f, 0.145f, 0.215f, 0.960f);
+        public static readonly Color TileFillHover = new Color(0.150f, 0.210f, 0.300f, 0.980f);
+
+        private static readonly Color SectionInk = new Color(0.620f, 0.840f, 1f, 1f);
+        private static readonly Color SoftInk = new Color(0.820f, 0.880f, 0.960f, 1f);
+        private static readonly Color ModalBg = new Color(0.055f, 0.078f, 0.125f, 1f);
 
         // Aliases kept for other plugins that may reference the old names
         public static readonly Color Bg = Surface;
@@ -55,7 +73,8 @@ namespace OpenCodeCheats
             "Язык, оформление и пресеты"
         };
 
-        // One inline icon set: 8x8 monochrome glyphs, drawn with primitives.
+        // Vector icon set (Segoe MDL2 Assets / Segoe Fluent Icons). The old
+        // 8x8 primitives stay below as a fallback for systems without them.
         private const int IcMark = 0;
         private const int IcPlayer = 1;
         private const int IcMove = 2;
@@ -83,6 +102,27 @@ namespace OpenCodeCheats
         private const int IcPlugin = 24;
         private const int IcAi = 25;
         private const int IcGear = 26;
+        private const int IcSearch = 27;
+        private const int IcInfo = 28;
+        private const int IcLog = 29;
+        private const int IcFolder = 30;
+        private const int IcAudio = 31;
+        private const int IcLanguage = 32;
+        private const int IcHelp = 33;
+        private const int IcDiag = 34;
+        private const int IcUp = 35;
+        private const int IcRefresh = 36;
+        private const int IcNote = 37;
+        private const int IcClose = 38;
+
+        private static readonly string[] IconGlyphs = new string[]
+        {
+            "\uE945", "\uE77B", "\uE805", "\uE8B0", "\uE735", "\uE7B8", "\uE8FB", "\uE8FD",
+            "\uE716", "\uE80A", "\uE7BE", "\uE930", "\uE710", "\uE774", "\uE809", "\uE7FB",
+            "\uE7FC", "\uE851", "\uE916", "\uE81E", "\uE9D9", "\uE945", "\uE790", "\uE734",
+            "\uE950", "\uE950", "\uE713", "\uE721", "\uE783", "\uE8FD", "\uE8B7", "\uE8D6",
+            "\uE8D2", "\uE9CE", "\uE90F", "\uE74A", "\uE72C", "\uE8F1", "\uE8BB"
+        };
 
         private static readonly string[][] Glyphs = new string[][]
         {
@@ -124,6 +164,8 @@ namespace OpenCodeCheats
         public static string ItemSearch = "";
         public static ItemObject SelectedSpawnItem;
         public static Vector2[] Scrolls = new Vector2[TabNames.Length];
+        private static Rect lastWorkspace;
+        private static float[] lastContentH = new float[TabNames.Length];
 
 
         public static string HoverTip = "";
@@ -149,11 +191,18 @@ namespace OpenCodeCheats
 
         private static Font textFont;
         private static Font semiboldFont;
+        private static Font brandFont;
+        private static Font iconFont;
         private static Texture2D whiteTex;
-        private static Texture2D scrollTrackTex;
-        private static Texture2D scrollThumbTex;
+        private static Texture2D circleTex;
+        private static readonly Dictionary<int, Texture2D> roundTexCache = new Dictionary<int, Texture2D>();
+        private static readonly Dictionary<int, Texture2D> roundRingCache = new Dictionary<int, Texture2D>();
         private static bool stylesReady;
         private static int activeSliderId;
+        private static int activeScrollbarId;
+        private static float scrollbarGrabOffset;
+        private static readonly Dictionary<int, float> toggleAnims = new Dictionary<int, float>();
+        private static readonly CultureInfo CommaCulture = CultureInfo.GetCultureInfo("ru-RU");
 
         private static GUIStyle titleStyle;
         private static GUIStyle brandStyle;
@@ -163,24 +212,48 @@ namespace OpenCodeCheats
         private static GUIStyle tabActiveStyle;
         private static GUIStyle navStyle;
         private static GUIStyle navActiveStyle;
+        private static GUIStyle navIndexStyle;
         private static GUIStyle sectionStyle;
         private static GUIStyle bodyStyle;
         private static GUIStyle bodyWrapStyle;
         private static GUIStyle smallStyle;
         private static GUIStyle smallWrapStyle;
+        private static GUIStyle tinyStyle;
         private static GUIStyle toggleHoverStyle;
         private static GUIStyle smallRightStyle;
         private static GUIStyle smallCenterStyle;
         private static GUIStyle valueStyle;
+        private static GUIStyle statValueStyle;
+        private static GUIStyle statLabelStyle;
+        private static GUIStyle infoLabelStyle;
+        private static GUIStyle infoValueStyle;
+        private static GUIStyle infoParagraphStyle;
         private static GUIStyle buttonStyle;
         private static GUIStyle buttonAccentStyle;
         private static GUIStyle buttonDangerStyle;
         private static GUIStyle statusStyle;
         private static GUIStyle searchStyle;
-        private static GUIStyle scrollbarStyle;
-        private static GUIStyle scrollThumbStyle;
+        private static GUIStyle placeholderStyle;
+        private static GUIStyle coordLabelStyle;
+        private static GUIStyle chipStyle;
+        private static GUIStyle kbdStyle;
         private static GUIStyle infoStyle;
         private static GUIStyle logStyle;
+        private static GUIStyle itemNameStyle;
+        private static GUIStyle itemTypeStyle;
+        private static GUIStyle iconStyle;
+        private static readonly Dictionary<int, GUIStyle> iconStyles = new Dictionary<int, GUIStyle>();
+        private static GUIStyle toastStyle;
+        private static GUIStyle closeStyle;
+        private static GUIStyle modalTextStyle;
+        private static GUIStyle tooltipStyle;
+        private static GUIStyle pageTitleStyle;
+        private static GUIStyle pageDescStyle;
+        private static GUIStyle tileLabelStyle;
+        private static GUIStyle tileLabelActiveStyle;
+        private static GUIStyle tileKeyStyle;
+
+        private static readonly Dictionary<string, Texture2D> pixelTexCache = new Dictionary<string, Texture2D>();
 
         public static readonly List<string> LogLines = new List<string>();
 
@@ -191,11 +264,17 @@ namespace OpenCodeCheats
 
         public static void Init()
         {
-            textFont = CreatePanelFont(13);
-            semiboldFont = CreatePanelFont(14);
+            textFont = CreatePanelFont(14);
+            semiboldFont = CreatePanelFont(15);
+            brandFont = CreateBrandFont(26);
+            iconFont = CreateIconFont(18);
+            if (brandFont == null)
+            {
+                brandFont = semiboldFont;
+            }
             if (textFont == null)
             {
-                textFont = Font.CreateDynamicFontFromOSFont("Arial", 13);
+                textFont = Font.CreateDynamicFontFromOSFont("Arial", 14);
             }
             if (semiboldFont == null)
             {
@@ -208,17 +287,25 @@ namespace OpenCodeCheats
             whiteTex.Apply();
             whiteTex.filterMode = FilterMode.Point;
 
-
-            scrollTrackTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            scrollTrackTex.hideFlags = HideFlags.HideAndDontSave;
-            scrollTrackTex.SetPixel(0, 0, new Color(1f, 1f, 1f, 0.10f));
-            scrollTrackTex.Apply();
-            scrollThumbTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            scrollThumbTex.hideFlags = HideFlags.HideAndDontSave;
-            scrollThumbTex.SetPixel(0, 0, new Color(1f, 1f, 1f, 0.38f));
-            scrollThumbTex.Apply();
+            circleTex = CreateCircleTexture(32);
 
             LogLines.Add(CheatLoc.T("> FunCheat готов к работе"));
+        }
+
+        private static Font CreateBrandFont(int size)
+        {
+            Font font = Font.CreateDynamicFontFromOSFont("Georgia", size);
+            if (font == null)
+            {
+                font = Font.CreateDynamicFontFromOSFont(new string[] { "Cambria", "Times New Roman" }, size);
+            }
+            return font;
+        }
+
+        private static Font CreateIconFont(int size)
+        {
+            return Font.CreateDynamicFontFromOSFont(
+                new string[] { "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol" }, size);
         }
 
         public static void RebuildFonts()
@@ -237,15 +324,28 @@ namespace OpenCodeCheats
             {
                 UnityEngine.Object.Destroy(semiboldFont);
             }
-            textFont = CreatePanelFont(13);
-            semiboldFont = CreatePanelFont(14);
+            if (brandFont != null && brandFont != textFont && brandFont != semiboldFont)
+            {
+                UnityEngine.Object.Destroy(brandFont);
+            }
+            textFont = CreatePanelFont(14);
+            semiboldFont = CreatePanelFont(15);
+            brandFont = CreateBrandFont(26);
+            if (iconFont == null)
+            {
+                iconFont = CreateIconFont(18);
+            }
             if (textFont == null)
             {
-                textFont = Font.CreateDynamicFontFromOSFont("Arial", 13);
+                textFont = Font.CreateDynamicFontFromOSFont("Arial", 14);
             }
             if (semiboldFont == null)
             {
                 semiboldFont = textFont;
+            }
+            if (brandFont == null)
+            {
+                brandFont = semiboldFont;
             }
             stylesReady = false;
             // OnGUI calls EnsureStyles later. Never touch GUI.skin outside OnGUI.
@@ -289,6 +389,7 @@ namespace OpenCodeCheats
         {
             Dragging = false;
             activeSliderId = 0;
+            activeScrollbarId = 0;
             GUIUtility.hotControl = 0;
             GUIUtility.keyboardControl = 0;
         }
@@ -296,7 +397,6 @@ namespace OpenCodeCheats
         public static void ClearFocus()
         {
             GUIUtility.keyboardControl = 0;
-
         }
 
         public static void ResetAnim()
@@ -310,54 +410,78 @@ namespace OpenCodeCheats
         public static void EnsureStyles()
         {
             if (stylesReady) return;
-            stylesReady = true;
 
             if (textFont == null) textFont = GUI.skin.font;
             if (semiboldFont == null) semiboldFont = textFont;
+            if (brandFont == null) brandFont = semiboldFont;
+            if (iconFont == null) iconFont = CreateIconFont(18);
 
-            titleStyle = MakeLabel(16, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            brandStyle = MakeLabel(20, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            brandSubStyle = MakeLabel(12, FontStyle.Bold, CheatState.Accent, TextAnchor.MiddleLeft, textFont);
-            captionStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
-            tabStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
-            tabActiveStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
-            navStyle = MakeLabel(13, FontStyle.Bold, Muted, TextAnchor.MiddleLeft, textFont);
-            navActiveStyle = MakeLabel(13, FontStyle.Bold, Surface, TextAnchor.MiddleLeft, semiboldFont);
-            sectionStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            titleStyle = MakeLabel(22, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            brandStyle = MakeLabel(26, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, brandFont);
+            brandSubStyle = MakeLabel(10, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            captionStyle = MakeLabel(11, FontStyle.Normal, Faint, TextAnchor.MiddleLeft, textFont);
+            tabStyle = MakeLabel(14, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            tabActiveStyle = MakeLabel(14, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            navStyle = MakeLabel(14, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            navActiveStyle = MakeLabel(14, FontStyle.Bold, Ink, TextAnchor.MiddleLeft, semiboldFont);
+            navIndexStyle = MakeLabel(10, FontStyle.Bold, Faint, TextAnchor.MiddleCenter, semiboldFont);
+            sectionStyle = MakeLabel(12, FontStyle.Bold, SectionInk, TextAnchor.MiddleLeft, semiboldFont);
             bodyStyle = MakeLabel(14, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
             bodyWrapStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.UpperLeft, textFont);
             bodyWrapStyle.wordWrap = true;
-            smallStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            smallStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
             smallWrapStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.UpperLeft, textFont);
             smallWrapStyle.wordWrap = true;
-            toggleHoverStyle = MakeLabel(12, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            tinyStyle = MakeLabel(12, FontStyle.Normal, Faint, TextAnchor.MiddleLeft, textFont);
+            toggleHoverStyle = MakeLabel(14, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
             smallRightStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleRight, textFont);
             smallCenterStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, textFont);
-            valueStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleRight, semiboldFont);
+            valueStyle = MakeLabel(14, FontStyle.Bold, Ink, TextAnchor.MiddleRight, semiboldFont);
+            statValueStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleRight, semiboldFont);
+            statLabelStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            infoLabelStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            infoValueStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleRight, textFont);
+            infoParagraphStyle = MakeLabel(12, FontStyle.Normal, SoftInk, TextAnchor.UpperLeft, textFont);
+            infoParagraphStyle.wordWrap = true;
+            infoStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
             buttonStyle = MakeLabel(13, FontStyle.Bold, Ink, TextAnchor.MiddleCenter, semiboldFont);
             buttonAccentStyle = MakeLabel(13, FontStyle.Bold, CheatState.Accent, TextAnchor.MiddleCenter, semiboldFont);
             buttonDangerStyle = MakeLabel(13, FontStyle.Bold, Danger, TextAnchor.MiddleCenter, semiboldFont);
-            statusStyle = MakeLabel(11, FontStyle.Bold, Muted, TextAnchor.MiddleRight, semiboldFont);
-            infoStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
-            logStyle = MakeLabel(11, FontStyle.Normal, Muted, TextAnchor.UpperLeft, textFont);
-            logStyle.wordWrap = true;
+            statusStyle = MakeLabel(11, FontStyle.Bold, Muted, TextAnchor.MiddleCenter, semiboldFont);
+            chipStyle = MakeLabel(11, FontStyle.Bold, Muted, TextAnchor.MiddleLeft, semiboldFont);
+            kbdStyle = MakeLabel(10, FontStyle.Bold, Muted, TextAnchor.MiddleCenter, semiboldFont);
+            logStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleLeft, textFont);
+            itemNameStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            itemTypeStyle = MakeLabel(11, FontStyle.Normal, Faint, TextAnchor.MiddleLeft, textFont);
+            toastStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            closeStyle = MakeLabel(18, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, semiboldFont);
+            modalTextStyle = MakeLabel(14, FontStyle.Normal, Ink, TextAnchor.UpperLeft, textFont);
+            modalTextStyle.wordWrap = true;
+            tooltipStyle = MakeLabel(13, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, textFont);
+            placeholderStyle = MakeLabel(14, FontStyle.Normal, Faint, TextAnchor.MiddleLeft, textFont);
+            coordLabelStyle = MakeLabel(11, FontStyle.Bold, Muted, TextAnchor.MiddleCenter, semiboldFont);
+            pageTitleStyle = MakeLabel(32, FontStyle.Bold, Ink, TextAnchor.MiddleCenter, semiboldFont);
+            pageDescStyle = MakeLabel(13, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, textFont);
+            tileLabelStyle = MakeLabel(12, FontStyle.Normal, Muted, TextAnchor.MiddleCenter, textFont);
+            tileLabelActiveStyle = MakeLabel(12, FontStyle.Bold, Ink, TextAnchor.MiddleCenter, semiboldFont);
+            tileKeyStyle = MakeLabel(10, FontStyle.Bold, Faint, TextAnchor.MiddleCenter, semiboldFont);
 
-            scrollbarStyle = GUI.skin.verticalScrollbar != null
-                ? new GUIStyle(GUI.skin.verticalScrollbar) : new GUIStyle();
-            scrollbarStyle.fixedWidth = 8f;
-            scrollbarStyle.normal.background = scrollTrackTex;
-            scrollbarStyle.hover.background = scrollTrackTex;
-            scrollbarStyle.active.background = scrollTrackTex;
-            scrollThumbStyle = GUI.skin.verticalScrollbarThumb != null
-                ? new GUIStyle(GUI.skin.verticalScrollbarThumb) : new GUIStyle();
-            scrollThumbStyle.fixedWidth = 8f;
-            scrollThumbStyle.normal.background = scrollThumbTex;
-            scrollThumbStyle.hover.background = scrollThumbTex;
-            scrollThumbStyle.active.background = scrollThumbTex;
+            iconStyle = new GUIStyle();
+            iconStyle.font = iconFont;
+            iconStyle.fontSize = 16;
+            iconStyle.fontStyle = FontStyle.Normal;
+            iconStyle.normal.textColor = Ink;
+            iconStyle.alignment = TextAnchor.MiddleCenter;
+            iconStyle.wordWrap = false;
+            iconStyle.clipping = TextClipping.Overflow;
+            iconStyle.padding = new RectOffset(0, 0, 0, 0);
+            iconStyle.margin = new RectOffset(0, 0, 0, 0);
+            iconStyles.Clear();
+            iconStyles[16] = iconStyle;
 
             searchStyle = new GUIStyle();
             searchStyle.font = textFont;
-            searchStyle.fontSize = 13;
+            searchStyle.fontSize = 14;
             searchStyle.normal.textColor = Ink;
             searchStyle.alignment = TextAnchor.MiddleLeft;
             searchStyle.clipping = TextClipping.Clip;
@@ -365,6 +489,8 @@ namespace OpenCodeCheats
             searchStyle.margin = new RectOffset(0, 0, 0, 0);
             searchStyle.border = new RectOffset(0, 0, 0, 0);
             searchStyle.normal.background = null;
+
+            stylesReady = true;
         }
 
         private static GUIStyle MakeLabel(int size, FontStyle fs, Color color, TextAnchor anchor, Font font)
@@ -388,43 +514,38 @@ namespace OpenCodeCheats
         {
             EnsureStyles();
             if (Tab < 0 || Tab >= TabNames.Length) Tab = 0;
+            // Handle the wheel before any ScrollView sees it. Doing it inside
+            // the workspace made IMGUI abort the pass before the scroll offset
+            // could be stored, so the menu ignored the mouse wheel entirely.
+            if (Event.current != null && Event.current.type == EventType.ScrollWheel &&
+                PendingAction == null && lastWorkspace.width > 0f &&
+                lastWorkspace.Contains(Event.current.mousePosition))
+            {
+                Vector2 wheel = Scrolls[Tab];
+                wheel.x = 0f;
+                wheel.y = Mathf.Max(0f, wheel.y + Event.current.delta.y * 36f);
+                Scrolls[Tab] = wheel;
+                Event.current.Use();
+                return;
+            }
             buttonAccentStyle.normal.textColor = CheatState.Accent;
             valueStyle.normal.textColor = Ink;
 
-            MenuAnim = Mathf.MoveTowards(MenuAnim, 1f, Time.unscaledDeltaTime * 16f);
-            GUI.color = new Color(0f, 0f, 0f, 0.80f * MenuAnim);
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), whiteTex);
+            MenuAnim = Mathf.MoveTowards(MenuAnim, 1f, Time.unscaledDeltaTime * 9f);
+            float w = Screen.width;
+            float h = Screen.height;
+            WindowRect = new Rect(0f, 0f, w, h);
+            WindowReady = true;
+
+            // PineDebug-style fullscreen overlay: the school stays visible
+            // behind the tinted glass, with darker bands top and bottom.
+            GUI.color = new Color(0.010f, 0.022f, 0.048f, 0.88f * MenuAnim);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), whiteTex);
             GUI.color = Color.white;
+            Fill(new Rect(0f, 0f, w, Mathf.Max(90f, h * 0.16f)), new Color(0.02f, 0.05f, 0.11f, 0.34f * MenuAnim));
+            Fill(new Rect(0f, h - Mathf.Max(70f, h * 0.12f), w, Mathf.Max(70f, h * 0.12f)),
+                new Color(0.02f, 0.05f, 0.11f, 0.30f * MenuAnim));
             HoverTip = "";
-
-            float maxW = Mathf.Max(240f, Screen.width - 16f);
-            float maxH = Mathf.Max(220f, Screen.height - 16f);
-            float minW = Mathf.Min(560f, maxW);
-            float minH = Mathf.Min(340f, maxH);
-            if (!WindowReady)
-            {
-                float w = Mathf.Min(WinW, maxW);
-                float h = Mathf.Min(WinH, maxH);
-                float x = CheatState.HasWindowPosition
-                    ? CheatState.WindowX : (Screen.width - w) / 2f;
-                float y = CheatState.HasWindowPosition
-                    ? CheatState.WindowY : (Screen.height - h) / 2f;
-                WindowRect = new Rect(x, y, w, h);
-                WindowReady = true;
-            }
-
-            Rect win = WindowRect;
-            win.width = Mathf.Clamp(win.width, minW, Mathf.Min(WinW, maxW));
-            win.height = Mathf.Clamp(win.height, minH, Mathf.Min(WinH, maxH));
-            win.x = Mathf.Clamp(win.x, 8f, Mathf.Max(8f, Screen.width - win.width - 8f));
-            win.y = Mathf.Clamp(win.y, 8f, Mathf.Max(8f, Screen.height - win.height - 8f));
-            WindowRect = win;
-
-            Fill(new Rect(win.x + 5f, win.y + 7f, win.width, win.height), new Color(0f, 0f, 0f, 0.35f));
-            Rect inner = new Rect(win.x + 1f, win.y + 1f, win.width - 2f, win.height - 2f);
-            Fill(inner, Surface);
-            Fill(new Rect(inner.x, inner.y, inner.width, 1f), new Color(1f, 1f, 1f, 0.18f));
-            Frame(win, new Color(1f, 1f, 1f, 0.22f), 1f);
 
             if (PendingAction != null)
             {
@@ -433,260 +554,421 @@ namespace OpenCodeCheats
                 return;
             }
 
-            Rect header = new Rect(inner.x, inner.y, inner.width, HeaderH);
-            Fill(header, Raised);
-            Fill(new Rect(header.x, header.y, header.width, 2f), CheatState.Accent);
-            Fill(new Rect(header.x, header.yMax - 1f, header.width, 1f), Line);
-            DrawHeader(header);
+            float s = UiScale();
+            float headerH = 52f * s;
+            Rect header = new Rect(0f, 14f * s, w, headerH);
+            DrawHeader(header, s);
 
-            float bodyTop = header.yMax;
-            float bodyH = inner.yMax - FooterH - bodyTop;
-            Rect sidebar = new Rect(inner.x, bodyTop, SidebarW, bodyH);
-            Rect footer = new Rect(inner.x, inner.yMax - FooterH, inner.width, FooterH);
-            bool showInfo = win.width >= 980f;
+            float tile = Mathf.Round(98f * s);
+            float gap = Mathf.Round(12f * s);
+            float gridW = tile * 4f + gap * 3f;
+            float gridTop = header.yMax + 10f * s;
+            float gridH = tile * 2f + gap;
+            DrawTabs(new Rect((w - gridW) * 0.5f, gridTop, gridW, gridH), tile, gap, s);
+
+            float tight = Mathf.Clamp(s, 0.84f, 1f);
+            float catTop = gridTop + gridH + 8f * tight;
+            float catH = 54f * tight;
+            DrawCategory(new Rect(0f, catTop, w, catH));
+
+            float footerH = Mathf.Round(34f * Mathf.Max(0.9f, s));
+            float contentTop = catTop + catH + 4f * tight;
+            float contentBottom = h - footerH - 8f;
+            float contentW = Mathf.Min(w - 40f, 1560f * Mathf.Max(0.95f, s));
+            Rect content = new Rect((w - contentW) * 0.5f, contentTop, contentW,
+                Mathf.Max(120f, contentBottom - contentTop));
+            bool showInfo = content.width >= 1120f;
+            float gap2 = 14f * tight;
             Rect info = showInfo
-                ? new Rect(inner.xMax - InfoW - Pad, bodyTop + Pad, InfoW, bodyH - Pad * 2f)
-                : new Rect(inner.xMax, bodyTop, 0f, 0f);
-            float contentX = sidebar.xMax + Pad;
-            float contentRight = showInfo ? info.x - Pad : inner.xMax - Pad;
-            Rect content = new Rect(contentX, bodyTop + Pad,
-                Mathf.Max(300f, contentRight - contentX), bodyH - Pad * 2f);
+                ? new Rect(content.xMax - InfoW - gap2, content.y, InfoW, content.height)
+                : new Rect(content.xMax, content.y, 0f, 0f);
+            Rect main = new Rect(content.x, content.y,
+                showInfo ? info.x - gap2 - content.x : content.width, content.height);
+            Rect workspace = new Rect(main.x + 12f, main.y + 12f,
+                Mathf.Max(60f, main.width - 24f), Mathf.Max(40f, main.height - 24f));
 
-            DrawSidebar(sidebar);
-            DrawContent(content);
+            RoundRect(new Rect(main.x + 2f, main.y + 4f, main.width, main.height), 16f, new Color(0f, 0f, 0f, 0.28f));
+            RoundRect(main, 16f, new Color(Surface.r, Surface.g, Surface.b, 0.84f));
+            RoundRectOutline(main, 16f, Line, 1f);
+
+            DrawContent(workspace);
             if (showInfo) DrawInfoPanel(info);
-            DrawFooter(footer);
+            DrawFooter(new Rect(0f, h - footerH, w, footerH), s);
             DrawTooltip();
 
             GUI.color = Color.white;
         }
 
-        private static void DrawHeader(Rect header)
+        private static float UiScale()
         {
-            Icon(new Rect(header.x + Pad, header.y + 12f, 22f, 22f), IcMark, CheatState.Accent);
-            Rect brand = new Rect(header.x + Pad + 32f, header.y + 4f, 520f, 22f);
-            GUI.Label(brand, "FUNCHEAT", brandStyle);
-            GUI.Label(new Rect(header.x + Pad + 34f, header.y + 27f, 520f, 14f),
-                CheatLoc.T("ЧИТЫ И НАСТРОЙКИ ДЛЯ BALDI'S BASICS PLUS") + "  •  v" + CheatState.Version, brandSubStyle);
+            return Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 0.70f, 1.25f);
+        }
 
-            string status = CheatLoc.T("МОДУЛЬ АКТИВЕН");
-            smallRightStyle.normal.textColor = Success;
-            GUI.Label(new Rect(header.xMax - 244f, header.y + 6f, 190f, 16f), status, smallRightStyle);
-            smallRightStyle.normal.textColor = Muted;
-            float blink = Mathf.PingPong(Time.unscaledTime * 2f, 1f) > 0.35f ? 1f : 0.25f;
-            Fill(new Rect(header.xMax - 46f, header.y + 8f, 10f, 10f),
-                new Color(CheatState.Accent.r, CheatState.Accent.g, CheatState.Accent.b, blink));
+        // White pixel face over a blue outline and a hard offset shadow,
+        // the same layered look as the PINEDEBUG title.
+        private static void PixelTitle(Rect area, string text, int scale, Color fill, Color glow)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            string key = text + "|" + scale;
+            Texture2D tex;
+            if (!pixelTexCache.TryGetValue(key, out tex) || tex == null)
+            {
+                int tw = Mathf.Max(1, PixelFont.Measure(text, scale));
+                int th = 7 * scale;
+                Color32[] px = new Color32[tw * th];
+                PixelFont.Draw(px, tw, th, text, new Color32(255, 255, 255, 255), 0, 0, scale, false);
+                tex = new Texture2D(tw, th, TextureFormat.RGBA32, false);
+                tex.hideFlags = HideFlags.HideAndDontSave;
+                tex.filterMode = FilterMode.Point;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.SetPixels32(px);
+                tex.Apply();
+                pixelTexCache[key] = tex;
+            }
+            float x = Mathf.Round(area.x + (area.width - tex.width) * 0.5f);
+            float y = Mathf.Round(area.y + (area.height - tex.height) * 0.5f);
+            float o = Mathf.Max(1f, Mathf.Round(scale * 0.5f));
+            Color old = GUI.color;
+            GUI.color = new Color(0.012f, 0.030f, 0.080f, 0.92f * fill.a);
+            GUI.DrawTexture(new Rect(x + o * 2f, y + o * 3f, tex.width, tex.height), tex);
+            GUI.color = glow;
+            GUI.DrawTexture(new Rect(x - o, y, tex.width, tex.height), tex);
+            GUI.DrawTexture(new Rect(x + o, y, tex.width, tex.height), tex);
+            GUI.DrawTexture(new Rect(x, y - o, tex.width, tex.height), tex);
+            GUI.DrawTexture(new Rect(x, y + o, tex.width, tex.height), tex);
+            GUI.color = fill;
+            GUI.DrawTexture(new Rect(x, y, tex.width, tex.height), tex);
+            GUI.color = old;
+        }
 
-            int active = CheatState.ActiveCheatCount();
-            bool timeChanged = Mathf.Abs(CheatState.TimeScale - 1f) > 0.001f;
-            string mode = timeChanged
-                ? CheatLoc.T("ВРЕМЯ x") + CheatState.TimeScale.ToString("0.00", CultureInfo.InvariantCulture)
-                : CheatLoc.T("ВРЕМЯ 1.00");
-            smallRightStyle.normal.textColor = timeChanged ? CheatState.Accent : Muted;
-            GUI.Label(new Rect(header.xMax - 244f, header.y + 25f, 82f, 16f), mode, smallRightStyle);
-            smallRightStyle.normal.textColor = Muted;
-            GUI.Label(new Rect(header.xMax - 156f, header.y + 25f, 102f, 16f),
-                CheatLoc.T("АКТИВНО ") + active.ToString("00"), smallRightStyle);
-
-            Rect close = new Rect(header.xMax - 28f, header.y + 14f, 18f, 18f);
-            bool overClose = close.Contains(Event.current.mousePosition);
-            GUI.Label(close, "×", overClose ? buttonDangerStyle : buttonStyle);
-
+        private static void DrawHeader(Rect header, float s)
+        {
             Event e = Event.current;
+            Vector2 mouse = e.mousePosition;
+
+            int pscale = Mathf.Max(3, Mathf.RoundToInt(6f * s));
+            PixelTitle(header, "FUNCHEAT", pscale, new Color(0.97f, 0.99f, 1f, MenuAnim),
+                new Color(0.36f, 0.72f, 1f, 0.96f * MenuAnim));
+
+            float closeS = Mathf.Round(32f * s);
+            Rect close = new Rect(header.xMax - 16f - closeS, header.y + (header.height - closeS) * 0.5f, closeS, closeS);
+            bool overClose = close.Contains(mouse);
+            if (overClose)
+            {
+                RoundRect(close, 8f, Tint(Danger, 0.18f));
+                RoundRectOutline(close, 8f, Tint(Danger, 0.55f), 1f);
+            }
+            Icon(new Rect(close.x + closeS * 0.22f, close.y + closeS * 0.22f, closeS * 0.56f, closeS * 0.56f),
+                IcClose, overClose ? Danger : Muted, Mathf.Round(closeS * 0.44f));
+
+            // Active count on the left, echoing the status label in the corner
+            // of the reference launcher.
+            int active = CheatState.ActiveCheatCount();
+            string activeText = CheatLoc.T("АКТИВНО ") + Num(active, "00");
+            float chipH = 26f;
+            Rect activeChip = new Rect(20f, header.y + (header.height - chipH) * 0.5f,
+                chipStyle.CalcSize(new GUIContent(activeText)).x + 34f, chipH);
+            RoundRect(activeChip, 13f, active > 0 ? Tint(Sky, 0.14f) : new Color(1f, 1f, 1f, 0.04f));
+            RoundRectOutline(activeChip, 13f, active > 0 ? Tint(Sky, 0.55f) : Line, 1f);
+            Circle(new Rect(activeChip.x + 10f, activeChip.y + 10f, 6f, 6f), active > 0 ? Sky : Faint);
+            chipStyle.normal.textColor = active > 0 ? Sky : Muted;
+            GUI.Label(new Rect(activeChip.x + 22f, activeChip.y, activeChip.width - 30f, chipH), activeText, chipStyle);
+            chipStyle.normal.textColor = Muted;
+
+            // Time scale reminder appears only while the game speed is altered.
+            bool altered = Mathf.Abs(CheatState.TimeScale - 1f) > 0.001f;
+            if (altered)
+            {
+                string timeText = CheatLoc.T("ВРЕМЯ") + " " + Num(CheatState.TimeScale, "0.00");
+                Rect timeChip = new Rect(activeChip.xMax + 8f, activeChip.y,
+                    chipStyle.CalcSize(new GUIContent(timeText)).x + 22f, chipH);
+                RoundRect(timeChip, 13f, Tint(CheatState.Accent, 0.14f));
+                RoundRectOutline(timeChip, 13f, Tint(CheatState.Accent, 0.55f), 1f);
+                chipStyle.normal.textColor = CheatState.Accent;
+                GUI.Label(new Rect(timeChip.x + 11f, timeChip.y, timeChip.width - 18f, chipH), timeText, chipStyle);
+                chipStyle.normal.textColor = Muted;
+            }
+
             if (e.type == EventType.MouseDown && e.button == 0 && overClose)
             {
                 ClearFocus();
                 e.Use();
                 CheatState.CloseRequested = true;
-                return;
-            }
-            if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) && !close.Contains(e.mousePosition))
-            {
-                ClearFocus();
-                Dragging = true;
-                DragOffset = e.mousePosition - WindowRect.position;
-                e.Use();
-            }
-            if (Dragging && e.type == EventType.MouseDrag)
-            {
-                WindowRect.position = e.mousePosition - DragOffset;
-                e.Use();
-            }
-            if (Dragging && e.type == EventType.MouseUp)
-            {
-                Dragging = false;
-                CheatActions.SaveWindowPosition();
             }
         }
 
-        private static void DrawSidebar(Rect sidebar)
+        // 4x2 launcher grid of glossy tiles; the selected tile gets the bright
+        // sky-blue frame from the reference mod menu.
+        private static void DrawTabs(Rect grid, float tile, float gap, float s)
         {
-            Fill(sidebar, new Color(0.090f, 0.100f, 0.120f, 0.55f));
-            Fill(new Rect(sidebar.xMax - 1f, sidebar.y, 1f, sidebar.height), Line);
-
-            float y = sidebar.y + 10f;
+            Event e = Event.current;
+            Vector2 mouse = e.mousePosition;
             for (int i = 0; i < TabNames.Length; i++)
             {
-                Rect r = new Rect(sidebar.x + 8f, y, sidebar.width - 16f, 28f);
+                int col = i % 4;
+                int row = i / 4;
+                Rect r = new Rect(grid.x + col * (tile + gap), grid.y + row * (tile + gap), tile, tile);
                 bool selected = Tab == i;
-                bool hover = r.Contains(Event.current.mousePosition);
+                bool hover = r.Contains(mouse);
                 if (selected)
                 {
-                    Fill(r, CheatState.Accent);
-                    Fill(new Rect(r.x, r.y, 3f, r.height), Ink);
+                    RoundRect(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), 17f, Tint(Sky, 0.20f));
+                    RoundRect(r, 14f, Tint(Sky, 0.22f));
+                    RoundRectOutline(r, 14f, Sky, 2f);
                 }
-                else if (hover)
+                else
                 {
-                    Fill(r, Hover);
-                    Frame(r, LineSoft, 1f);
+                    if (hover) RoundRect(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), 16f, Tint(Sky, 0.12f));
+                    RoundRect(r, 14f, hover ? TileFillHover : TileFill);
+                    RoundRectOutline(r, 14f, hover ? Tint(Sky, 0.75f) : Line, hover ? 2f : 1f);
                 }
+                // Thin glossy strip along the top of the tile.
+                Fill(new Rect(r.x + 14f, r.y + 4f, r.width - 28f, 1f), new Color(1f, 1f, 1f, selected || hover ? 0.22f : 0.10f));
 
-                Icon(new Rect(r.x + 10f, r.y + 6f, 16f, 16f), TabIcon(i),
-                    selected ? Surface : (hover ? Ink : Muted));
-                GUI.Label(new Rect(r.x + 34f, r.y, r.width - 62f, r.height), CheatLoc.T(TabNames[i]),
-                    selected ? navActiveStyle : navStyle);
-                smallRightStyle.normal.textColor = selected ? Surface : Muted;
-                float numX = selected ? r.xMax - 32f : r.xMax - 26f;
-                GUI.Label(new Rect(numX, r.y, 18f, r.height), (i + 1).ToString(), smallRightStyle);
-                smallRightStyle.normal.textColor = Muted;
-                if (selected)
-                {
-                    GUI.Label(new Rect(r.xMax - 12f, r.y, 10f, r.height), "›", navActiveStyle);
-                }
+                float iconSize = Mathf.Round(tile * 0.42f);
+                Rect iconRect = new Rect(r.x + (tile - iconSize) * 0.5f, r.y + tile * 0.17f, iconSize, iconSize);
+                Icon(iconRect, TabIcon(i), selected ? Ink : (hover ? Sky : Muted), iconSize * 0.9f);
 
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
+                GUIStyle labelStyle = selected ? tileLabelActiveStyle : tileLabelStyle;
+                GUI.Label(new Rect(r.x + 4f, r.y + tile - 30f, tile - 8f, 22f),
+                    Fit(CheatLoc.T(TabNames[i]), labelStyle, tile - 12f), labelStyle);
+
+                Rect key = new Rect(r.x + 6f, r.y + 6f, 18f, 16f);
+                RoundRect(key, 5f, selected ? Tint(Sky, 0.30f) : new Color(0f, 0f, 0f, 0.22f));
+                tileKeyStyle.normal.textColor = selected ? Ink : Faint;
+                GUI.Label(key, Num(i + 1), tileKeyStyle);
+
+                if (e.type == EventType.MouseDown && e.button == 0 && hover)
                 {
-                    ClearInput();
+                    ClearFocus();
                     Tab = i;
-                    Event.current.Use();
+                    e.Use();
                 }
-                y += 32f;
             }
+        }
 
-            string[] missing = Compat.GetUnavailable();
-            float statusY = sidebar.yMax - 46f;
-            Fill(new Rect(sidebar.x + 10f, statusY, sidebar.width - 20f, 1f), LineSoft);
-            smallStyle.normal.textColor = missing.Length == 0 ? Success : Danger;
-            GUI.Label(new Rect(sidebar.x + 12f, statusY + 8f, sidebar.width - 24f, 16f),
-                missing.Length == 0 ? CheatLoc.T("ПАТЧИ: OK") : CheatLoc.T("ПАТЧИ: ") + missing.Length + " " + CheatLoc.T("НЕТ"), smallStyle);
-            smallStyle.normal.textColor = Muted;
-            GUI.Label(new Rect(sidebar.x + 12f, statusY + 25f, sidebar.width - 24f, 16f),
-                CheatLoc.T("F3 — МЕНЮ"), smallStyle);
+        private static void DrawCategory(Rect area)
+        {
+            string title = Fit(CheatLoc.T(TabNames[Tab]), pageTitleStyle, area.width - 24f);
+            float nameH = Mathf.Max(20f, area.height - 18f);
+            Rect nameRect = new Rect(area.x, area.y, area.width, nameH);
+            Color old = GUI.color;
+            GUI.color = new Color(0.10f, 0.32f, 0.62f, 0.90f);
+            GUI.Label(new Rect(nameRect.x + 2f, nameRect.y + 2f, nameRect.width, nameRect.height), title, pageTitleStyle);
+            GUI.color = old;
+            GUI.Label(nameRect, title, pageTitleStyle);
+            GUI.Label(new Rect(area.x, area.y + nameH - 2f, area.width, 18f),
+                Fit(CheatLoc.T(TabDescriptions[Tab]), pageDescStyle, area.width - 24f), pageDescStyle);
+        }
+
+        private static string FitParagraph(string text, GUIStyle style, float width, float maxHeight)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            text = text.Replace("\r", "");
+            if (style.CalcHeight(new GUIContent(text), width) <= maxHeight) return text;
+            string ell = "\u2026";
+            int lo = 0;
+            int hi = text.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                string candidate = text.Substring(0, mid).TrimEnd();
+                if (style.CalcHeight(new GUIContent(candidate + ell), width) <= maxHeight)
+                {
+                    lo = mid;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+            if (lo <= 0) return ell;
+            int cut = lo;
+            if (cut < text.Length)
+            {
+                int sp = text.LastIndexOf(' ', cut);
+                if (sp > cut * 3 / 4) cut = sp;
+            }
+            string s = text.Substring(0, cut).TrimEnd();
+            while (s.Length > 0)
+            {
+                char c = s[s.Length - 1];
+                if (c == ',' || c == ';' || c == ':' || c == '-' || c == ' ' || c == '\n')
+                {
+                    s = s.Substring(0, s.Length - 1).TrimEnd();
+                }
+                else
+                {
+                    break;
+                }
+            }
+            if (s.Length == 0) return ell;
+            return s + ell;
         }
 
         private static void DrawInfoPanel(Rect info)
         {
-            Fill(info, Raised);
-            Frame(info, Line, 1f);
-            Icon(new Rect(info.x + 10f, info.y + 9f, 16f, 16f), IcStatus, CheatState.Accent);
-            GUI.Label(new Rect(info.x + 32f, info.y + 7f, info.width - 40f, 20f), CheatLoc.T("О ПРОГРАММЕ"), sectionStyle);
-            Fill(new Rect(info.x + 10f, info.y + 30f, info.width - 20f, 1f), LineSoft);
+            RoundRect(info, 14f, Raised);
+            RoundRectOutline(info, 14f, LineSoft, 1f);
+            Icon(new Rect(info.x + 16f, info.y + 15f, 16f, 16f), IcInfo, CheatState.Accent, 15f);
+            GUI.Label(new Rect(info.x + 38f, info.y + 12f, info.width - 50f, 22f), CheatLoc.T("О ПРОГРАММЕ"), sectionStyle);
+            Fill(new Rect(info.x + 16f, info.y + 40f, info.width - 32f, 1f), LineSoft);
 
-            float y = info.y + 38f;
+            float y = info.y + 48f;
             InfoLine(info, ref y, "Игра", "Baldi's Basics Plus");
             InfoLine(info, ref y, "Версия игры", Compat.GameVersion);
             InfoLine(info, ref y, "Меню", CheatState.Version);
-            InfoLine(info, ref y, "FPS", CheatState.Fps.ToString("0"));
-            InfoLine(info, ref y, "Активных читов", CheatState.ActiveCheatCount().ToString("00"));
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T("Язык интерфейса"), smallStyle);
-            smallRightStyle.normal.textColor = Ink;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.Current.Native, smallRightStyle);
-            smallRightStyle.normal.textColor = Muted;
-            y += 18f;
-            if (info.height < 380f) return;
+            InfoLine(info, ref y, "FPS", Num(CheatState.Fps, "0"));
+            InfoLine(info, ref y, "Активных читов", Num(CheatState.ActiveCheatCount(), "00"));
+            InfoLine(info, ref y, "Язык интерфейса", CheatLoc.Current.Native);
+            if (info.height < 390f) return;
 
-            y += 6f;
-            Fill(new Rect(info.x + 10f, y, info.width - 20f, 1f), LineSoft);
-            y += 8f;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ОПИСАНИЕ"), brandSubStyle);
-            y += 20f;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 150f),
-                CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."),
-                bodyWrapStyle);
+            float left = info.x + 16f;
+            float textW = info.width - 32f;
+            float logLineH = 17f;
+            int logRows = 5;
+            float logHeaderH = 22f;
+            float logBlockH = logHeaderH + logRows * logLineH;
+            float logY = info.yMax - 14f - logBlockH;
 
-            if (info.height < 460f) return;
-            y += 156f;
-            Fill(new Rect(info.x + 10f, y, info.width - 20f, 1f), LineSoft);
-            y += 8f;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ЖУРНАЛ"), brandSubStyle);
-            y += 20f;
-            string log = "";
-            int start = Mathf.Max(0, LogLines.Count - 5);
-            for (int i = start; i < LogLines.Count; i++)
+            Fill(new Rect(left, y + 3f, textW, 1f), LineSoft);
+            float labelY = y + 12f;
+            GUI.Label(new Rect(left, labelY, textW, 16f), CheatLoc.T("ОПИСАНИЕ"), brandSubStyle);
+            float descY = labelY + 21f;
+            float descBottom = logY - 15f;
+            float descH = descBottom - descY;
+            if (descH > 28f)
             {
-                log += (log.Length == 0 ? "" : "\n") + CheatLoc.T(LogLines[i]);
+                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
+                string shown = FitParagraph(desc, infoParagraphStyle, textW, descH);
+                GUI.Label(new Rect(left, descY, textW, descH), shown, infoParagraphStyle);
             }
-            if (log.Length == 0) log = CheatLoc.T("> ожидание команд");
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, info.yMax - y - 8f), log, logStyle);
+
+            Fill(new Rect(left, logY - 10f, textW, 1f), LineSoft);
+            Icon(new Rect(left, logY + 2f, 14f, 14f), IcLog, Muted, 12f);
+            GUI.Label(new Rect(left + 20f, logY, textW - 20f, 16f), CheatLoc.T("ЖУРНАЛ"), brandSubStyle);
+            float linesY = logY + logHeaderH;
+            int start = Mathf.Max(0, LogLines.Count - logRows);
+            if (LogLines.Count == 0)
+            {
+                GUI.Label(new Rect(left, linesY, textW, logLineH), CheatLoc.T("> ожидание команд"), logStyle);
+            }
+            else
+            {
+                for (int row = 0; row < logRows; row++)
+                {
+                    int idx = start + row;
+                    if (idx >= LogLines.Count) break;
+                    string line = CheatLoc.T(LogLines[idx]);
+                    bool newest = idx == LogLines.Count - 1;
+                    logStyle.normal.textColor = newest ? Muted : Faint;
+                    GUI.Label(new Rect(left, linesY + row * logLineH, textW, logLineH),
+                        Fit(line, logStyle, textW), logStyle);
+                }
+                logStyle.normal.textColor = Muted;
+            }
         }
 
         private static void InfoLine(Rect info, ref float y, string label, string value)
         {
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T(label), smallStyle);
-            smallRightStyle.normal.textColor = Ink;
-            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T(value), smallRightStyle);
-            smallRightStyle.normal.textColor = Muted;
-            y += 18f;
+            float left = info.x + 16f;
+            float w = info.width - 32f;
+            string lab = CheatLoc.T(label);
+            string val = CheatLoc.T(value);
+            float labelWant = infoLabelStyle.CalcSize(new GUIContent(lab)).x;
+            float valueWant = infoValueStyle.CalcSize(new GUIContent(val)).x;
+            float labelW = Mathf.Clamp(labelWant + 2f, w * 0.30f, w * 0.62f);
+            float valueW = w - labelW - 10f;
+            if (valueWant > valueW)
+            {
+                float need = Mathf.Min(valueWant + 2f, w * 0.56f);
+                labelW = Mathf.Max(w * 0.30f, w - 10f - need);
+                valueW = w - labelW - 10f;
+            }
+            GUI.Label(new Rect(left, y, labelW, 20f), Fit(lab, infoLabelStyle, labelW), infoLabelStyle);
+            GUI.Label(new Rect(left + labelW + 10f, y, valueW, 20f), Fit(val, infoValueStyle, valueW), infoValueStyle);
+            y += 21f;
         }
 
-        private static void DrawFooter(Rect footer)
+        private static void DrawFooter(Rect footer, float s)
         {
-            Fill(footer, Raised);
-            Fill(new Rect(footer.x, footer.y, footer.width, 1f), Line);
-            GUI.Label(new Rect(footer.x + 12f, footer.y, 220f, footer.height),
-                "FUNCHEAT v" + CheatState.Version, smallStyle);
-            GUI.Label(new Rect(footer.x + 232f, footer.y, Mathf.Max(60f, footer.width - 434f), footer.height),
-                CheatLoc.T("F3 — МЕНЮ   •   1–8 — ВКЛАДКИ"), smallCenterStyle);
-            GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
-                CheatLoc.T("ПАНЕЛЬ УПРАВЛЕНИЯ // BBP") + " • " + CheatLoc.Current.Code.ToUpperInvariant(), smallRightStyle);
+            float pad = 24f;
+            Fill(new Rect(pad, footer.y, footer.width - pad * 2f, 1f), LineSoft);
+            float mid = footer.y + (footer.height - 16f) * 0.5f;
+
+            Circle(new Rect(footer.x + pad, footer.y + (footer.height - 6f) * 0.5f, 6f, 6f), Success);
+            GUI.Label(new Rect(footer.x + pad + 12f, footer.y, 200f, footer.height), "FUNCHEAT", captionStyle);
+
+            if (footer.width >= 760f)
+            {
+                string menuWord = CheatLoc.T("МЕНЮ");
+                string tabsWord = CheatLoc.T("ВКЛАДКИ");
+                float w1 = kbdStyle.CalcSize(new GUIContent("F3")).x + 14f;
+                float w2 = kbdStyle.CalcSize(new GUIContent("1-8")).x + 14f;
+                float mw = captionStyle.CalcSize(new GUIContent(menuWord)).x;
+                float tw = captionStyle.CalcSize(new GUIContent(tabsWord)).x;
+                float total = w1 + 5f + mw + 14f + w2 + 5f + tw;
+                float x = footer.x + (footer.width - total) * 0.5f;
+                x = DrawKeyHint(x, mid, "F3", w1);
+                x += 5f;
+                GUI.Label(new Rect(x, footer.y, mw + 2f, footer.height), menuWord, captionStyle);
+                x += mw + 14f;
+                x = DrawKeyHint(x, mid, "1-8", w2);
+                x += 5f;
+                GUI.Label(new Rect(x, footer.y, tw + 2f, footer.height), tabsWord, captionStyle);
+            }
+
+            string right = "v" + CheatState.Version + "  //  " + CheatLoc.Current.Code.ToUpperInvariant();
+            TextAnchor oldAnchor = captionStyle.alignment;
+            captionStyle.alignment = TextAnchor.MiddleRight;
+            GUI.Label(new Rect(footer.xMax - pad - 300f, footer.y, 300f, footer.height),
+                Fit(right, captionStyle, 300f), captionStyle);
+            captionStyle.alignment = oldAnchor;
         }
 
+        private static float DrawKeyHint(float x, float y, string label, float w)
+        {
+            Rect r = new Rect(x, y, w, 16f);
+            RoundRect(r, 4f, Tint(Sky, 0.10f));
+            RoundRectOutline(r, 4f, Tint(Sky, 0.42f), 1f);
+            GUI.Label(r, label, kbdStyle);
+            return x + w;
+        }
         private static void DrawTooltip()
         {
             if (string.IsNullOrEmpty(HoverTip) || !CheatState.ShowTooltips) return;
             string tip = CheatLoc.T(HoverTip);
-            Vector2 size = smallStyle.CalcSize(new GUIContent(tip));
-            float w = size.x + 14f;
-            float h = size.y + 10f;
+            Vector2 size = tooltipStyle.CalcSize(new GUIContent(tip));
+            float w = size.x + 20f;
+            float h = 26f;
             Vector2 mouse = Event.current.mousePosition;
             Rect r = new Rect(
-                Mathf.Clamp(mouse.x + 14f, 4f, Mathf.Max(4f, Screen.width - w - 4f)),
-                Mathf.Clamp(mouse.y + 18f, 4f, Mathf.Max(4f, Screen.height - h - 4f)),
+                Mathf.Clamp(mouse.x + 16f, 4f, Mathf.Max(4f, Screen.width - w - 4f)),
+                Mathf.Clamp(mouse.y + 20f, 4f, Mathf.Max(4f, Screen.height - h - 4f)),
                 w, h);
-            Fill(r, Surface);
-            Frame(r, Line, 1f);
-            GUI.Label(new Rect(r.x + 7f, r.y + 5f, r.width - 14f, r.height - 10f), tip, smallStyle);
+            RoundRect(new Rect(r.x + 1f, r.y + 3f, r.width, r.height), 8f, new Color(0f, 0f, 0f, 0.35f));
+            RoundRect(r, 8f, ModalBg);
+            RoundRectOutline(r, 8f, Line, 1f);
+            GUI.Label(new Rect(r.x + 10f, r.y, r.width - 20f, r.height), tip, tooltipStyle);
         }
 
-        private static void DrawContent(Rect content)
+        private static void DrawContent(Rect workspace)
         {
-            // Scrollbar width is reserved so row controls never slip beneath it.
-            Rect pageHeader = new Rect(content.x, content.y, content.width, 38f);
-            Fill(pageHeader, Raised);
-            Frame(pageHeader, LineSoft, 1f);
-            Icon(new Rect(pageHeader.x + 10f, pageHeader.y + 9f, 20f, 20f), TabIcon(Tab), CheatState.Accent);
-            GUI.Label(new Rect(pageHeader.x + 40f, pageHeader.y + 2f, pageHeader.width - 50f, 20f),
-                CheatLoc.T(TabNames[Tab]), sectionStyle);
-            GUI.Label(new Rect(pageHeader.x + 40f, pageHeader.y + 20f, pageHeader.width - 50f, 16f),
-                CheatLoc.T(TabDescriptions[Tab]), smallStyle);
-
-            Rect workspace = new Rect(content.x, content.y + 42f, content.width, Mathf.Max(40f, content.height - 42f));
-            float scrollW = scrollbarStyle != null ? scrollbarStyle.fixedWidth : 16f;
-            cw = Mathf.Max(120f, workspace.width - scrollW - 2f);
-            float total2 = cw - 8f;
+            cw = Mathf.Max(120f, workspace.width - ScrollReserve);
+            float total2 = cw - Inset * 2f - 8f;
             wideA = total2 * 0.62f;
             wideB = total2 - wideA;
-            float total3 = cw - 16f;
+            float total3 = cw - Inset * 2f - 16f;
             thirdA = total3 * 0.42f;
             thirdB = total3 * 0.30f;
             thirdC = total3 - thirdA - thirdB;
 
             GUILayout.BeginArea(workspace);
-            GUIStyle oldThumb = GUI.skin.verticalScrollbarThumb;
-            GUI.skin.verticalScrollbarThumb = scrollThumbStyle;
-            Scrolls[Tab] = GUILayout.BeginScrollView(Scrolls[Tab], false, true,
-                GUIStyle.none, scrollbarStyle);
+            Vector2 scroll = Scrolls[Tab];
+            scroll.x = 0f;
+            scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUIStyle.none);
             GUILayout.BeginVertical(GUILayout.Width(cw));
+            Rect anchor = GUILayoutUtility.GetRect(1f, 0f, GUILayout.Width(cw), GUILayout.Height(0f));
 
             switch (Tab)
             {
@@ -701,17 +983,110 @@ namespace OpenCodeCheats
                 default: DrawPlayerTab(); break;
             }
 
-            GUILayout.Space(12f);
+            GUILayout.Space(14f);
+            Rect end = GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(cw), GUILayout.Height(1f));
             GUILayout.EndVertical();
+            Scrolls[Tab] = scroll;
             GUILayout.EndScrollView();
-            GUI.skin.verticalScrollbarThumb = oldThumb;
             GUILayout.EndArea();
+
+            float contentH = lastContentH[Tab];
+            if (Event.current.type == EventType.Repaint)
+            {
+                contentH = end.yMax - anchor.y + Scrolls[Tab].y;
+                lastContentH[Tab] = contentH;
+            }
+            lastWorkspace = workspace;
+            DrawScrollbar(workspace, contentH, Tab);
+        }
+
+        private static void DrawScrollbar(Rect workspace, float contentH, int tab)
+        {
+            // On Layout (and mouse events) GUILayoutUtility returns placeholder
+            // rects, so contentH is only meaningful on Repaint. Using the cached
+            // value keeps the wheel, track clicks and thumb drags consistent.
+            if (Event.current != null && Event.current.type == EventType.Layout) return;
+            float viewH = workspace.height;
+            if (viewH <= 1f) return;
+            if (contentH <= viewH + 1f)
+            {
+                if (Scrolls[tab].y != 0f)
+                {
+                    Vector2 reset = Scrolls[tab];
+                    reset.y = 0f;
+                    Scrolls[tab] = reset;
+                }
+                return;
+            }
+            float maxScroll = Mathf.Max(0.001f, contentH - viewH);
+            Vector2 sc = Scrolls[tab];
+            sc.x = 0f;
+            sc.y = Mathf.Clamp(sc.y, 0f, maxScroll);
+            if (Scrolls[tab].y != sc.y) Scrolls[tab] = sc;
+
+            float trackX = workspace.xMax - 7f;
+            float trackY = workspace.y + 2f;
+            float trackW = 5f;
+            float trackH = viewH - 4f;
+            Rect track = new Rect(trackX, trackY, trackW, trackH);
+            float thumbH = Mathf.Clamp(viewH * (viewH / contentH), 30f, trackH);
+            float t = Mathf.Clamp01(sc.y / maxScroll);
+            float thumbY = trackY + (trackH - thumbH) * t;
+            Rect thumb = new Rect(trackX, thumbY, trackW, thumbH);
+
+            int id = GUIUtility.GetControlID(0x5C0A1, FocusType.Passive);
+            Vector2 mouse = Event.current.mousePosition;
+            bool hoverTrack = track.Contains(mouse);
+            Event e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && hoverTrack)
+            {
+                ClearFocus();
+                activeScrollbarId = id;
+                GUIUtility.hotControl = id;
+                if (thumb.Contains(mouse))
+                {
+                    scrollbarGrabOffset = mouse.y - thumbY;
+                }
+                else
+                {
+                    scrollbarGrabOffset = thumbH * 0.5f;
+                }
+                float nt = Mathf.Clamp01((mouse.y - scrollbarGrabOffset - trackY) / Mathf.Max(1f, trackH - thumbH));
+                sc.y = nt * maxScroll;
+                Scrolls[tab] = sc;
+                thumbY = trackY + (trackH - thumbH) * nt;
+                thumb = new Rect(trackX, thumbY, trackW, thumbH);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseDrag && GUIUtility.hotControl == id && activeScrollbarId == id)
+            {
+                float nt = Mathf.Clamp01((mouse.y - scrollbarGrabOffset - trackY) / Mathf.Max(1f, trackH - thumbH));
+                sc.y = nt * maxScroll;
+                Scrolls[tab] = sc;
+                thumbY = trackY + (trackH - thumbH) * nt;
+                thumb = new Rect(trackX, thumbY, trackW, thumbH);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp && GUIUtility.hotControl == id && activeScrollbarId == id)
+            {
+                GUIUtility.hotControl = 0;
+                activeScrollbarId = 0;
+                e.Use();
+            }
+
+            bool active = activeScrollbarId == id && GUIUtility.hotControl == id;
+            RoundRect(track, 2.5f, new Color(1f, 1f, 1f, 0.065f));
+            Color thumbColor = active
+                ? Tint(CheatState.Accent, 0.92f)
+                : (hoverTrack ? new Color(1f, 1f, 1f, 0.56f) : new Color(1f, 1f, 1f, 0.36f));
+            RoundRect(thumb, 2.5f, thumbColor);
         }
 
         // ---------------------------------------------------------------- tabs
 
         private static void DrawPlayerTab()
         {
+            GUILayout.Space(4f);
             Toggle("Бессмертие (Балди)", ref CheatState.GodMode);
             Toggle("Выносливость ∞", ref CheatState.InfiniteStamina);
             Slider("Лимит выносливости", ref CheatState.StaminaMax, 50f, 1000f, "0");
@@ -734,33 +1109,15 @@ namespace OpenCodeCheats
             Row2("К курсору", "Вперёд 12 м", false, true,
                 delegate { CheatActions.TeleportToCrosshair(); }, delegate { CheatActions.TeleportForward(); });
 
-            GUILayout.Space(8f);
+            GUILayout.Space(2f);
             for (int slot = 0; slot < CheatState.QuickPositions.Length; slot++)
             {
-                int s = slot;
-                Vector3 p = CheatState.QuickPositions[s];
-                string label = CheatState.HasQuickPosition[s]
-                    ? "Точка " + (s + 1) + "   " + p.x.ToString("0") + ", " + p.y.ToString("0") + ", " + p.z.ToString("0")
-                    : "Точка " + (s + 1) + "   -";
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(CheatLoc.T(label), bodyStyle, GUILayout.Width(cw - 208f), GUILayout.Height(28f));
-                if (Btn("Сохранить", 96f, 28f, false, false)) CheatActions.SaveQuickPosition(s);
-                GUILayout.Space(8f);
-                if (Btn("Вернуться", 96f, 28f, false, CheatState.HasQuickPosition[s])) CheatActions.LoadQuickPosition(s);
-                GUILayout.EndHorizontal();
+                QuickPositionRow(slot);
             }
 
-            GUILayout.Space(8f);
-            GUILayout.BeginHorizontal();
-            LabelField("X", 0x5101, ref CheatState.CoordX);
-            LabelField("Y", 0x5102, ref CheatState.CoordY);
-            LabelField("Z", 0x5103, ref CheatState.CoordZ);
-            if (Btn("Перейти", 100f, 28f, false, true))
-            {
-                CheatActions.TeleportToCoordinates(CheatState.CoordX, CheatState.CoordY, CheatState.CoordZ);
-            }
-            GUILayout.EndHorizontal();
-
+            GUILayout.Space(6f);
+            CoordRow();
+            GUILayout.Space(6f);
             Row2("К Baldi", "К лифту", false, false,
                 delegate { CheatActions.TeleportToBaldi(); }, delegate { CheatActions.TeleportToElevator(); });
             Row2("Копировать", "Вставить", false, false,
@@ -769,7 +1126,7 @@ namespace OpenCodeCheats
             Section("YTP");
             PlayerManager pm = CheatState.Player;
             int points = CheatState.Core == null || pm == null ? 0 : CheatState.Core.GetPoints(pm.playerNumber);
-            Stat("Баланс", points.ToString());
+            Stat("Баланс", Num(points));
             Toggle("Бесконечные", ref CheatState.InfiniteYtp);
             Row3("+1K", "+10K", "MAX", false, false, true,
                 delegate { CheatActions.AddYtp(1000); },
@@ -777,15 +1134,74 @@ namespace OpenCodeCheats
                 delegate { CheatActions.MaxYtp(); });
         }
 
+        private static void QuickPositionRow(int slot)
+        {
+            Rect row = GUILayoutUtility.GetRect(cw, 34f, GUILayout.Width(cw), GUILayout.Height(34f));
+            float left = row.x + Inset;
+            float right = row.xMax - Inset;
+            float btnW = 94f;
+            float btnY = row.y + 2f;
+            Rect b2 = new Rect(right - btnW, btnY, btnW, BtnH);
+            Rect b1 = new Rect(b2.x - 8f - btnW, btnY, btnW, BtnH);
+            GUI.Label(new Rect(left, row.y, 104f, 34f),
+                Fit(CheatLoc.T("Точка " + (slot + 1)), bodyStyle, 104f), bodyStyle);
+
+            Vector3 p = CheatState.QuickPositions[slot];
+            bool has = CheatState.HasQuickPosition[slot];
+            string coords = has
+                ? Num(p.x, "0") + ", " + Num(p.y, "0") + ", " + Num(p.z, "0")
+                : "-";
+            Rect coordRect = new Rect(b1.x - 12f - 170f, row.y, 170f, 34f);
+            statValueStyle.normal.textColor = has ? Ink : Faint;
+            GUI.Label(coordRect, Fit(coords, statValueStyle, 170f), statValueStyle);
+            statValueStyle.normal.textColor = Ink;
+
+            if (ButtonRect(b1, "Сохранить", false, false)) CheatActions.SaveQuickPosition(slot);
+            if (ButtonRect(b2, "Вернуться", false, has)) CheatActions.LoadQuickPosition(slot);
+        }
+
+        private static void CoordRow()
+        {
+            Rect row = GUILayoutUtility.GetRect(cw, 38f, GUILayout.Width(cw), GUILayout.Height(38f));
+            float left = row.x + Inset;
+            float right = row.xMax - Inset;
+            float btnW = 100f;
+            float y = row.y + 4f;
+            Rect btn = new Rect(right - btnW, y, btnW, BtnH);
+            float fieldsTotal = btn.x - 10f - left;
+            float fieldW = Mathf.Max(36f, Mathf.Floor((fieldsTotal - 3f * 17f - 2f * 8f) / 3f));
+            CoordField(left, y, fieldW, "X", 0x5101, ref CheatState.CoordX);
+            CoordField(left + 17f + fieldW + 8f, y, fieldW, "Y", 0x5102, ref CheatState.CoordY);
+            CoordField(left + 2f * (17f + fieldW + 8f), y, fieldW, "Z", 0x5103, ref CheatState.CoordZ);
+            if (ButtonRect(btn, "Перейти", false, true))
+            {
+                CheatActions.TeleportToCoordinates(CheatState.CoordX, CheatState.CoordY, CheatState.CoordZ);
+            }
+        }
+
+        private static void CoordField(float x, float y, float width, string label, int hint, ref string value)
+        {
+            GUI.Label(new Rect(x, y, 14f, BtnH), CheatLoc.T(label), coordLabelStyle);
+            Rect box = new Rect(x + 17f, y, width, BtnH);
+            string controlName = "oc_field_" + hint;
+            bool focused = GUI.GetNameOfFocusedControl() == controlName;
+            RoundRect(box, 7f, Sunken);
+            RoundRectOutline(box, 7f, focused ? CheatState.Accent : LineSoft, 1f);
+            GUI.SetNextControlName(controlName);
+            value = GUI.TextField(new Rect(box.x + 9f, box.y + 4f, box.width - 18f, box.height - 8f),
+                value ?? "", 64, searchStyle);
+        }
+
         private static void DrawItemsTab()
         {
+            GUILayout.Space(4f);
             Search("Поиск", ItemSearch, 0x5EAF21, delegate(string v) { ItemSearch = v; });
             Toggle("Бесконечные", ref CheatState.InfiniteItems);
             Slider("Инвентарь", ref CheatState.InventorySize, 1f, 9f, "0");
             Slider("Спавн ×", ref CheatState.SpawnCount, 1f, 12f, "0");
             Toggle("По типу", ref CheatState.SortItemsByType);
             ItemManager itm = CheatState.Items;
-            Stat("Инвентарь", (itm == null ? 0 : itm.TotalItemsInInventory) + " / " + (itm == null ? CheatState.InventorySize : itm.maxItem + 1));
+            Stat("Инвентарь", Num(itm == null ? 0 : itm.TotalItemsInInventory) + " / " + Num(itm == null ? CheatState.InventorySize : itm.maxItem + 1));
             Row2("Очистить", "Все", true, false,
                 delegate { CheatUI.Confirm("Очистить?", CheatActions.ClearInventory); },
                 delegate { CheatUI.Confirm("Выдать всё?", CheatActions.GiveAllItems); });
@@ -810,7 +1226,7 @@ namespace OpenCodeCheats
                 if (item == null) continue;
                 if (query.Length == 0 ||
                     CheatActions.ItemName(item).ToLowerInvariant().Contains(query) ||
-                    item.itemType.ToString().ToLowerInvariant().Contains(query))
+                    ItemTypeLabel(item).ToLowerInvariant().Contains(query))
                 {
                     filtered.Add(item);
                 }
@@ -832,21 +1248,27 @@ namespace OpenCodeCheats
                 return;
             }
 
-            int cols = 4;
+            int cols = cw >= 900f ? 4 : 3;
             float gap = 8f;
-            float cardW = (cw - gap * (cols - 1)) / cols;
-            for (int i = 0; i < filtered.Count; i++)
+            float gridW = cw - Inset * 2f;
+            float cardW = Mathf.Floor((gridW - gap * (cols - 1)) / cols);
+            float cardH = 48f;
+            for (int i = 0; i < filtered.Count; i += cols)
             {
-                if (i % cols == 0) GUILayout.BeginHorizontal();
-                Rect r = GUILayoutUtility.GetRect(cardW, 46f, GUILayout.Width(cardW), GUILayout.Height(46f));
-                ItemCard(r, filtered[i]);
-                if (i % cols != cols - 1 && i != filtered.Count - 1) GUILayout.Space(gap);
-                if (i % cols == cols - 1 || i == filtered.Count - 1) GUILayout.EndHorizontal();
+                Rect row = GUILayoutUtility.GetRect(cw, cardH + gap, GUILayout.Width(cw), GUILayout.Height(cardH + gap));
+                for (int c = 0; c < cols; c++)
+                {
+                    int idx = i + c;
+                    if (idx >= filtered.Count) break;
+                    Rect cr = new Rect(row.x + Inset + c * (cardW + gap), row.y, cardW, cardH);
+                    ItemCard(cr, filtered[idx]);
+                }
             }
         }
 
         private static void DrawNpcTab()
         {
+            GUILayout.Space(4f);
             Section("ЗАХВАТ NPC");
             Toggle("Брать ЛКМ", ref CheatState.NpcDragEnabled, null, delegate(bool on)
             {
@@ -915,6 +1337,7 @@ namespace OpenCodeCheats
 
         private static void DrawWorldTab()
         {
+            GUILayout.Space(4f);
             Toggle("Яркость", ref CheatState.LightEverywhere);
             if (CheatState.LightEverywhere) Slider("Свет", ref CheatState.LightIntensity, 0.2f, 8f, "0.0");
             Toggle("Без тумана", ref CheatState.NoFog);
@@ -951,19 +1374,53 @@ namespace OpenCodeCheats
 
         private static void DrawGameTab()
         {
+            GUILayout.Space(4f);
             Toggle("Жизни ∞", ref CheatState.InfiniteLives);
             Toggle("Таймер ∞", ref CheatState.NoTimeLimit);
             Toggle("YTP ∞", ref CheatState.InfiniteYtp);
             Slider("Масштаб времени", ref CheatState.TimeScale, 0.1f, 4f, "0.00");
-            GUILayout.BeginHorizontal();
-            if (Btn("0.5×", (cw - 24f) / 4f, 28f, false, CheatState.TimeScale < 0.75f)) CheatActions.SetTimeScale(0.5f);
-            GUILayout.Space(8f);
-            if (Btn("1×", (cw - 24f) / 4f, 28f, false, Mathf.Abs(CheatState.TimeScale - 1f) < 0.01f)) CheatActions.ResetTimeScale();
-            GUILayout.Space(8f);
-            if (Btn("2×", (cw - 24f) / 4f, 28f, false, CheatState.TimeScale > 1.5f && CheatState.TimeScale < 2.5f)) CheatActions.SetTimeScale(2f);
-            GUILayout.Space(8f);
-            if (Btn("4×", (cw - 24f) / 4f, 28f, false, CheatState.TimeScale >= 2.5f)) CheatActions.SetTimeScale(4f);
-            GUILayout.EndHorizontal();
+            Rect speedRow = GUILayoutUtility.GetRect(cw, BtnH + 6f, GUILayout.Width(cw), GUILayout.Height(BtnH + 6f));
+            float sLeft = speedRow.x + Inset;
+            float sRight = speedRow.xMax - Inset;
+            float sGap = 8f;
+            float sW = (sRight - sLeft - sGap * 3f) / 4f;
+            if (ButtonRect(new Rect(sLeft, speedRow.y, sW, BtnH), "0.5×", false, CheatState.TimeScale < 0.75f)) CheatActions.SetTimeScale(0.5f);
+            if (ButtonRect(new Rect(sLeft + (sW + sGap), speedRow.y, sW, BtnH), "1×", false, Mathf.Abs(CheatState.TimeScale - 1f) < 0.01f)) CheatActions.ResetTimeScale();
+            if (ButtonRect(new Rect(sLeft + (sW + sGap) * 2f, speedRow.y, sW, BtnH), "2×", false, CheatState.TimeScale > 1.5f && CheatState.TimeScale < 2.5f)) CheatActions.SetTimeScale(2f);
+            if (ButtonRect(new Rect(sLeft + (sW + sGap) * 3f, speedRow.y, sW, BtnH), "4×", false, CheatState.TimeScale >= 2.5f)) CheatActions.SetTimeScale(4f);
+
+            Section("МУЗЫКА");
+            Toggle("Своя музыка", ref CheatState.CustomMusicEnabled, null,
+                delegate(bool v) { CheatMusic.OnToggled(v); });
+            if (CheatState.CustomMusicEnabled)
+            {
+                string musicPath = CheatState.CustomMusicPath ?? "";
+                string nextPath = WideField(musicPath, 0x5EAF30);
+                if (nextPath != musicPath)
+                {
+                    CheatState.CustomMusicPath = nextPath;
+                    CheatState.SettingsTouched = true;
+                }
+                Row2("Загрузить", "Остановить", false, true,
+                    delegate { CheatMusic.LoadTrack(CheatState.CustomMusicPath); },
+                    delegate { CheatMusic.Stop(); });
+                Slider("Громкость музыки", ref CheatState.CustomMusicVolume, 0f, 1f, "0.00");
+                Stat("Статус", CheatMusic.StatusText());
+                string loadedName = CheatMusic.LoadedTrackName();
+                if (!string.IsNullOrEmpty(loadedName))
+                {
+                    SmallRaw(CheatLoc.T("Файл: ") + loadedName);
+                }
+                if (WideBtn(CheatMusic.BrowseOpen ? "Скрыть обзор" : "Обзор файлов", false, false))
+                {
+                    CheatMusic.ToggleBrowse();
+                }
+                if (CheatMusic.BrowseOpen)
+                {
+                    DrawMusicBrowser();
+                }
+                Small("Трек играет после вступления и повторяется. WAV, OGG, MP3 или M4A.");
+            }
 
             Section("ЖИЗНИ");
             Row3("+1", "+5", "99", false, false, true,
@@ -1006,9 +1463,9 @@ namespace OpenCodeCheats
             if (pm != null && CheatState.Core != null)
             {
                 Vector3 p = pm.transform.position;
-                Stat("XYZ", p.x.ToString("0") + ", " + p.y.ToString("0") + ", " + p.z.ToString("0"));
+                Stat("XYZ", Num(p.x, "0") + ", " + Num(p.y, "0") + ", " + Num(p.z, "0"));
                 Stat("Жизни", CheatState.Core.Lives + " / " + CheatState.Core.Attempts);
-                if (CheatState.Ec != null) Stat("Таймер", CheatState.Ec.RemainingTime + " с");
+                if (CheatState.Ec != null) Stat("Таймер", Num(CheatState.Ec.RemainingTime, "0") + CheatLoc.T(" с"));
                 if (CheatState.Core.sceneObject != null) Stat("Уровень", CheatState.Core.sceneObject.levelTitle);
             }
             else
@@ -1017,9 +1474,158 @@ namespace OpenCodeCheats
             }
         }
 
+        private static void DrawMusicBrowser()
+        {
+            GUILayout.Space(4f);
+            Rect nav = GUILayoutUtility.GetRect(cw, BtnH + 8f, GUILayout.Width(cw), GUILayout.Height(BtnH + 8f));
+            float left = nav.x + Inset;
+            float right = nav.xMax - Inset;
+            Rect bUp = new Rect(right - 30f, nav.y, 30f, BtnH);
+            Rect bRef = new Rect(bUp.x - 6f - 30f, nav.y, 30f, BtnH);
+            Rect pathBox = new Rect(left, nav.y, bRef.x - 8f - left, BtnH);
+            RoundRect(pathBox, 8f, Sunken);
+            RoundRectOutline(pathBox, 8f, LineSoft, 1f);
+            Icon(new Rect(pathBox.x + 8f, pathBox.y + 8f, 15f, 15f), IcFolder, Faint, 13f);
+            string path = CheatMusic.BrowseDir ?? "";
+            float pathW = pathBox.width - 34f;
+            GUI.Label(new Rect(pathBox.x + 28f, pathBox.y, pathW, pathBox.height),
+                Fit(path, smallStyle, pathW), smallStyle);
+            if (bUp.Contains(Event.current.mousePosition)) HoverTip = "Вверх";
+            if (bRef.Contains(Event.current.mousePosition)) HoverTip = "Обновить";
+            if (IconButton(bUp, IcUp, false)) CheatMusic.BrowseUp();
+            if (IconButton(bRef, IcRefresh, false)) CheatMusic.RefreshBrowse();
+
+            List<string> dirs = CheatMusic.BrowseDirs;
+            List<string> files = CheatMusic.BrowseFiles;
+            int max = CheatMusic.MaxListed;
+            if (dirs.Count > 0)
+            {
+                BrowserHeading("Папки");
+                for (int i = 0; i < dirs.Count && i < max; i++)
+                {
+                    string dir = dirs[i];
+                    string dirName = Path.GetFileName(dir);
+                    if (string.IsNullOrEmpty(dirName))
+                    {
+                        dirName = dir;
+                    }
+                    // Имена файлов и папок - не текст интерфейса, их не переводим.
+                    if (BrowserRow(IcFolder, dirName, false, false))
+                    {
+                        CheatMusic.SetBrowseDir(dir);
+                    }
+                }
+            }
+            if (files.Count > 0)
+            {
+                BrowserHeading("Аудиофайлы");
+                for (int i = 0; i < files.Count && i < max; i++)
+                {
+                    string file = files[i];
+                    if (BrowserRow(IcAudio, Path.GetFileName(file), true, CheatMusic.IsLoaded(file)))
+                    {
+                        CheatMusic.SelectFile(file);
+                    }
+                }
+            }
+            if (dirs.Count == 0 && files.Count == 0)
+            {
+                Small("Здесь нет папок и аудиофайлов.");
+            }
+        }
+
+        private static bool IconButton(Rect r, int icon, bool danger)
+        {
+            bool hover = r.Contains(Event.current.mousePosition);
+            bool pressed = hover && Event.current.type == EventType.MouseDown && Event.current.button == 0;
+            Color tint = danger ? Danger : Ink;
+            RoundRect(r, 8f, danger
+                ? Tint(Danger, pressed ? 0.32f : hover ? 0.20f : 0.09f)
+                : new Color(1f, 1f, 1f, pressed ? 0.13f : hover ? 0.085f : 0.042f));
+            RoundRectOutline(r, 8f, danger
+                ? Tint(Danger, hover ? 0.65f : 0.36f)
+                : new Color(1f, 1f, 1f, hover ? 0.18f : 0.10f), 1f);
+            Icon(new Rect(r.x + r.width * 0.5f - 8f, r.y + r.height * 0.5f - 8f, 16f, 16f),
+                icon, hover ? tint : Muted, 14f);
+            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
+            {
+                ClearFocus();
+                Event.current.Use();
+                return true;
+            }
+            return false;
+        }
+
+        private static void BrowserHeading(string text)
+        {
+            GUILayout.Space(8f);
+            Rect r = GUILayoutUtility.GetRect(cw, 18f, GUILayout.Width(cw), GUILayout.Height(18f));
+            GUI.Label(new Rect(r.x + Inset, r.y, r.width - Inset * 2f, 18f), CheatLoc.T(text), brandSubStyle);
+            GUILayout.Space(2f);
+        }
+
+        private static bool BrowserRow(int icon, string text, bool audio, bool selected)
+        {
+            Rect r = GUILayoutUtility.GetRect(cw, 34f, GUILayout.Width(cw), GUILayout.Height(34f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            Rect row = new Rect(left, r.y + 1f, right - left, 30f);
+            bool hover = row.Contains(Event.current.mousePosition);
+            RoundRect(row, 7f,
+                selected ? Tint(CheatState.Accent, 0.12f) : hover ? new Color(1f, 1f, 1f, 0.055f) : new Color(1f, 1f, 1f, 0.018f));
+            RoundRectOutline(row, 7f,
+                selected ? Tint(CheatState.Accent, 0.38f) : (hover ? Line : LineSoft), 1f);
+            Icon(new Rect(row.x + 9f, row.y + 7f, 16f, 16f), icon,
+                selected ? CheatState.Accent : (hover ? Ink : Muted), 13f);
+            float textW = row.width - (selected ? 66f : 44f);
+            GUI.Label(new Rect(row.x + 31f, row.y, textW, row.height),
+                Fit(text, selected ? bodyStyle : smallStyle, textW), selected ? bodyStyle : smallStyle);
+            if (selected)
+            {
+                Icon(new Rect(row.xMax - 24f, row.y + 8f, 14f, 14f), IcAudio, CheatState.Accent, 12f);
+            }
+            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
+            {
+                ClearFocus();
+                Event.current.Use();
+                return true;
+            }
+            return false;
+        }
+
+        private static string ShortFileName(string name, int max)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length <= max)
+            {
+                return name;
+            }
+            string ext = Path.GetExtension(name);
+            int keep = max - ext.Length - 3;
+            if (keep < 4)
+            {
+                return name.Substring(0, max - 3) + "...";
+            }
+            return name.Substring(0, keep) + "..." + ext;
+        }
+
+        private static void SmallRaw(string text)
+        {
+            Paragraph(text, false);
+        }
+
+        private static string TrimLabel(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length <= max)
+            {
+                return text;
+            }
+            return text.Substring(0, max - 3) + "...";
+        }
+
         private static void DrawEventsTab()
         {
-            Stat("Активно", CheatEvents.ActiveCount().ToString());
+            GUILayout.Space(4f);
+            Stat("Активно", Num(CheatEvents.ActiveCount()));
             Toggle("Блокировка", ref CheatState.BlockRandomEvents, null, delegate(bool v) { CheatEvents.SetBlockRandomEvents(v); });
             Toggle("Доступные", ref CheatState.EventsOnlyAvailable);
             Row3("Случайное", "Следующее", "Стоп все", false, false, true,
@@ -1039,73 +1645,78 @@ namespace OpenCodeCheats
 
         private static void DrawFloorsTab()
         {
+            GUILayout.Space(4f);
             int current = CheatFloors.CurrentFloor();
             string currentText = current <= 0 ? "-" : "F" + current;
             Stat("Текущий", currentText);
             Small("Переход работает через лифт: игрок окажется в кабине нужного этажа.");
+            GUILayout.Space(8f);
             for (int floor = 1; floor <= CheatFloors.FloorCount; floor++)
             {
                 int f = floor;
                 bool here = floor == current;
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("F" + floor,
-                    bodyStyle, GUILayout.Width(cw - 132f), GUILayout.Height(28f));
-                if (Btn(here ? "Вы здесь" : "Перейти", 120f, 28f, false, here))
+                Rect row = GUILayoutUtility.GetRect(cw, 54f, GUILayout.Width(cw), GUILayout.Height(54f));
+                float left = row.x + Inset;
+                float right = row.xMax - Inset;
+                Rect card = new Rect(left, row.y, right - left, 48f);
+                bool hover = card.Contains(Event.current.mousePosition);
+                RoundRect(card, 10f, here
+                    ? Tint(CheatState.Accent, 0.12f)
+                    : (hover ? new Color(1f, 1f, 1f, 0.065f) : Raised));
+                RoundRectOutline(card, 10f, here
+                    ? Tint(CheatState.Accent, 0.42f)
+                    : (hover ? Line : LineSoft), 1f);
+
+                Rect tile = new Rect(card.x + 10f, card.y + 9f, 30f, 30f);
+                RoundRect(tile, 8f, here ? Tint(CheatState.Accent, 0.18f) : Sunken);
+                RoundRectOutline(tile, 8f, here ? Tint(CheatState.Accent, 0.38f) : LineSoft, 1f);
+                Icon(new Rect(tile.x + 7f, tile.y + 7f, 16f, 16f), IcLevel, here ? CheatState.Accent : Muted, 14f);
+                GUI.Label(new Rect(tile.xMax + 12f, card.y, 140f, card.height),
+                    "F" + floor, titleStyle);
+
+                float btnW = 112f;
+                Rect btn = new Rect(card.xMax - 10f - btnW, card.y + 9f, btnW, BtnH);
+                if (here)
                 {
-                    if (!here)
-                    {
-                        CheatFloors.GoToFloor(f);
-                    }
+                    RoundRect(btn, 8f, Tint(CheatState.Accent, 0.14f));
+                    RoundRectOutline(btn, 8f, Tint(CheatState.Accent, 0.34f), 1f);
+                    GUI.Label(btn, CheatLoc.T("Вы здесь"), buttonAccentStyle);
                 }
-                GUILayout.EndHorizontal();
+                else if (ButtonRect(btn, "Перейти", false, false))
+                {
+                    CheatFloors.GoToFloor(f);
+                }
             }
-
-
         }
 
         private static void DrawSettingsTab()
         {
+            GUILayout.Space(4f);
             Section("ЯЗЫК");
             int pickedLanguage = -1;
             string autoLabel = CheatLoc.T("Авто (системный)");
-            string autoText = (CheatState.Language == CheatLoc.AutoIndex ? "• " : "") +
-                autoLabel + ": " + CheatLoc.PickerName(CheatLoc.SystemLanguageIndex);
-            if (BtnRaw(autoText, cw, 28f, false, CheatState.Language == CheatLoc.AutoIndex))
+            string autoText = autoLabel + ": " + CheatLoc.PickerName(CheatLoc.SystemLanguageIndex);
+            if (WideBtn(autoText, false, CheatState.Language == CheatLoc.AutoIndex))
             {
                 pickedLanguage = CheatLoc.AutoIndex;
             }
             Small("Авто определяется по языку системы и меняется вместе с ним.");
             Small("Язык меняется только в интерфейсе FunCheat. Тексты игры, постеры и озвучка не затрагиваются.");
 
-            GUILayout.Space(6f);
-            float langW = (cw - 8f) / 2f;
-            int column = 0;
-            for (int i = 1; i < CheatLoc.Languages.Length; i++)
+            GUILayout.Space(4f);
+            float langW = Mathf.Floor((cw - Inset * 2f - 8f) / 2f);
+            for (int rowStart = 1; rowStart < CheatLoc.Languages.Length; rowStart += 2)
             {
-                int index = i;
-                if (column == 0)
+                Rect rr = GUILayoutUtility.GetRect(cw, BtnH + 6f, GUILayout.Width(cw), GUILayout.Height(BtnH + 6f));
+                for (int c = 0; c < 2; c++)
                 {
-                    GUILayout.BeginHorizontal();
-                }
-                string label = (CheatState.Language == index ? "• " : "") +
-                    CheatLoc.PickerName(index);
-                if (BtnRaw(label, langW, 28f, false, CheatState.Language == index))
-                {
-                    pickedLanguage = index;
-                }
-                column++;
-                if (column == 2 || index == CheatLoc.Languages.Length - 1)
-                {
-                    if (column == 1)
+                    int idx = rowStart + c;
+                    if (idx >= CheatLoc.Languages.Length) break;
+                    Rect br = new Rect(rr.x + Inset + c * (langW + 8f), rr.y, langW, BtnH);
+                    if (ButtonRectRaw(br, CheatLoc.PickerName(idx), false, CheatState.Language == idx))
                     {
-                        GUILayout.Space(langW + 8f);
+                        pickedLanguage = idx;
                     }
-                    GUILayout.EndHorizontal();
-                    column = 0;
-                }
-                else
-                {
-                    GUILayout.Space(8f);
                 }
             }
             if (pickedLanguage >= 0)
@@ -1115,17 +1726,30 @@ namespace OpenCodeCheats
             Stat("Текущий язык", CheatLoc.Current.Native);
 
             Section("ОФОРМЛЕНИЕ");
-            Rect swatches = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            GUI.Label(new Rect(swatches.x, swatches.y + 5f, 88f, 18f), CheatLoc.T("Акцент"), bodyStyle);
-            for (int i = 0; i < CheatState.Accents.Length; i++)
+            Rect swatches = GUILayoutUtility.GetRect(cw, 42f, GUILayout.Width(cw), GUILayout.Height(42f));
+            float swLeft = swatches.x + Inset;
+            float swRight = swatches.xMax - Inset;
+            GUI.Label(new Rect(swLeft, swatches.y, 120f, swatches.height), CheatLoc.T("Акцент"), bodyStyle);
+            int accentCount = CheatState.Accents.Length;
+            float slot = 28f;
+            for (int i = 0; i < accentCount; i++)
             {
-                Rect sw = new Rect(swatches.x + 96f + i * 34f, swatches.y + 5f, 24f, 18f);
-                Fill(sw, CheatState.Accents[i]);
-                if (CheatState.AccentIndex == i)
+                Rect hit = new Rect(swRight - (accentCount - i) * slot, swatches.y + 5f, slot, 32f);
+                Vector2 center = new Vector2(hit.x + slot * 0.5f, hit.y + hit.height * 0.5f);
+                bool selected = CheatState.AccentIndex == i;
+                bool hover = hit.Contains(Event.current.mousePosition);
+                if (selected)
                 {
-                    Frame(new Rect(sw.x - 2f, sw.y - 2f, sw.width + 4f, sw.height + 4f), Ink, 1f);
+                    Circle(new Rect(center.x - 12f, center.y - 12f, 24f, 24f), CheatState.Accents[i]);
+                    Circle(new Rect(center.x - 9f, center.y - 9f, 18f, 18f), Surface);
+                    Circle(new Rect(center.x - 7f, center.y - 7f, 14f, 14f), CheatState.Accents[i]);
                 }
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && sw.Contains(Event.current.mousePosition))
+                else
+                {
+                    if (hover) Circle(new Rect(center.x - 10f, center.y - 10f, 20f, 20f), new Color(1f, 1f, 1f, 0.12f));
+                    Circle(new Rect(center.x - 7f, center.y - 7f, 14f, 14f), CheatState.Accents[i]);
+                }
+                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
                 {
                     ClearFocus();
                     CheatState.AccentIndex = i;
@@ -1136,7 +1760,7 @@ namespace OpenCodeCheats
             Toggle("Индикатор", ref CheatState.ShowWatermark);
 
             Section("ВРЕМЯ");
-            Stat("Масштаб", CheatState.TimeScale.ToString("0.00", CultureInfo.InvariantCulture) + "×");
+            Stat("Масштаб", Num(CheatState.TimeScale, "0.00") + "×");
             if (WideBtn("Скорость ×1", false, false))
             {
                 CheatActions.ResetTimeScale();
@@ -1144,17 +1768,22 @@ namespace OpenCodeCheats
             Small("Масштаб времени меняется во вкладке «Игра».");
 
             Section("ПРЕСЕТЫ");
-            for (int slot = 1; slot <= 3; slot++)
+            for (int slotIdx = 1; slotIdx <= 3; slotIdx++)
             {
-                int s = slot;
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(CheatLoc.T("Слот ") + s, bodyStyle, GUILayout.Width(58f), GUILayout.Height(28f));
-                float bw = (cw - 66f) / 2f;
-                if (Btn("Сохранить", bw, 28f, false, false)) CheatActions.SavePreset(s);
-                GUILayout.Space(8f);
-                if (Btn("Загрузить", bw, 28f, false, false)) CheatActions.LoadPreset(s);
-                GUILayout.EndHorizontal();
+                int s = slotIdx;
+                Rect r = GUILayoutUtility.GetRect(cw, BtnH + 8f, GUILayout.Width(cw), GUILayout.Height(BtnH + 8f));
+                float left = r.x + Inset;
+                float right = r.xMax - Inset;
+                float bw = 116f;
+                Rect b2 = new Rect(right - bw, r.y, bw, BtnH);
+                Rect b1 = new Rect(b2.x - 8f - bw, r.y, bw, BtnH);
+                float labelW = b1.x - 10f - left;
+                GUI.Label(new Rect(left, r.y, labelW, BtnH),
+                    Fit(CheatLoc.T("Слот ") + s, bodyStyle, labelW), bodyStyle);
+                if (ButtonRect(b1, "Сохранить", false, false)) CheatActions.SavePreset(s);
+                if (ButtonRect(b2, "Загрузить", false, false)) CheatActions.LoadPreset(s);
             }
+            GUILayout.Space(3f);
             Row2("Копировать", "Вставить", false, false,
                 delegate { CheatActions.CopySettings(); },
                 delegate { CheatActions.PasteSettings(); });
@@ -1162,13 +1791,14 @@ namespace OpenCodeCheats
             Section("ПЛАГИН");
             Stat("Версия", CheatState.Version);
             Stat("Игра", "BBP " + Compat.GameVersion);
-            Stat("FPS", CheatState.Fps.ToString("0"));
-            Row2("Центр окна", "Выключить всё", false, true,
-                delegate { CheatActions.ResetWindowPosition(); },
-                delegate { CheatActions.DisableAllCheats(); });
+            Stat("FPS", Num(CheatState.Fps, "0"));
+            if (WideBtn("Выключить всё", true, false))
+            {
+                CheatActions.DisableAllCheats();
+            }
 
             Section("СПРАВКА И ФУНКЦИИ");
-            Small("Управление: F3 открывает и закрывает меню, клавиши 1-8 переключают вкладки, окно перетаскивается за шапку.");
+            Small("Управление: F3 открывает и закрывает меню, клавиши 1-8 переключают вкладки, колесо мыши и полоса прокрутки листают содержимое.");
             Small("Игрок: бессмертие от Балди, бесконечная выносливость и её лимит, скорость ходьбы и бега, восстановление выносливости и сброс скоростей.");
             Small("Движение: noclip и скрытый полёт с настройкой скорости, прыжок в любом месте, высота прыжка, рост игрока, дальность взаимодействия, обзор мышью, заморозка игрока.");
             Small("Телепорт: к курсору, вперёд на 12 метров, к Baldi, к лифту, в случайную комнату, по координатам X, Y и Z, быстрые точки с сохранением и возвратом, копирование и вставка позиции.");
@@ -1203,13 +1833,21 @@ namespace OpenCodeCheats
         {
             int icon = SectionIcon(title);
             title = CheatLoc.T(title);
+            GUILayout.Space(18f);
+            Rect r = GUILayoutUtility.GetRect(cw, 22f, GUILayout.Width(cw), GUILayout.Height(22f));
+            float left = r.x + Inset;
+            Icon(new Rect(left, r.y + 3f, 16f, 16f), icon, CheatState.Accent, 14f);
+            float tx = left + 23f;
+            float tw = sectionStyle.CalcSize(new GUIContent(title)).x;
+            float titleW = Mathf.Max(20f, Mathf.Min(tw + 4f, r.width - Inset * 2f - 23f));
+            GUI.Label(new Rect(tx, r.y, titleW, 22f), title, sectionStyle);
+            float ruleX = tx + Mathf.Min(tw, titleW) + 12f;
+            float ruleRight = r.xMax - Inset;
+            if (ruleX < ruleRight - 16f)
+            {
+                Fill(new Rect(ruleX, r.y + 11f, ruleRight - ruleX, 1f), LineSoft);
+            }
             GUILayout.Space(6f);
-            Rect r = GUILayoutUtility.GetRect(1f, 22f, GUILayout.ExpandWidth(true));
-            Fill(new Rect(r.x, r.y + 2f, 3f, 18f), CheatState.Accent);
-            Icon(new Rect(r.x + 11f, r.y + 3f, 14f, 14f), icon, CheatState.Accent);
-            GUI.Label(new Rect(r.x + 32f, r.y + 2f, r.width - 34f, 18f), title, sectionStyle);
-            Fill(new Rect(r.x, r.yMax - 2f, r.width, 1f), LineSoft);
-            GUILayout.Space(1f);
         }
 
         private static bool Toggle(string label, ref bool value)
@@ -1221,20 +1859,42 @@ namespace OpenCodeCheats
         {
             label = CheatLoc.T(label);
             if (!string.IsNullOrEmpty(unused)) unused = CheatLoc.T(unused);
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
+            Rect r = GUILayoutUtility.GetRect(cw, 38f, GUILayout.Width(cw), GUILayout.Height(38f));
             bool hover = r.Contains(Event.current.mousePosition);
-            if (hover) Fill(r, Hover);
-            Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
-            GUI.Label(new Rect(r.x + 4f, r.y, r.width - 56f, r.height), label, hover ? toggleHoverStyle : smallStyle);
+            if (hover) RoundRect(new Rect(r.x, r.y + 1f, r.width, r.height - 3f), 8f, Hover);
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            float labelW = right - left - 52f;
+            GUI.Label(new Rect(left, r.y, labelW, r.height),
+                Fit(label, hover ? toggleHoverStyle : bodyStyle, labelW),
+                hover ? toggleHoverStyle : bodyStyle);
+            Fill(new Rect(left, r.yMax - 1f, right - left, 1f), LineSoft);
 
             if (hover && !string.IsNullOrEmpty(unused))
             {
                 HoverTip = unused;
             }
-            Rect sw = new Rect(r.xMax - 44f, r.y + 8f, 26f, 13f);
-            Fill(sw, Surface);
-            Frame(sw, value || hover ? CheatState.Accent : Line, 1f);
-            Fill(new Rect(value ? sw.xMax - 11f : sw.x + 3f, sw.y + 3f, 8f, 7f), value ? CheatState.Accent : Muted);
+
+            int key = label.GetHashCode();
+            float anim;
+            if (!toggleAnims.TryGetValue(key, out anim)) anim = value ? 1f : 0f;
+            float target = value ? 1f : 0f;
+            if (Event.current.type == EventType.Repaint)
+            {
+                float k = 1f - Mathf.Exp(-22f * Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.05f));
+                anim = Mathf.Lerp(anim, target, k);
+                if (Mathf.Abs(anim - target) < 0.002f) anim = target;
+            }
+            toggleAnims[key] = anim;
+
+            Rect pill = new Rect(right - 38f, r.y + 9f, 38f, 20f);
+            Color track = Color.Lerp(new Color(1f, 1f, 1f, 0.085f), CheatState.Accent, anim);
+            RoundRect(pill, 10f, track);
+            Color edge = Color.Lerp(hover ? new Color(1f, 1f, 1f, 0.22f) : Line, Tint(CheatState.Accent, 0.55f), anim);
+            RoundRectOutline(pill, 10f, edge, 1f);
+            float knobX = pill.x + 3f + anim * (pill.width - 20f);
+            Color knobColor = Color.Lerp(new Color(0.72f, 0.76f, 0.82f, 1f), new Color(0.04f, 0.05f, 0.06f, 1f), anim);
+            Circle(new Rect(knobX, pill.y + 3f, 14f, 14f), knobColor);
 
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
             {
@@ -1251,26 +1911,43 @@ namespace OpenCodeCheats
         private static void Slider(string label, ref float value, float min, float max, string format)
         {
             label = CheatLoc.T(label);
-            Rect r = GUILayoutUtility.GetRect(1f, 40f, GUILayout.ExpandWidth(true));
-            GUI.Label(new Rect(r.x + 4f, r.y, r.width - 100f, 20f), label, smallStyle);
-            string shown = CheatLoc.IsEnglish
-                ? value.ToString(format, CultureInfo.InvariantCulture)
-                : value.ToString(format);
-            GUI.Label(new Rect(r.xMax - 92f, r.y, 88f, 20f), shown, valueStyle);
-            Fill(new Rect(r.x + 4f, r.yMax - 1f, r.width - 8f, 1f), LineSoft);
+            Rect r = GUILayoutUtility.GetRect(cw, 56f, GUILayout.Width(cw), GUILayout.Height(56f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
 
-            Rect track = new Rect(r.x + 4f, r.y + 27f, r.width - 8f, 2f);
-            Fill(track, Line);
-            float t = Mathf.Clamp01((value - min) / (max - min));
-            if (t > 0f) Fill(new Rect(track.x, track.y, track.width * t, track.height), CheatState.Accent);
-            float thumbX = Mathf.Clamp(track.x + track.width * t - 5f, track.x, track.xMax - 10f);
-            Rect thumb = new Rect(thumbX, track.y - 4f, 10f, 10f);
-            Fill(thumb, new Color(1f, 1f, 1f, 0.92f));
-            Frame(thumb, CheatState.Accent, 1f);
+            const float badgeW = 66f;
+            Rect badge = new Rect(right - badgeW, r.y + 5f, badgeW, 24f);
+            float labelW = badge.x - 8f - left;
+            GUI.Label(new Rect(left, r.y + 6f, labelW, 22f),
+                Fit(label, bodyStyle, labelW), bodyStyle);
+            RoundRect(badge, 6f, Sunken);
+            RoundRectOutline(badge, 6f, LineSoft, 1f);
+            GUI.Label(new Rect(badge.x + 4f, badge.y, badge.width - 12f, badge.height),
+                Num(value, format), valueStyle);
 
-            Rect hit = new Rect(r.x, r.y + 17f, r.width, 23f);
+            Rect track = new Rect(left, r.y + 40f, right - left, 5f);
+            float t = max > min ? Mathf.Clamp01((value - min) / (max - min)) : 0f;
+            RoundRect(track, 2.5f, new Color(1f, 1f, 1f, 0.075f));
+            if (t > 0.001f)
+            {
+                RoundRect(new Rect(track.x, track.y, Mathf.Max(5f, track.width * t), track.height), 2.5f,
+                    Tint(CheatState.Accent, 0.90f));
+            }
+
+            Rect hit = new Rect(left - 6f, r.y + 26f, right - left + 12f, 28f);
             int id = GUIUtility.GetControlID(label.GetHashCode(), FocusType.Passive);
             Event e = Event.current;
+            bool active = activeSliderId == id && GUIUtility.hotControl == id;
+            bool hover = hit.Contains(e.mousePosition);
+            float thumbX = Mathf.Clamp(track.x + track.width * t - 7f, track.x - 4f, track.xMax - 10f);
+            Rect thumb = new Rect(thumbX, track.y - 4.5f, 14f, 14f);
+            if (hover || active)
+            {
+                Circle(new Rect(thumb.x - 5f, thumb.y - 5f, 24f, 24f), Tint(CheatState.Accent, active ? 0.26f : 0.15f));
+            }
+            Circle(thumb, new Color(0.97f, 0.98f, 0.99f, 1f));
+            Circle(new Rect(thumb.x + 4f, thumb.y + 4f, 6f, 6f), CheatState.Accent);
+
             if (e.type == EventType.MouseDown && e.button == 0 && hit.Contains(e.mousePosition))
             {
                 ClearFocus();
@@ -1290,6 +1967,7 @@ namespace OpenCodeCheats
                 activeSliderId = 0;
                 e.Use();
             }
+            Fill(new Rect(left, r.yMax - 1f, right - left, 1f), LineSoft);
         }
 
         private static void Slider(string label, ref int value, float min, float max, string format)
@@ -1308,7 +1986,8 @@ namespace OpenCodeCheats
 
         private static bool WideBtn(string label, bool danger, bool primary)
         {
-            return Btn(label, cw, 28f, danger, primary);
+            Rect r = GUILayoutUtility.GetRect(cw, BtnH + 8f, GUILayout.Width(cw), GUILayout.Height(BtnH + 8f));
+            return ButtonRect(new Rect(r.x + Inset, r.y, r.width - Inset * 2f, BtnH), label, danger, primary);
         }
 
         private static bool Btn(string label, float width, float height, bool danger, bool primary)
@@ -1323,13 +2002,15 @@ namespace OpenCodeCheats
             return ButtonRectRaw(r, label, danger, primary);
         }
 
-        private static bool Row2(string a, string b, bool dangerA, bool primaryB, Action actA, Action actB)
+        private static bool Row2(string a, string b, bool dangerA, bool primaryB, Action actA, Action actB, bool dangerB = false)
         {
             GUILayout.BeginHorizontal();
-            bool hitA = Btn(a, wideA, 28f, dangerA, false);
+            GUILayout.Space(Inset);
+            bool hitA = Btn(a, wideA, BtnH, dangerA, false);
             GUILayout.Space(8f);
-            bool hitB = Btn(b, wideB, 28f, false, primaryB);
+            bool hitB = Btn(b, wideB, BtnH, dangerB, primaryB && !dangerB);
             GUILayout.EndHorizontal();
+            GUILayout.Space(3f);
             if (hitA && actA != null) actA();
             if (hitB && actB != null) actB();
             return hitA || hitB;
@@ -1338,12 +2019,14 @@ namespace OpenCodeCheats
         private static bool Row3(string a, string b, string c, bool dangerA, bool dangerB, bool dangerC, Action actA, Action actB, Action actC)
         {
             GUILayout.BeginHorizontal();
-            bool hA = Btn(a, thirdA, 28f, dangerA, false);
+            GUILayout.Space(Inset);
+            bool hA = Btn(a, thirdA, BtnH, dangerA, false);
             GUILayout.Space(8f);
-            bool hB = Btn(b, thirdB, 28f, dangerB, false);
+            bool hB = Btn(b, thirdB, BtnH, dangerB, false);
             GUILayout.Space(8f);
-            bool hC = Btn(c, thirdC, 28f, dangerC, false);
+            bool hC = Btn(c, thirdC, BtnH, dangerC, false);
             GUILayout.EndHorizontal();
+            GUILayout.Space(3f);
             if (hA && actA != null) actA();
             if (hB && actB != null) actB();
             if (hC && actC != null) actC();
@@ -1358,21 +2041,29 @@ namespace OpenCodeCheats
         private static bool ButtonRectRaw(Rect r, string label, bool danger, bool primary)
         {
             bool hover = r.Contains(Event.current.mousePosition);
-            Color fill = new Color(1f, 1f, 1f, hover ? 0.12f : 0.05f);
-            Color edge = new Color(1f, 1f, 1f, hover ? 0.30f : 0.16f);
-            if (primary)
-            {
-                fill = new Color(CheatState.Accent.r, CheatState.Accent.g, CheatState.Accent.b, 0.50f);
-                edge = CheatState.Accent;
-            }
+            bool pressed = hover && Event.current.type == EventType.MouseDown && Event.current.button == 0;
+            Color fill;
+            Color edge;
             if (danger)
             {
-                fill = new Color(Danger.r, Danger.g, Danger.b, 0.45f);
-                edge = Danger;
+                fill = Tint(Danger, pressed ? 0.36f : hover ? 0.24f : 0.12f);
+                edge = Tint(Danger, hover ? 0.72f : 0.42f);
             }
-            Fill(r, fill);
-            Frame(r, edge, 1f);
-            GUI.Label(r, label, danger ? buttonDangerStyle : (primary ? buttonAccentStyle : buttonStyle));
+            else if (primary)
+            {
+                fill = Tint(CheatState.Accent, pressed ? 0.34f : hover ? 0.25f : 0.15f);
+                edge = Tint(CheatState.Accent, hover ? 0.80f : 0.48f);
+            }
+            else
+            {
+                fill = Tint(Sky, pressed ? 0.34f : hover ? 0.22f : 0.085f);
+                edge = Tint(Sky, hover ? 0.88f : 0.42f);
+            }
+            RoundRect(r, 8f, fill);
+            RoundRectOutline(r, 8f, edge, 1f);
+            GUIStyle style = danger ? buttonDangerStyle : (primary ? buttonAccentStyle : buttonStyle);
+            GUI.Label(new Rect(r.x + 4f, r.y, r.width - 8f, r.height),
+                Fit(label, style, r.width - 8f), style);
 
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
             {
@@ -1383,66 +2074,77 @@ namespace OpenCodeCheats
             return false;
         }
 
-        private static void LabelField(string label, int hint, ref string value)
-        {
-            GUILayout.Label(CheatLoc.T(label), smallStyle, GUILayout.Width(14f), GUILayout.Height(28f));
-            Rect r = GUILayoutUtility.GetRect(64f, 28f, GUILayout.Width(64f), GUILayout.Height(28f));
-            int id = GUIUtility.GetControlID(hint, FocusType.Keyboard);
-            bool focused = GUIUtility.keyboardControl == id;
-            Rect box = new Rect(r.x, r.y + 1f, r.width, r.height - 3f);
-            Fill(box, new Color(1f, 1f, 1f, 0.06f));
-            Frame(box, focused ? CheatState.Accent : new Color(1f, 1f, 1f, 0.18f), 1f);
-            value = GUI.TextField(new Rect(box.x + 6f, box.y + 1f, box.width - 12f, box.height - 2f),
-                value ?? "", id, searchStyle);
-            GUILayout.Space(6f);
-        }
-
         private static string WideField(string value, int hint)
         {
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            int id = GUIUtility.GetControlID(hint, FocusType.Keyboard);
-            bool focused = GUIUtility.keyboardControl == id;
-            Rect box = new Rect(r.x, r.y + 1f, r.width, r.height - 3f);
-            Fill(box, new Color(1f, 1f, 1f, 0.06f));
-            Frame(box, focused ? CheatState.Accent : new Color(1f, 1f, 1f, 0.18f), 1f);
-            string next = GUI.TextField(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f),
-                value ?? "", id, searchStyle);
-            GUILayout.Space(2f);
+            Rect r = GUILayoutUtility.GetRect(cw, 40f, GUILayout.Width(cw), GUILayout.Height(40f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            Rect box = new Rect(left, r.y + 3f, right - left, 32f);
+            string controlName = "oc_field_" + hint;
+            bool focused = GUI.GetNameOfFocusedControl() == controlName;
+            RoundRect(box, 8f, Sunken);
+            RoundRectOutline(box, 8f, focused ? Tint(CheatState.Accent, 0.75f) : LineSoft, 1f);
+            Icon(new Rect(box.x + 9f, box.y + 8f, 16f, 16f), IcFolder, Faint, 13f);
+            GUI.SetNextControlName(controlName);
+            // Четвёртый аргумент у GUI.TextField - maxLength, а не control id:
+            // длинный путь к треку должен помещаться целиком.
+            string next = GUI.TextField(new Rect(box.x + 32f, box.y + 1f, box.width - 42f, box.height - 2f),
+                value ?? "", 2048, searchStyle);
             return next;
         }
 
         private static void Search(string placeholder, string value, int hint, Action<string> changed)
         {
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            int id = GUIUtility.GetControlID(hint, FocusType.Keyboard);
-            bool focused = GUIUtility.keyboardControl == id;
-            Rect box = new Rect(r.x, r.y + 1f, r.width, r.height - 3f);
-            Fill(box, new Color(1f, 1f, 1f, 0.06f));
-            Frame(box, focused ? CheatState.Accent : new Color(1f, 1f, 1f, 0.18f), 1f);
+            Rect r = GUILayoutUtility.GetRect(cw, 40f, GUILayout.Width(cw), GUILayout.Height(40f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            Rect box = new Rect(left, r.y + 3f, right - left, 32f);
+            string controlName = "oc_field_" + hint;
+            bool focused = GUI.GetNameOfFocusedControl() == controlName;
+            RoundRect(box, 8f, Sunken);
+            RoundRectOutline(box, 8f, focused ? Tint(CheatState.Accent, 0.75f) : LineSoft, 1f);
+            Icon(new Rect(box.x + 9f, box.y + 8f, 16f, 16f), IcSearch, focused ? CheatState.Accent : Faint, 13f);
             if (string.IsNullOrEmpty(value))
             {
-                GUI.Label(new Rect(box.x + 9f, box.y, box.width - 18f, box.height),
-                    "> " + CheatLoc.T(placeholder), smallStyle);
+                GUI.Label(new Rect(box.x + 32f, box.y, box.width - 42f, box.height),
+                    Fit(CheatLoc.T(placeholder), placeholderStyle, box.width - 42f), placeholderStyle);
             }
-            string next = GUI.TextField(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f),
-                value ?? "", id, searchStyle);
+            GUI.SetNextControlName(controlName);
+            string next = GUI.TextField(new Rect(box.x + 32f, box.y + 1f, box.width - 42f, box.height - 2f),
+                value ?? "", 512, searchStyle);
             if (next != value && changed != null) changed(next);
-            GUILayout.Space(2f);
         }
 
         private static void Stat(string label, string value)
         {
             label = CheatLoc.T(label);
             value = CheatLoc.T(value);
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
-            GUI.Label(new Rect(r.x + 4f, r.y, r.width * 0.42f, r.height), label, smallStyle);
-            GUI.Label(new Rect(r.x + r.width * 0.42f, r.y, r.width * 0.58f - 4f, r.height), value, valueStyle);
+            Rect r = GUILayoutUtility.GetRect(cw, 32f, GUILayout.Width(cw), GUILayout.Height(32f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            float total = right - left;
+            float labelW = Mathf.Floor(total * 0.42f);
+            float valueW = total - labelW - 10f;
+            GUI.Label(new Rect(left, r.y, labelW, r.height),
+                Fit(label, statLabelStyle, labelW), statLabelStyle);
+            GUI.Label(new Rect(left + labelW + 10f, r.y, valueW, r.height),
+                Fit(value, statValueStyle, valueW), statValueStyle);
+            Fill(new Rect(left, r.yMax - 1f, total, 1f), LineSoft);
         }
 
         private static void Small(string text)
         {
-            GUILayout.Label(CheatLoc.T(text), smallWrapStyle);
+            Paragraph(CheatLoc.T(text), false);
+        }
+
+        private static void Paragraph(string text, bool translate)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            if (translate) text = CheatLoc.T(text);
+            float w = Mathf.Max(80f, cw - Inset * 2f);
+            float h = smallWrapStyle.CalcHeight(new GUIContent(text), w);
+            Rect r = GUILayoutUtility.GetRect(cw, h + 8f, GUILayout.Width(cw), GUILayout.Height(h + 8f));
+            GUI.Label(new Rect(r.x + Inset, r.y + 1f, w, h + 2f), text, smallWrapStyle);
         }
 
         // ---------------------------------------------------------------- rows
@@ -1450,12 +2152,17 @@ namespace OpenCodeCheats
         private static void ItemCard(Rect r, ItemObject item)
         {
             bool hover = r.Contains(Event.current.mousePosition);
-            if (hover) Fill(r, Hover);
-            Frame(r, item == SelectedSpawnItem ? CheatState.Accent : LineSoft, 1f);
+            bool selected = item == SelectedSpawnItem;
+            RoundRect(r, 9f, selected
+                ? Tint(Sky, 0.16f)
+                : (hover ? Tint(Sky, 0.10f) : Raised));
+            RoundRectOutline(r, 9f, selected
+                ? Tint(Sky, 0.90f)
+                : (hover ? Tint(Sky, 0.60f) : LineSoft), selected ? 2f : 1f);
 
-            Rect icon = new Rect(r.x + 6f, r.y + 9f, 28f, 28f);
-            Fill(icon, Surface);
-            Frame(icon, LineSoft, 1f);
+            Rect icon = new Rect(r.x + 7f, r.y + 11f, 26f, 26f);
+            RoundRect(icon, 7f, Sunken);
+            RoundRectOutline(icon, 7f, selected ? Tint(CheatState.Accent, 0.36f) : LineSoft, 1f);
             Sprite sprite = item == null ? null : item.itemSpriteSmall;
             if (sprite != null && sprite.texture != null)
             {
@@ -1469,11 +2176,28 @@ namespace OpenCodeCheats
             }
             else
             {
-                GUI.Label(icon, "?", buttonStyle);
+                GUI.Label(icon, "?", smallCenterStyle);
             }
 
             string name = CheatActions.ItemName(item);
-            GUI.Label(new Rect(r.x + 46f, r.y, r.width - 52f, r.height), Fit(name, smallStyle, r.width - 52f), smallStyle);
+            string type = ItemTypeLabel(item);
+            // A type caption identical to the name (WD-40, Boots, Badge...) is
+            // noise, so skip it and center the name on the single row.
+            bool showType = !string.IsNullOrEmpty(type) &&
+                !string.Equals(type, name, StringComparison.OrdinalIgnoreCase);
+            float textX = r.x + 38f;
+            float textW = r.xMax - 6f - textX;
+            string shownName = Fit(name, itemNameStyle, textW);
+            GUI.Label(new Rect(textX, r.y + (showType ? 5f : (r.height - 17f) * 0.5f), textW, 17f), shownName, itemNameStyle);
+            if (showType)
+            {
+                GUI.Label(new Rect(textX, r.y + 23f, textW, 14f),
+                    Fit(type, itemTypeStyle, textW), itemTypeStyle);
+            }
+            if (hover && itemNameStyle.CalcSize(new GUIContent(name)).x > textW)
+            {
+                HoverTip = name;
+            }
 
             Event e = Event.current;
             if (e.type == EventType.MouseDown && hover)
@@ -1496,6 +2220,81 @@ namespace OpenCodeCheats
             }
         }
 
+        // Readable, localized type caption for an item card. Uses a small
+        // explicit table instead of the raw enum name, so lost items and
+        // CamelCase values never leak into the interface.
+        private static string ItemTypeLabel(ItemObject item)
+        {
+            return item == null ? "" : ItemTypeLabel(item.itemType);
+        }
+
+        private static string ItemTypeLabel(Items type)
+        {
+            string raw = type.ToString();
+            bool ru = CheatLoc.Current.Code == "ru";
+            if (raw.StartsWith("lostItem", StringComparison.Ordinal))
+            {
+                string n = raw.Substring(8);
+                return (ru ? "Потерянный предмет " : "Lost item ") + n;
+            }
+            switch (type)
+            {
+                case Items.Bsoda: return ru ? "БСода" : "BSODA";
+                case Items.ZestyBar: return ru ? "Энергетический батончик" : "Zesty bar";
+                case Items.DoorLock: return ru ? "Замок" : "Door lock";
+                case Items.AlarmClock: return ru ? "Будильник" : "Alarm clock";
+                case Items.DetentionKey: return ru ? "Ключ от кабинета" : "Detention key";
+                case Items.Quarter: return ru ? "Четвертак" : "Quarter";
+                case Items.Map: return ru ? "Карта" : "Map";
+                case Items.Wd40: return "WD-40";
+                case Items.Scissors: return ru ? "Ножницы" : "Scissors";
+                case Items.NanaPeel: return ru ? "Банановая кожура" : "Banana peel";
+                case Items.DietBsoda: return ru ? "Диетическая БСода" : "Diet BSODA";
+                case Items.Teleporter: return ru ? "Телепортёр" : "Teleporter";
+                case Items.ChalkEraser: return ru ? "Ластик" : "Chalk eraser";
+                case Items.PortalPoster: return ru ? "Портальный плакат" : "Portal poster";
+                case Items.PrincipalWhistle: return ru ? "Свисток директора" : "Principal's whistle";
+                case Items.Nametag: return ru ? "Бейджик" : "Nametag";
+                case Items.Tape: return ru ? "Скотч" : "Tape";
+                case Items.Boots: return ru ? "Ботинки" : "Boots";
+                case Items.GrapplingHook: return ru ? "Крюк-кошка" : "Grappling hook";
+                case Items.Apple: return ru ? "Яблоко" : "Apple";
+                case Items.Points: return ru ? "Очки YTP" : "YTP points";
+                case Items.BusPass: return ru ? "Проездной" : "Bus pass";
+                case Items.CircleKey: return ru ? "Круглый ключ" : "Circle key";
+                case Items.TriangleKey: return ru ? "Треугольный ключ" : "Triangle key";
+                case Items.SquareKey: return ru ? "Квадратный ключ" : "Square key";
+                case Items.PentagonKey: return ru ? "Пятиугольный ключ" : "Pentagon key";
+                case Items.HexagonKey: return ru ? "Шестиугольный ключ" : "Hexagon key";
+                case Items.WeirdKey: return ru ? "Странный ключ" : "Weird key";
+                case Items.InvisibilityElixir: return ru ? "Зелье невидимости" : "Invisibility elixir";
+                case Items.ReachExtender: return ru ? "Удлинитель руки" : "Reach extender";
+                case Items.StickerPack: return ru ? "Пачка наклеек" : "Sticker pack";
+                default: return HumanizeType(raw);
+            }
+        }
+
+        private static string HumanizeType(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(raw.Length + 4);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char c = raw[i];
+                if (i > 0)
+                {
+                    char p = raw[i - 1];
+                    bool prevLetter = char.IsLetter(p);
+                    bool prevDigit = char.IsDigit(p);
+                    if (char.IsUpper(c) && (char.IsLower(p) || prevDigit)) sb.Append(' ');
+                    else if (char.IsDigit(c) && prevLetter) sb.Append(' ');
+                    else if (char.IsLetter(c) && prevDigit) sb.Append(' ');
+                }
+                sb.Append(i == 0 ? char.ToUpperInvariant(c) : c);
+            }
+            return sb.ToString();
+        }
+
         private static string Fit(string text, GUIStyle style, float width)
         {
             if (string.IsNullOrEmpty(text)) return "";
@@ -1507,23 +2306,33 @@ namespace OpenCodeCheats
 
         private static void NpcRow(NPC npc)
         {
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
+            Rect r = GUILayoutUtility.GetRect(cw, 34f, GUILayout.Width(cw), GUILayout.Height(34f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            bool hover = r.Contains(Event.current.mousePosition);
+            if (hover) RoundRect(new Rect(r.x, r.y + 1f, r.width, r.height - 3f), 8f, Hover);
+            Fill(new Rect(left, r.yMax - 1f, right - left, 1f), LineSoft);
+
+            const float btnTotal = 190f;
+            float btnX = right - btnTotal;
+            Rect distRect = new Rect(btnX - 8f - 48f, r.y, 48f, r.height);
+            float nameW = Mathf.Max(40f, distRect.x - 8f - left);
+            GUI.Label(new Rect(left, r.y, nameW, r.height),
+                Fit(CheatActions.NpcName(npc), bodyStyle, nameW), bodyStyle);
+
             PlayerManager pm = CheatState.Player;
-            float nameW = Mathf.Max(40f, r.width - 256f);
-            float dist = pm == null ? 0f : Vector3.Distance(pm.transform.position, npc.transform.position);
-            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(CheatActions.NpcName(npc), bodyStyle, nameW), bodyStyle);
-            if (r.width >= 400f)
+            if (r.width >= 420f)
             {
-                GUI.Label(new Rect(r.xMax - 252f, r.y, 40f, r.height), dist.ToString("0") + CheatLoc.T(" м"), smallRightStyle);
+                float dist = pm == null ? 0f : Vector3.Distance(pm.transform.position, npc.transform.position);
+                GUI.Label(distRect, Num(dist, "0") + CheatLoc.T(" м"), smallRightStyle);
             }
 
-            float x = r.xMax - 208f;
-            if (Mini(r, ref x, "TP", 34f) && pm != null) pm.Teleport(npc.transform.position + npc.transform.forward * 2f);
-            if (Mini(r, ref x, "К", 30f)) CheatActions.TeleportNpcToPlayer(npc);
-            if (Mini(r, ref x, "З", 30f)) CheatActions.ToggleNpcFreeze(npc);
-            if (Mini(r, ref x, "С", 30f)) CheatActions.ToggleNpcBlind(npc);
-            if (Mini(r, ref x, "В", 30f)) CheatActions.ToggleNpcVisible(npc);
+            float x = btnX;
+            if (Mini(r, ref x, "TP", 32f) && pm != null) pm.Teleport(npc.transform.position + npc.transform.forward * 2f);
+            if (Mini(r, ref x, "К", 28f)) CheatActions.TeleportNpcToPlayer(npc);
+            if (Mini(r, ref x, "З", 28f)) CheatActions.ToggleNpcFreeze(npc);
+            if (Mini(r, ref x, "С", 28f)) CheatActions.ToggleNpcBlind(npc);
+            if (Mini(r, ref x, "В", 28f)) CheatActions.ToggleNpcVisible(npc);
             if (Mini(r, ref x, "×", 26f, true))
             {
                 npc.gameObject.SetActive(false);
@@ -1533,7 +2342,7 @@ namespace OpenCodeCheats
 
         private static bool Mini(Rect row, ref float x, string label, float width, bool danger)
         {
-            Rect r = new Rect(x, row.y + 3f, width, 22f);
+            Rect r = new Rect(x, row.y + 5f, width, 24f);
             x += width + 4f;
             return ButtonRect(r, label, danger, false);
         }
@@ -1545,26 +2354,61 @@ namespace OpenCodeCheats
 
         private static void EventRow(CheatEvents.EventInfo info)
         {
-            Rect r = GUILayoutUtility.GetRect(1f, 28f, GUILayout.ExpandWidth(true));
-            Fill(new Rect(r.x, r.yMax - 1f, r.width, 1f), LineSoft);
-            float nameW = Mathf.Max(40f, r.width - 210f);
+            Rect r = GUILayoutUtility.GetRect(cw, 36f, GUILayout.Width(cw), GUILayout.Height(36f));
+            float left = r.x + Inset;
+            float right = r.xMax - Inset;
+            bool hover = r.Contains(Event.current.mousePosition);
+            if (hover) RoundRect(new Rect(r.x, r.y + 1f, r.width, r.height - 3f), 8f, Hover);
+            Fill(new Rect(left, r.yMax - 1f, right - left, 1f), LineSoft);
+
+            const float delW = 26f;
+            const float goW = 56f;
+            const float chipW = 98f;
+            Rect del = new Rect(right - delW, r.y + 6f, delW, 24f);
+            Rect go = new Rect(del.x - 6f - goW, r.y + 6f, goW, 24f);
+            Rect chip = new Rect(go.x - 8f - chipW, r.y + 6f, chipW, 24f);
+            float nameW = Mathf.Max(40f, chip.x - 8f - left);
             string displayName = CheatLoc.T(CheatEvents.EventName(info.Type));
-            GUI.Label(new Rect(r.x + 4f, r.y, nameW, r.height), Fit(displayName, bodyStyle, nameW), bodyStyle);
+            GUI.Label(new Rect(left, r.y, nameW, r.height),
+                Fit(displayName, bodyStyle, nameW), bodyStyle);
 
             string status;
-            if (info.Active) { status = "АКТИВНО"; statusStyle.normal.textColor = Success; }
-            else if (info.Scheduled >= 0f) { status = "ЧЕРЕЗ " + info.Scheduled.ToString("0"); statusStyle.normal.textColor = Warning; }
-            else if (!info.Available) { status = "НЕТ"; statusStyle.normal.textColor = Muted; }
-            else { status = "ГОТОВО"; statusStyle.normal.textColor = CheatState.Accent; }
-            status = CheatLoc.T(status);
-            GUI.Label(new Rect(r.xMax - 204f, r.y, 100f, r.height), status, statusStyle);
+            Color statusColor;
+            if (info.Active)
+            {
+                status = CheatLoc.T("АКТИВНО");
+                statusColor = Success;
+            }
+            else if (info.Scheduled >= 0f)
+            {
+                status = CheatLoc.T("ЧЕРЕЗ ") + Num(info.Scheduled, "0");
+                statusColor = Warning;
+            }
+            else if (!info.Available)
+            {
+                status = CheatLoc.T("НЕТ");
+                statusColor = Muted;
+            }
+            else
+            {
+                status = CheatLoc.T("ГОТОВО");
+                statusColor = CheatState.Accent;
+            }
+            RoundRect(chip, 7f, Tint(statusColor, 0.11f));
+            RoundRectOutline(chip, 7f, Tint(statusColor, 0.28f), 1f);
+            Color oldStatus = statusStyle.normal.textColor;
+            statusStyle.normal.textColor = statusColor;
+            GUI.Label(new Rect(chip.x + 4f, chip.y, chip.width - 8f, chip.height),
+                Fit(status, statusStyle, chip.width - 8f), statusStyle);
+            statusStyle.normal.textColor = oldStatus;
+            if (chip.Contains(Event.current.mousePosition)) HoverTip = status;
 
-            if (ButtonRect(new Rect(r.xMax - 96f, r.y + 3f, 56f, 22f), info.Active ? "Стоп" : "Старт", false, !info.Active))
+            if (ButtonRect(go, info.Active ? "Стоп" : "Старт", false, !info.Active))
             {
                 if (info.Active) CheatEvents.StopEvent(info.Type);
                 else CheatEvents.StartEvent(info.Type);
             }
-            if (ButtonRect(new Rect(r.xMax - 34f, r.y + 3f, 30f, 22f), "×", true, false))
+            if (ButtonRect(del, "×", true, false))
             {
                 CheatEvents.StopEvent(info.Type);
             }
@@ -1574,26 +2418,41 @@ namespace OpenCodeCheats
 
         private static void DrawModal()
         {
-            GUI.color = new Color(0f, 0f, 0f, 0.78f);
+            GUI.color = new Color(0f, 0f, 0f, 0.70f);
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), whiteTex);
             GUI.color = Color.white;
 
-            float boxW = Mathf.Clamp(Screen.width - 32f, 260f, 380f);
-            float boxH = 132f;
+            float boxW = Mathf.Clamp(Screen.width - 32f, 280f, 460f);
+            float boxH = 184f;
             Rect box = new Rect((Screen.width - boxW) / 2f, (Screen.height - boxH) / 2f, boxW, boxH);
-            Fill(box, Line);
-            Fill(new Rect(box.x + 1f, box.y + 1f, box.width - 2f, box.height - 2f), Surface);
-            GUI.Label(new Rect(box.x + 24f, box.y + 22f, box.width - 48f, 44f), CheatLoc.T(PendingText ?? ""), bodyWrapStyle);
+            RoundRect(new Rect(box.x - 4f, box.y + 10f, box.width + 8f, box.height + 2f), 20f, new Color(0f, 0f, 0f, 0.24f));
+            RoundRect(new Rect(box.x + 2f, box.y + 6f, box.width, box.height), 17f, new Color(0f, 0f, 0f, 0.34f));
+            RoundRect(box, 15f, ModalBg);
+            RoundRectOutline(box, 15f, Line, 1f);
+            Fill(new Rect(box.x + 22f, box.y + 1f, box.width - 44f, 1f), new Color(1f, 1f, 1f, 0.08f));
 
-            float bw = (boxW - 72f) / 2f;
-            if (ButtonRect(new Rect(box.x + 24f, box.yMax - 46f, bw, 28f), "Да", true, false))
+            Rect tile = new Rect(box.x + 22f, box.y + 22f, 34f, 34f);
+            RoundRect(tile, 9f, Tint(CheatState.Accent, 0.14f));
+            RoundRectOutline(tile, 9f, Tint(CheatState.Accent, 0.34f), 1f);
+            Icon(new Rect(tile.x + 8f, tile.y + 8f, 18f, 18f), IcMark, CheatState.Accent, 16f);
+            GUI.Label(new Rect(tile.xMax + 12f, box.y + 26f, box.width - 90f, 26f),
+                CheatLoc.T("ПОДТВЕРДИТЕ ДЕЙСТВИЕ"), sectionStyle);
+            Fill(new Rect(box.x + 22f, box.y + 68f, box.width - 44f, 1f), LineSoft);
+
+            float textW = box.width - 48f;
+            string message = CheatLoc.T(PendingText ?? "");
+            string shown = FitParagraph(message, modalTextStyle, textW, 52f);
+            GUI.Label(new Rect(box.x + 24f, box.y + 78f, textW, 52f), shown, modalTextStyle);
+
+            float bw = 112f;
+            if (ButtonRect(new Rect(box.xMax - 24f - bw * 2f - 8f, box.yMax - 52f, bw, BtnH), "Да", true, false))
             {
                 Action action = PendingAction;
                 PendingAction = null;
                 PendingText = null;
                 if (action != null) action();
             }
-            if (ButtonRect(new Rect(box.xMax - 24f - bw, box.yMax - 46f, bw, 28f), "Отмена", false, false))
+            if (ButtonRect(new Rect(box.xMax - 24f - bw, box.yMax - 52f, bw, BtnH), "Отмена", false, false))
             {
                 PendingAction = null;
                 PendingText = null;
@@ -1609,8 +2468,14 @@ namespace OpenCodeCheats
 
         public static void Notify(string text, Color color)
         {
+            NotifyRaw(CheatLoc.T(text), color);
+        }
+
+        // Для сообщений с динамическими данными (имена файлов, пути):
+        // переводится только заранее подготовленный текст.
+        public static void NotifyRaw(string text, Color color)
+        {
             CheatCredits.MarkCheatUsed();
-            text = CheatLoc.T(text);
             Toast t = new Toast();
             t.Text = text;
             t.Time = 2.6f;
@@ -1640,16 +2505,17 @@ namespace OpenCodeCheats
             {
                 Toast t = Toasts[i];
                 float alpha = Mathf.Clamp01(Mathf.Min(t.Time * 2f, (t.MaxTime - t.Time) * 6f, 1f));
-                string text = Fit(t.Text, bodyStyle, 360f);
-                float w = Mathf.Min(bodyStyle.CalcSize(new GUIContent(text)).x + 36f, 400f);
-                y -= 34f;
-                Rect r = new Rect(Screen.width - w - 18f, y, w, 28f);
+                string text = Fit(t.Text, toastStyle, 380f);
+                float w = Mathf.Min(toastStyle.CalcSize(new GUIContent(text)).x + 44f, 424f);
+                y -= 38f;
+                Rect r = new Rect(Screen.width - w - 18f, y, w, 32f);
 
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                Fill(r, Surface);
-                Frame(r, Line, 1f);
-                Fill(new Rect(r.x, r.y, 2f, r.height), t.Color);
-                GUI.Label(new Rect(r.x + 12f, r.y, r.width - 16f, r.height), text, bodyStyle);
+                RoundRect(new Rect(r.x + 1f, r.y + 3f, r.width, r.height), 16f, new Color(0f, 0f, 0f, 0.30f));
+                RoundRect(r, 16f, new Color(Surface.r, Surface.g, Surface.b, 0.985f));
+                RoundRectOutline(r, 16f, Line, 1f);
+                Circle(new Rect(r.x + 12f, r.y + 13f, 6f, 6f), t.Color);
+                GUI.Label(new Rect(r.x + 26f, r.y, r.width - 34f, r.height), text, toastStyle);
                 GUI.color = Color.white;
                 y -= 6f;
             }
@@ -1659,13 +2525,13 @@ namespace OpenCodeCheats
         {
             if (CheatState.MenuOpen || !CheatState.ShowWatermark || !CheatState.AnyCheatActive()) return;
             EnsureStyles();
-            string count = CheatState.ActiveCheatCount().ToString();
-            float w = Mathf.Max(52f, 36f + count.Length * 8f);
-            Rect r = new Rect(14f, 14f, w, 22f);
-            Fill(r, Surface);
-            Frame(r, Line, 1f);
-            Fill(new Rect(r.x + 6f, r.y + 9f, 5f, 5f), CheatState.Accent);
-            GUI.Label(new Rect(r.x + 17f, r.y, r.width - 21f, r.height), count, smallStyle);
+            string count = Num(CheatState.ActiveCheatCount());
+            float w = Mathf.Max(58f, 42f + count.Length * 8f);
+            Rect r = new Rect(14f, 14f, w, 24f);
+            RoundRect(r, 12f, Surface);
+            RoundRectOutline(r, 12f, LineSoft, 1f);
+            Circle(new Rect(r.x + 9f, r.y + 9f, 6f, 6f), CheatState.Accent);
+            GUI.Label(new Rect(r.x + 21f, r.y, r.width - 25f, r.height), count, smallStyle);
         }
 
         public static void DrawMarkers()
@@ -1700,7 +2566,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, npc.transform.position);
                     if (distance > range) continue;
                     Marker(cam, npc.transform.position + Vector3.up * 2f,
-                        CheatActions.NpcName(npc) + " · " + distance.ToString("0") + CheatLoc.T(" м"), Ink);
+                        CheatActions.NpcName(npc) + " · " + Num(distance, "0") + CheatLoc.T(" м"), Ink);
                 }
             }
 
@@ -1716,7 +2582,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, pickup.transform.position);
                     if (distance > range) continue;
                     Marker(cam, pickup.transform.position + Vector3.up * 0.8f,
-                        CheatActions.ItemName(pickup.item) + " · " + distance.ToString("0") + CheatLoc.T(" м"), Warning);
+                        CheatActions.ItemName(pickup.item) + " · " + Num(distance, "0") + CheatLoc.T(" м"), Warning);
                 }
             }
 
@@ -1731,7 +2597,7 @@ namespace OpenCodeCheats
                     float distance = Vector3.Distance(origin, notebook.transform.position);
                     if (distance > range) continue;
                     Marker(cam, notebook.transform.position + Vector3.up * 1.2f,
-                        CheatLoc.T("Тетрадь · ") + distance.ToString("0") + CheatLoc.T(" м"), CheatState.Accent);
+                        CheatLoc.T("Тетрадь · ") + Num(distance, "0") + CheatLoc.T(" м"), CheatState.Accent);
                 }
             }
 
@@ -1762,19 +2628,57 @@ namespace OpenCodeCheats
             }
 
             text = Fit(text, smallStyle, 190f);
-            float w = smallStyle.CalcSize(new GUIContent(text)).x + 12f;
-            Rect r = new Rect(x - w * 0.5f, y - 9f, w, 18f);
-            Fill(r, new Color(Surface.r, Surface.g, Surface.b, 0.86f));
-            Frame(r, Line, 1f);
-            Fill(new Rect(r.x, r.y, 2f, r.height), accent);
-            GUI.Label(new Rect(r.x + 6f, r.y, r.width - 8f, r.height), text, smallStyle);
+            float w = smallStyle.CalcSize(new GUIContent(text)).x + 14f;
+            Rect r = new Rect(x - w * 0.5f, y - 10f, w, 20f);
+            RoundRect(r, 6f, new Color(Surface.r, Surface.g, Surface.b, 0.88f));
+            RoundRectOutline(r, 6f, Line, 1f);
+            Fill(new Rect(r.x + 1f, r.y + 4f, 2f, r.height - 8f), accent);
+            Color oldColor = smallStyle.normal.textColor;
+            smallStyle.normal.textColor = Ink;
+            GUI.Label(new Rect(r.x + 7f, r.y, r.width - 9f, r.height), text, smallStyle);
+            smallStyle.normal.textColor = oldColor;
         }
 
         // ---------------------------------------------------------------- icons
 
+        private static GUIStyle IconStyleFor(int size)
+        {
+            size = Mathf.Clamp(size, 8, 48);
+            GUIStyle style;
+            if (iconStyles.TryGetValue(size, out style) && style != null) return style;
+            style = new GUIStyle();
+            style.font = iconFont;
+            style.fontSize = size;
+            style.fontStyle = FontStyle.Normal;
+            style.normal.textColor = Ink;
+            style.alignment = TextAnchor.MiddleCenter;
+            style.wordWrap = false;
+            style.clipping = TextClipping.Overflow;
+            style.padding = new RectOffset(0, 0, 0, 0);
+            style.margin = new RectOffset(0, 0, 0, 0);
+            iconStyles[size] = style;
+            return style;
+        }
+
         private static void Icon(Rect r, int id, Color color)
         {
-            if (id < 0 || id >= Glyphs.Length) return;
+            Icon(r, id, color, 16f);
+        }
+
+        private static void Icon(Rect r, int id, Color color, float size)
+        {
+            if (id < 0) return;
+            if (iconFont != null && id < IconGlyphs.Length)
+            {
+                GUIStyle style = IconStyleFor(Mathf.RoundToInt(size));
+                Color old = style.normal.textColor;
+                style.normal.textColor = color;
+                GUI.Label(r, IconGlyphs[id], style);
+                style.normal.textColor = old;
+                return;
+            }
+            // Fallback: 8x8 primitives for systems without the icon font.
+            if (id >= Glyphs.Length) return;
             string[] glyph = Glyphs[id];
             float cell = Mathf.Min(r.width / 8f, r.height / 8f);
             float ox = r.x + (r.width - cell * 8f) * 0.5f;
@@ -1790,6 +2694,28 @@ namespace OpenCodeCheats
                     }
                 }
             }
+        }
+
+        // Single number format for the whole panel: dot for en/zh/ja/ko,
+        // comma for the Russian-style locales, never mixed inside one screen.
+        private static CultureInfo NumberCulture()
+        {
+            string code = CheatLoc.Current.Code;
+            if (code == "en" || code == "zh" || code == "ja" || code == "ko")
+            {
+                return CultureInfo.InvariantCulture;
+            }
+            return CommaCulture;
+        }
+
+        private static string Num(float value, string format)
+        {
+            return value.ToString(format, NumberCulture());
+        }
+
+        private static string Num(int value)
+        {
+            return value.ToString(NumberCulture());
         }
 
         private static int TabIcon(int index)
@@ -1830,7 +2756,7 @@ namespace OpenCodeCheats
                 case "ИГРА": return IcGame;
                 case "ЖИЗНИ": return IcLives;
                 case "ВРЕМЯ": return IcTime;
-                case "ТЕТРАДИ": return IcMap;
+                case "ТЕТРАДИ": return IcNote;
                 case "УРОВЕНЬ": return IcLevel;
                 case "ЭТАЖИ": return IcLevel;
                 case "СТАТУС": return IcStatus;
@@ -1838,6 +2764,10 @@ namespace OpenCodeCheats
                 case "ОФОРМЛЕНИЕ": return IcStyle;
                 case "ПРЕСЕТЫ": return IcPresets;
                 case "ПЛАГИН": return IcPlugin;
+                case "ЯЗЫК": return IcLanguage;
+                case "СПРАВКА И ФУНКЦИИ": return IcHelp;
+                case "ДИАГНОСТИКА": return IcDiag;
+                case "СИД УРОВНЯ": return IcNote;
                 case "BALDI AI": return IcAi;
                 case "ЧАТ": return IcActive;
                 case "ПРАВА": return IcStatus;
@@ -1863,6 +2793,143 @@ namespace OpenCodeCheats
             Fill(new Rect(r.x, r.yMax - thickness, r.width, thickness), color);
             Fill(new Rect(r.x, r.y, thickness, r.height), color);
             Fill(new Rect(r.xMax - thickness, r.y, thickness, r.height), color);
+        }
+
+        private static Color Tint(Color color, float alpha)
+        {
+            return new Color(color.r, color.g, color.b, alpha);
+        }
+
+        private static Texture2D CreateCircleTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = size * 0.5f;
+            float radius = half - 1f;
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - half;
+                    float dy = y + 0.5f - half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy) - radius;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return tex;
+        }
+
+        private static void Circle(Rect r, Color color)
+        {
+            if (r.width <= 0f || r.height <= 0f) return;
+            if (circleTex == null) circleTex = CreateCircleTexture(32);
+            Color old = GUI.color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * old.a);
+            GUI.DrawTexture(r, circleTex);
+            GUI.color = old;
+        }
+
+        private static Texture2D RoundedTexture(int radius, bool ring)
+        {
+            Dictionary<int, Texture2D> cache = ring ? roundRingCache : roundTexCache;
+            Texture2D tex;
+            if (cache.TryGetValue(radius, out tex) && tex != null) return tex;
+            int size = radius * 2 + 2;
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color32[] pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            float rad = radius;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - half;
+                    float py = y + 0.5f - half;
+                    float qx = Mathf.Abs(px) - half + rad;
+                    float qy = Mathf.Abs(py) - half + rad;
+                    float mx = Mathf.Max(qx, 0f);
+                    float my = Mathf.Max(qy, 0f);
+                    float d = Mathf.Min(Mathf.Max(qx, qy), 0f) + Mathf.Sqrt(mx * mx + my * my) - rad;
+                    float a = ring
+                        ? Mathf.Clamp01(1f - Mathf.Abs(d + 0.5f))
+                        : Mathf.Clamp01(0.5f - d);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            cache[radius] = tex;
+            return tex;
+        }
+
+        // Девятисрезовый прямоугольник со скруглёнными углами. Одна текстура
+        // на радиус кэшируется, поэтому разные элементы не пересоздают её.
+        private static void RoundRect(Rect r, float radius, Color color)
+        {
+            if (r.width <= 0f || r.height <= 0f) return;
+            int rad = Mathf.Clamp(Mathf.RoundToInt(radius), 2, 24);
+            Texture2D tex = RoundedTexture(rad, false);
+            float corner = Mathf.Min(rad, Mathf.Min(r.width, r.height) * 0.5f);
+            if (corner <= 1f) { Fill(r, color); return; }
+            float u = corner / tex.width;
+            float v = corner / tex.height;
+            float uw = 1f / tex.width;
+            float vh = 1f / tex.height;
+            Color old = GUI.color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * old.a);
+
+            float x0 = r.x, x1 = r.x + corner, x2 = r.xMax - corner, x3 = r.xMax;
+            float y0 = r.y, y1 = r.y + corner, y2 = r.yMax - corner, y3 = r.yMax;
+            GUI.DrawTextureWithTexCoords(new Rect(x0, y0, corner, corner), tex, new Rect(0f, 1f - v, u, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x2, y0, corner, corner), tex, new Rect(1f - u, 1f - v, u, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x0, y2, corner, corner), tex, new Rect(0f, 0f, u, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x2, y2, corner, corner), tex, new Rect(1f - u, 0f, u, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x1, y0, x2 - x1, corner), tex, new Rect(u, 1f - v, uw, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x1, y2, x2 - x1, corner), tex, new Rect(u, 0f, uw, v));
+            GUI.DrawTextureWithTexCoords(new Rect(x0, y1, corner, y2 - y1), tex, new Rect(0f, v, u, vh));
+            GUI.DrawTextureWithTexCoords(new Rect(x2, y1, corner, y2 - y1), tex, new Rect(1f - u, v, u, vh));
+            GUI.DrawTextureWithTexCoords(new Rect(x1, y1, x2 - x1, y2 - y1), tex, new Rect(u, v, uw, vh));
+            GUI.color = old;
+        }
+
+        private static void RoundRectOutline(Rect r, float radius, Color color, float thickness)
+        {
+            int steps = Mathf.Max(1, Mathf.RoundToInt(thickness));
+            for (int i = 0; i < steps; i++)
+            {
+                Rect rr = new Rect(r.x + i, r.y + i, r.width - i * 2f, r.height - i * 2f);
+                if (rr.width <= 0f || rr.height <= 0f) return;
+                int rad = Mathf.Clamp(Mathf.RoundToInt(radius) - i, 2, 24);
+                Texture2D tex = RoundedTexture(rad, true);
+                float corner = Mathf.Min(rad, Mathf.Min(rr.width, rr.height) * 0.5f);
+                if (corner <= 1f) { Frame(rr, color, 1f); return; }
+                float u = corner / tex.width;
+                float v = corner / tex.height;
+                float uw = 1f / tex.width;
+                float vh = 1f / tex.height;
+                Color old = GUI.color;
+                GUI.color = new Color(color.r, color.g, color.b, color.a * old.a);
+                float x0 = rr.x, x1 = rr.x + corner, x2 = rr.xMax - corner, x3 = rr.xMax;
+                float y0 = rr.y, y1 = rr.y + corner, y2 = rr.yMax - corner, y3 = rr.yMax;
+                GUI.DrawTextureWithTexCoords(new Rect(x0, y0, corner, corner), tex, new Rect(0f, 1f - v, u, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x2, y0, corner, corner), tex, new Rect(1f - u, 1f - v, u, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x0, y2, corner, corner), tex, new Rect(0f, 0f, u, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x2, y2, corner, corner), tex, new Rect(1f - u, 0f, u, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x1, y0, x2 - x1, corner), tex, new Rect(u, 1f - v, uw, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x1, y2, x2 - x1, corner), tex, new Rect(u, 0f, uw, v));
+                GUI.DrawTextureWithTexCoords(new Rect(x0, y1, corner, y2 - y1), tex, new Rect(0f, v, u, vh));
+                GUI.DrawTextureWithTexCoords(new Rect(x2, y1, corner, y2 - y1), tex, new Rect(1f - u, v, u, vh));
+                GUI.DrawTextureWithTexCoords(new Rect(x1, y1, x2 - x1, y2 - y1), tex, new Rect(u, v, uw, vh));
+                GUI.color = old;
+            }
         }
 
     }

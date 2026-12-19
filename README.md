@@ -7,17 +7,15 @@ FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, 
 - Put FunCheat.dll into BepInEx/plugins/FunCheat/.
 - Launch the game and press F3 to open the menu.
 
-## What's new in 2.9.1
-- Removed the self-update mechanism completely. FunCheat no longer checks for, downloads, installs or schedules anything over the network.
-- Removed the remaining dormant 99 Style / Null Style code and the unreachable sixth-floor generator. The Floors tab is F1-F5 only.
-- Removed the unused game-text translator. The language setting now affects only the FunCheat interface.
-- Reduced the download from 54.2 MB to about 14 MB by dropping unused assets and re-encoding the two remaining audio tracks.
-- Cleaned up the menu: no update section, no outdated entries, and the Settings tab no longer mentions updates.
-- Fixed world markers: NPC/item/notebook markers no longer vanish off-screen — they clamp to the screen edge with a direction arrow, and NPCs missing from the game's own list are now picked up from the scene. Removed the NPC-on-map markers.
-- Fixed item spawning: clicking an item card now also selects it, so "To world" no longer falsely reports "no active game"; crosshair spawn also falls back toward the player when the aim point lands outside a room.
-- Fixed the elevator soft-lock with Infinite Lives enabled: lives are no longer forced to 99 before the game starts (the vanilla elevator lives display crashed on that), and a watchdog auto-starts the elevator screen if it ever gets stuck.
-- Added Seed Control (Game tab): view/copy the current level seed, enter and apply a seed for the next floor, roll a random seed, or regenerate the current floor with a new seed.
-- Credits still roll once after clearing all five floors (with a cheat enabled), then return to the main menu.
+## What's new in 2.9.2
+- New Custom Music player (Game tab): pick your own WAV, OGG, MP3 or M4A track with the built-in file browser, set its volume, and it starts after the intro tune and loops; pause and credits pause or stop it correctly.
+- Full menu redesign in PineDebug style: a fullscreen translucent overlay over the school, a big pixel FUNCHEAT title, a 4x2 grid of icon tabs with sky-blue borders, a large section name and description, and a glass content panel with an info sidebar.
+- Deep blue-black palette with sky-blue accents; the default accent color is now sky blue.
+- Player movement fix: "Freeze player" no longer comes back from an old save. The player always starts unfrozen and the flag is saved as off, so WASD walking works right after launch.
+- Items tab shows 4 columns on wide screens, and item cards no longer repeat the type caption when it matches the name.
+- Removed the outdated "Center window" button: the menu is now a fixed fullscreen screen.
+- Controls help now mentions the mouse wheel and the scrollbar instead of dragging the window, and the MENU/TABS footer labels are translated in every language.
+- All 8 tabs, hotkeys 1-8, F3 toggle, 32 interface languages, tooltips, confirmation dialogs, notifications, markers and the function guide are preserved.
 
 ## Notes
 - Requires Baldi's Basics Plus 0.14+ and BepInEx 5.

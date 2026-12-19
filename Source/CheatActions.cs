@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
@@ -2417,6 +2417,9 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = false;
             CheatNpcDrag.Cancel();
             CheatState.NpcDragEnabled = false;
+            // Игрок и NPC после запуска никогда не стартуют замороженными:
+            // иначе персонаж не ходит, а меню выглядит «зависшим». Значение
+            // сбрасывается в 0 при каждом сохранении. Сброс доступен только вручную.
             CheatState.FreezePlayer = false;
             CheatState.SortItemsByType = false;
             CheatState.EventsOnlyAvailable = false;
@@ -2456,6 +2459,10 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = 0;
             CheatState.ShowTooltips = true;
             CheatState.ShowWatermark = true;
+            CheatState.CustomMusicEnabled = false;
+            CheatState.CustomMusicPath = "";
+            CheatState.CustomMusicVolume = 0.5f;
+            CheatMusic.Stop();
             DeleteRuntimePrefs();
             // Если реальные значения уже захвачены — фиксируем сброс в префах.
             // Иначе оставляем чистое состояние, чтобы первый запуск уровня захватил настоящие дефолты.
@@ -2491,6 +2498,11 @@ namespace OpenCodeCheats
             CheatState.LightIntensity = Mathf.Clamp(CheatState.LightIntensity, 0.2f, 8f);
             CheatState.SpawnCount = Mathf.Clamp(CheatState.SpawnCount, 1, 12);
             CheatState.MarkerRange = Mathf.Clamp(CheatState.MarkerRange, 10f, 150f);
+            if (float.IsNaN(CheatState.CustomMusicVolume) || float.IsInfinity(CheatState.CustomMusicVolume))
+            {
+                CheatState.CustomMusicVolume = 0.5f;
+            }
+            CheatState.CustomMusicVolume = Mathf.Clamp01(CheatState.CustomMusicVolume);
             int accent = CheatState.AccentIndex % CheatState.Accents.Length;
             if (accent < 0)
             {
@@ -2511,6 +2523,7 @@ namespace OpenCodeCheats
                 "oc_light_i", "oc_spawn_n", "oc_stamina_max", "oc_walk", "oc_run",
                 "oc_height", "oc_jump_h", "oc_reach", "oc_noclip_s", "oc_timescale", "oc_fov",
                 "oc_anger", "oc_inv", "oc_accent", "oc_tips", "oc_mark",
+                "oc_music_on", "oc_music_path", "oc_music_vol",
                 "oc_autoq", "oc_qual", "oc_pix", "oc_hqdetail", "oc_prim3d"
             };
             for (int i = 0; i < keys.Length; i++)
@@ -2603,6 +2616,9 @@ namespace OpenCodeCheats
             CheatState.NoFog = false;
             CheatState.FreezeNpcs = false;
             CheatState.Invisible = false;
+            // Игрок и NPC после запуска никогда не стартуют замороженными:
+            // иначе персонаж не ходит, а меню выглядит «зависшим». Значение
+            // сбрасывается в 0 при каждом сохранении. Сброс доступен только вручную.
             CheatState.FreezePlayer = false;
             CheatState.BlockRandomEvents = false;
             CheatNpcDrag.Cancel();
@@ -2718,6 +2734,8 @@ namespace OpenCodeCheats
             AppendPair(sb, "accent", CheatState.AccentIndex.ToString(CultureInfo.InvariantCulture));
             AppendPair(sb, "tips", CheatState.ShowTooltips ? "1" : "0");
             AppendPair(sb, "mark", CheatState.ShowWatermark ? "1" : "0");
+            AppendPair(sb, "music", CheatState.CustomMusicEnabled ? "1" : "0");
+            AppendPair(sb, "music_vol", F(CheatState.CustomMusicVolume));
             return sb.ToString();
         }
 
@@ -2776,6 +2794,8 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = (int)N(values, "accent", 0);
             CheatState.ShowTooltips = B(values, "tips", true);
             CheatState.ShowWatermark = B(values, "mark", true);
+            CheatState.CustomMusicEnabled = B(values, "music", false);
+            CheatState.CustomMusicVolume = N(values, "music_vol", 0.5f);
             ClampSettings();
             ResetTimeModifiers();
         }
@@ -3119,7 +3139,10 @@ namespace OpenCodeCheats
             CheatState.BlockRandomEvents = PlayerPrefs.GetInt("oc_block", 0) == 1;
             CheatState.NpcDragEnabled = PlayerPrefs.GetInt("oc_npcdrag", 0) == 1;
             CheatState.Invisible = PlayerPrefs.GetInt("oc_invis", 0) == 1;
-            CheatState.FreezePlayer = PlayerPrefs.GetInt("oc_plfreeze", 0) == 1;
+            // Игрок и NPC после запуска никогда не стартуют замороженными:
+            // иначе персонаж не ходит, а меню выглядит «зависшим». Значение
+            // сбрасывается в 0 при каждом сохранении. Сброс доступен только вручную.
+            CheatState.FreezePlayer = false;
             CheatState.SortItemsByType = PlayerPrefs.GetInt("oc_sort", 0) == 1;
             CheatState.EventsOnlyAvailable = PlayerPrefs.GetInt("oc_evfilter", 0) == 1;
             CheatState.MarkersEnabled = !PlayerPrefs.HasKey("oc_mark_on") || PlayerPrefs.GetInt("oc_mark_on", 1) == 1;
@@ -3144,6 +3167,9 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = PlayerPrefs.GetInt("oc_accent", 0);
             CheatState.ShowTooltips = PlayerPrefs.GetInt("oc_tips", 1) == 1;
             CheatState.ShowWatermark = PlayerPrefs.GetInt("oc_mark", 1) == 1;
+            CheatState.CustomMusicEnabled = PlayerPrefs.GetInt("oc_music_on", 0) == 1;
+            CheatState.CustomMusicPath = PlayerPrefs.GetString("oc_music_path", "");
+            CheatState.CustomMusicVolume = PlayerPrefs.GetFloat("oc_music_vol", 0.5f);
             // v2: 0 — авто по языку системы. Старые настройки 0/1 означали
             // русский/английский, поэтому переносим их без потери выбора.
             int language;
@@ -3202,7 +3228,7 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_block", CheatState.BlockRandomEvents ? 1 : 0);
             PlayerPrefs.SetInt("oc_npcdrag", CheatState.NpcDragEnabled ? 1 : 0);
             PlayerPrefs.SetInt("oc_invis", CheatState.Invisible ? 1 : 0);
-            PlayerPrefs.SetInt("oc_plfreeze", CheatState.FreezePlayer ? 1 : 0);
+            PlayerPrefs.SetInt("oc_plfreeze", 0);
             PlayerPrefs.SetInt("oc_sort", CheatState.SortItemsByType ? 1 : 0);
             PlayerPrefs.SetInt("oc_evfilter", CheatState.EventsOnlyAvailable ? 1 : 0);
             PlayerPrefs.SetInt("oc_mark_on", CheatState.MarkersEnabled ? 1 : 0);
@@ -3227,6 +3253,9 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_accent", CheatState.AccentIndex);
             PlayerPrefs.SetInt("oc_tips", CheatState.ShowTooltips ? 1 : 0);
             PlayerPrefs.SetInt("oc_mark", CheatState.ShowWatermark ? 1 : 0);
+            PlayerPrefs.SetInt("oc_music_on", CheatState.CustomMusicEnabled ? 1 : 0);
+            PlayerPrefs.SetString("oc_music_path", CheatState.CustomMusicPath ?? "");
+            PlayerPrefs.SetFloat("oc_music_vol", CheatState.CustomMusicVolume);
             if (CheatState.HasWindowPosition)
             {
                 PlayerPrefs.SetInt("oc_win", 1);

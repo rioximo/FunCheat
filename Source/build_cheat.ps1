@@ -31,6 +31,8 @@ $refs = @(
   (Join-Path $managed 'UnityEngine.UIModule.dll'),
   (Join-Path $managed 'UnityEngine.UI.dll'),
   (Join-Path $managed 'UnityEngine.JSONSerializeModule.dll'),
+  (Join-Path $managed 'UnityEngine.UnityWebRequestModule.dll'),
+  (Join-Path $managed 'UnityEngine.UnityWebRequestAudioModule.dll'),
   (Join-Path $managed 'netstandard.dll')
 )
 foreach ($r in $refs) { if (-not (Test-Path $r)) { throw "Missing reference: $r" } }

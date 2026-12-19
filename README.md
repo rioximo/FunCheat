@@ -8,7 +8,7 @@ FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, 
 - Launch the game and press F3 to open the menu.
 
 ## What's new in 2.9.2
-- New Custom Music player (Game tab): pick your own WAV, OGG, MP3 or M4A track with the built-in file browser, set its volume, and it starts after the intro tune and loops; pause and credits pause or stop it correctly.
+- New Custom Music player (Game tab): pick your own WAV, OGG, MP3 or M4A track with the built-in file browser, set its volume, and it starts after the intro tune and loops; pausing the game or credits pauses the track, and returning to the main menu stops it.
 - Full menu redesign in PineDebug style: a fullscreen translucent overlay over the school, a big pixel FUNCHEAT title, a 4x2 grid of icon tabs with sky-blue borders, a large section name and description, and a glass content panel with an info sidebar.
 - Deep blue-black palette with sky-blue accents; the default accent color is now sky blue.
 - Player movement fix: "Freeze player" no longer comes back from an old save. The player always starts unfrozen and the flag is saved as off, so WASD walking works right after launch.

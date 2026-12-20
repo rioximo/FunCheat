@@ -143,7 +143,20 @@ namespace OpenCodeCheats
                 return;
             }
 
-            if (mainMenu || started)
+            // Музыка принадлежит только обычному этажу. В лифте, магазине
+            // Джонни (Pitstop) и при загрузке между этажами останавливаем
+            // дорожку и сбрасываем started, чтобы следующий этаж снова ждал
+            // свою вступительную мелодию.
+            if (mainMenu || IsWorldBlocked())
+            {
+                if (started)
+                {
+                    Stop();
+                }
+                return;
+            }
+
+            if (started)
             {
                 return;
             }
@@ -161,6 +174,31 @@ namespace OpenCodeCheats
             }
         }
 
+        // Блокировка вне обычного этажа. Лифт с итогами, магазин Джонни
+        // и полевые поездки (всё, чем управляет PitstopGameManager), а также
+        // загрузка/неготовность менеджера останавливают дорожку и сбрасывают
+        // started, чтобы следующий этаж снова ждал свою вступительную мелодию.
+        private static bool IsWorldBlocked()
+        {
+            try
+            {
+                BaseGameManager manager = Singleton<BaseGameManager>.Instance;
+                if (manager == null || !manager.GameReady)
+                {
+                    return true;
+                }
+                if (manager is PitstopGameManager)
+                {
+                    return true;
+                }
+                return ElevatorScreen.Instance != null;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
         // Условие «вступление закончилось»: игра готова, MIDI молчит,
         // Happy Baldi уже отработал, и список звуков не на паузе.
         private static bool CanStart()
@@ -173,6 +211,10 @@ namespace OpenCodeCheats
                 }
                 BaseGameManager manager = Singleton<BaseGameManager>.Instance;
                 if (manager == null || !manager.GameReady)
+                {
+                    return false;
+                }
+                if (manager is PitstopGameManager || ElevatorScreen.Instance != null)
                 {
                     return false;
                 }

@@ -6,6 +6,7 @@ using UnityEngine;
 namespace OpenCodeCheats
 {
     [BepInPlugin(CheatState.Guid, CheatState.Name, CheatState.Version)]
+    [BepInDependency("mtm101.rulerp.bbplus.baldidevapi", BepInDependency.DependencyFlags.HardDependency)]
     public class CheatPlugin : BaseUnityPlugin
     {
         private Harmony harmony;
@@ -107,6 +108,7 @@ namespace OpenCodeCheats
                     Time.timeScale = 0f;
                 }
 
+                CheatAi.Update();
                 CheatActions.Apply();
                 CheatActions.LateApply();
                 CheatFloors.Update();
@@ -154,6 +156,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawMarkers();
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
+                CheatAi.OnGUI();
             }
             catch (Exception ex)
             {
@@ -320,6 +323,8 @@ namespace OpenCodeCheats
             CheatFloors.Cleanup();
             CheatNpcDrag.Cancel();
             CheatMusic.Cleanup();
+            CheatAi.Deactivate();
+            CheatAiServer.Stop();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

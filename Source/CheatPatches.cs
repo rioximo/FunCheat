@@ -66,10 +66,20 @@ namespace OpenCodeCheats
             }
         }
 
-        public static bool PrefixSkipMenu()
+        public static bool PrefixSkipMenu(PlayerMovement __instance)
         {
+            if (CheatAi.Active && !CheatState.MenuOpen && !CheatState.FreezePlayer)
+            {
+                CheatAi.ApplyMovement(__instance);
+                return false;
+            }
             bool menuBlocks = CheatState.MenuOpen;
             return !menuBlocks && !CheatState.FreezePlayer;
+        }
+
+        public static void PostfixGameCameraLateUpdate(GameCamera __instance)
+        {
+            CheatAi.ApplyCamera(__instance);
         }
 
         // Предметы должны продолжать работать при FreezePlayer: замораживается игрок, а не мир.

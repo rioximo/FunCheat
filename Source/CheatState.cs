@@ -9,7 +9,7 @@ namespace OpenCodeCheats
     {
         public const string Guid = "com.opencode.baldicheat";
         public const string Name = "FunCheat";
-        public const string Version = "2.9.3";
+        public const string Version = "2.9.4";
 
         public static bool MenuOpen;
         public static bool CloseRequested;
@@ -184,6 +184,17 @@ namespace OpenCodeCheats
         public static List<ItemObject> ItemCache = new List<ItemObject>();
         public static bool ItemCacheBuilt;
 
+        // AI runtime
+        public static bool AiLive;
+        public static bool AiGameControl;
+        public static bool AiInputControl;
+        public static bool AiTexturesAllowed;
+        public static bool AiInternet;
+        public static bool AiInputPassthrough;
+        public static bool AiBusy;
+        public static int AiPort = 8799;
+        public static string AiStatus = "ИИ выключен";
+
         // Timers
         public static float LifeTimer;
         public static float TimeLimitTimer;
@@ -240,7 +251,7 @@ namespace OpenCodeCheats
                    NoFog || FreezeNpcs || FreezePlayer || Invisible || BlockRandomEvents ||
                    NpcDragEnabled ||
                    (MarkersEnabled && (NpcMarkers || ItemMarkers || NotebookMarkers)) ||
-                   NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f;
+                   NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f || AiLive;
         }
 
         public static int ActiveCheatCount()
@@ -266,6 +277,7 @@ namespace OpenCodeCheats
             if (MarkersEnabled && ItemMarkers) n++;
             if (MarkersEnabled && NotebookMarkers) n++;
             if (NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f) n++;
+            if (AiLive) n++;
             return n;
         }
     }

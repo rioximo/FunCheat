@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -58,7 +58,7 @@ namespace OpenCodeCheats
 
         public static readonly string[] TabNames = new string[]
         {
-            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Настройки"
+            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "ИИ", "Настройки"
         };
 
         private static readonly string[] TabDescriptions = new string[]
@@ -70,6 +70,7 @@ namespace OpenCodeCheats
             "Жизни, таймер, тетради и статус уровня",
             "Случайные события и управление ими",
             "Переходы между этажами F1-F5 через лифт",
+            "Нейросеть играет сама, камера и режимы просмотра",
             "Язык, оформление и пресеты"
         };
 
@@ -559,9 +560,9 @@ namespace OpenCodeCheats
             Rect header = new Rect(0f, 14f * s, w, headerH);
             DrawHeader(header, s);
 
-            float tile = Mathf.Round(98f * s);
-            float gap = Mathf.Round(12f * s);
-            float gridW = tile * 4f + gap * 3f;
+            float tile = Mathf.Round(92f * s);
+            float gap = Mathf.Round(10f * s);
+            float gridW = tile * 5f + gap * 4f;
             float gridTop = header.yMax + 10f * s;
             float gridH = tile * 2f + gap;
             DrawTabs(new Rect((w - gridW) * 0.5f, gridTop, gridW, gridH), tile, gap, s);
@@ -705,8 +706,8 @@ namespace OpenCodeCheats
             Vector2 mouse = e.mousePosition;
             for (int i = 0; i < TabNames.Length; i++)
             {
-                int col = i % 4;
-                int row = i / 4;
+                int col = i % 5;
+                int row = i / 5;
                 Rect r = new Rect(grid.x + col * (tile + gap), grid.y + row * (tile + gap), tile, tile);
                 bool selected = Tab == i;
                 bool hover = r.Contains(mouse);
@@ -839,7 +840,7 @@ namespace OpenCodeCheats
             float descH = descBottom - descY;
             if (descH > 28f)
             {
-                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
+                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, ИИ и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «ИИ» можно запустить локальную нейросеть, заселить её в игру и смотреть от её лица, сверху или в свободном полёте. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
                 string shown = FitParagraph(desc, infoParagraphStyle, textW, descH);
                 GUI.Label(new Rect(left, descY, textW, descH), shown, infoParagraphStyle);
             }
@@ -913,7 +914,7 @@ namespace OpenCodeCheats
                 x += 5f;
                 GUI.Label(new Rect(x, footer.y, mw + 2f, footer.height), menuWord, captionStyle);
                 x += mw + 14f;
-                x = DrawKeyHint(x, mid, "1-8", w2);
+                x = DrawKeyHint(x, mid, "1-9", w2);
                 x += 5f;
                 GUI.Label(new Rect(x, footer.y, tw + 2f, footer.height), tabsWord, captionStyle);
             }
@@ -979,7 +980,8 @@ namespace OpenCodeCheats
                 case 4: DrawGameTab(); break;
                 case 5: DrawEventsTab(); break;
                 case 6: DrawFloorsTab(); break;
-                case 7: DrawSettingsTab(); break;
+                case 7: DrawAiTab(); break;
+                case 8: DrawSettingsTab(); break;
                 default: DrawPlayerTab(); break;
             }
 
@@ -1689,6 +1691,85 @@ namespace OpenCodeCheats
             }
         }
 
+        private static string aiModelInput = "";
+        private static readonly List<string> aiModelChoices = new List<string>();
+        private static float aiModelScanTime;
+
+        private static void RefreshAiModelChoices()
+        {
+            aiModelChoices.Clear();
+            List<string> models = CheatAiServer.ListModels();
+            for (int i = 0; i < models.Count; i++) aiModelChoices.Add(models[i]);
+            aiModelScanTime = Time.unscaledTime;
+            if (string.IsNullOrEmpty(aiModelInput)) aiModelInput = CheatAiServer.ModelPath;
+        }
+
+        private static void DrawAiTab()
+        {
+            if (aiModelChoices.Count == 0 && Time.unscaledTime - aiModelScanTime > 2f)
+                RefreshAiModelChoices();
+
+            Section("МОДЕЛЬ");
+            Small("Выбери локальную GGUF-модель и запусти локальный llama-server. Можно вставить полный путь к .gguf вручную.");
+            if (string.IsNullOrEmpty(aiModelInput)) aiModelInput = CheatAiServer.ModelPath;
+            string nextModel = WideField(aiModelInput, 0xA1001);
+            if (nextModel != aiModelInput)
+            {
+                aiModelInput = nextModel;
+                CheatAiServer.SetModelPath(aiModelInput);
+            }
+            Row2("Сканировать модели", "Применить путь", false, false,
+                delegate() { RefreshAiModelChoices(); CheatUI.Notify("Моделей найдено: " + aiModelChoices.Count); },
+                delegate() { CheatAiServer.SetModelPath(aiModelInput); CheatUI.Notify("Путь модели сохранён"); });
+
+            int show = Mathf.Min(aiModelChoices.Count, 8);
+            for (int i = 0; i < show; i++)
+            {
+                string m = aiModelChoices[i];
+                string name = System.IO.Path.GetFileName(m);
+                bool selected = string.Equals(CheatAiServer.ModelPath, m, StringComparison.OrdinalIgnoreCase) || string.Equals(aiModelInput, m, StringComparison.OrdinalIgnoreCase);
+                if (WideBtn((selected ? "> " : "") + name, false, false))
+                {
+                    aiModelInput = m;
+                    CheatAiServer.SetModelPath(m);
+                    CheatUI.Notify("Модель: " + name);
+                }
+            }
+            if (aiModelChoices.Count == 0)
+                Small("Модели .gguf не найдены. Положи их в BepInEx/plugins/FunCheat/ai/models/ или выбери путь вручную.");
+            Small("Runtime: " + (CheatAiServer.HasRuntime ? CheatAiServer.RuntimeExe : "llama-server.exe не найден (ожидается BepInEx/plugins/FunCheat/ai/llama-server.exe)"));
+
+            Section("УПРАВЛЕНИЕ ИИ");
+            Stat("Статус сервера", CheatAiServer.Status);
+            Stat("Порт", CheatAiServer.Port.ToString());
+            Stat("Модель", string.IsNullOrEmpty(CheatAiServer.ModelPath) ? "(не выбрана)" : System.IO.Path.GetFileName(CheatAiServer.ModelPath));
+            Row2(CheatAiServer.Ready ? "Сервер готов" : "Запустить сервер", "Остановить сервер", false, !CheatAiServer.Ready,
+                delegate() { CheatAiServer.SetModelPath(aiModelInput); CheatAiServer.Start(); CheatUI.Notify("Запуск llama-server..."); },
+                delegate() { CheatAiServer.Stop(); CheatUI.Notify("Сервер остановлен"); });
+            Row2(CheatAi.Active ? "Остановить ИИ" : "Заселить ИИ в игру", "Следующий этаж", !CheatAi.Active, false,
+                delegate() { if (CheatAi.Active) { CheatAi.Deactivate(); Notify("ИИ выключен"); } else { if (!CheatAiServer.Ready) { CheatAiServer.SetModelPath(aiModelInput); CheatAiServer.Start(); } CheatAi.Activate(); Notify("ИИ заселён в игру. Закрой меню (F3), чтобы он начал играть."); CheatState.CloseRequested = true; } },
+                delegate() { CheatAi.NextFloor(); });
+
+            Section("КАМЕРА");
+            Stat("Режим", CheatAi.ViewModeName());
+            Row3("POV ИИ", "Сверху", "Свободный полёт",
+                CheatAi.ViewMode == CheatAi.ViewModeKind.Pov,
+                CheatAi.ViewMode == CheatAi.ViewModeKind.Above,
+                CheatAi.ViewMode == CheatAi.ViewModeKind.FreeFly,
+                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.Pov); },
+                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.Above); },
+                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.FreeFly); });
+            Small("В игре (меню закрыто): V переключает вид. В свободном полёте: WASD движение, мышь обзор, E/Q вверх/вниз, Shift быстрее, Ctrl медленнее. F3 открывает меню.");
+
+            Section("СТАТУС ИИ");
+            Stat("Активен", CheatAi.Active ? "да" : "нет");
+            Stat("Этаж", CheatFloors.CurrentFloor().ToString());
+            Stat("Действие", CheatAi.LastAction);
+            Stat("Статус", CheatAi.StatusText);
+            if (!string.IsNullOrEmpty(CheatAi.LastReason))
+                Small("Причина: " + CheatAi.LastReason);
+            Small("Кнопка \"Следующий этаж\" нажимается на экране лифта/питстопа автоматически после запроса, либо переводит на следующий этаж.");
+        }
         private static void DrawSettingsTab()
         {
             GUILayout.Space(4f);
@@ -2466,6 +2547,11 @@ namespace OpenCodeCheats
             PendingAction = action;
         }
 
+        public static void Notify(string text)
+        {
+            Notify(text, CheatState.Accent);
+        }
+
         public static void Notify(string text, Color color)
         {
             NotifyRaw(CheatLoc.T(text), color);
@@ -2729,7 +2815,8 @@ namespace OpenCodeCheats
                 case 4: return IcGame;
                 case 5: return IcEvents;
                 case 6: return IcLevel;
-                case 7: return IcGear;
+                case 7: return IcAi;
+                case 8: return IcGear;
                 default: return IcStyle;
             }
         }
@@ -2768,11 +2855,15 @@ namespace OpenCodeCheats
                 case "СПРАВКА И ФУНКЦИИ": return IcHelp;
                 case "ДИАГНОСТИКА": return IcDiag;
                 case "СИД УРОВНЯ": return IcNote;
+                case "ИИ": return IcAi;
+                case "МОДЕЛЬ": return IcPlugin;
+                case "УПРАВЛЕНИЕ ИИ": return IcAi;
+                case "КАМЕРА": return IcMove;
+                case "СТАТУС ИИ": return IcStatus;
                 case "BALDI AI": return IcAi;
                 case "ЧАТ": return IcActive;
                 case "ПРАВА": return IcStatus;
                 case "ТЕКСТУРЫ": return IcStyle;
-                case "МОДЕЛЬ": return IcPlugin;
                 default: return IcList;
             }
         }

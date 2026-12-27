@@ -178,6 +178,9 @@ namespace OpenCodeCheats
             Type playerMovement = ResolveType("PlayerMovement");
             TryPatch(harmony, playerMovement, "Update", "PrefixSkipMenu", null, NoArgs, "PlayerMovement.Update");
 
+            Type gameCamera = ResolveType("GameCamera");
+            TryPatch(harmony, gameCamera, "LateUpdate", null, "PostfixGameCameraLateUpdate", NoArgs, "GameCamera.LateUpdate");
+
             Type itemManager = ResolveType("ItemManager");
             TryPatch(harmony, itemManager, "Update", "PrefixSkipMenuOnly", null, NoArgs, "ItemManager.Update");
             // Базовая игра бросает NullReferenceException в ItemManager.Update при

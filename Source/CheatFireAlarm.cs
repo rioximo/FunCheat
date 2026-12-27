@@ -313,21 +313,40 @@ namespace OpenCodeCheats
             return fireTexture;
         }
 
+        private static Stream TryOpenDiskResource(string fileName)
+        {
+            try
+            {
+                string baseDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                if (string.IsNullOrEmpty(baseDir)) return null;
+                string p = Path.Combine(baseDir, fileName);
+                if (File.Exists(p)) return File.OpenRead(p);
+                string alt = Path.Combine(baseDir, "FunCheat", fileName);
+                if (File.Exists(alt)) return File.OpenRead(alt);
+            }
+            catch { }
+            return null;
+        }
+
         private static Texture2D LoadProvidedFireTexture()
         {
             try
             {
-                Assembly asm = Assembly.GetExecutingAssembly();
-                Stream stream = asm.GetManifestResourceStream(FireTextureResource);
+                Stream stream = TryOpenDiskResource("FireTexture.png");
                 if (stream == null)
                 {
-                    string[] names = asm.GetManifestResourceNames();
-                    for (int i = 0; i < names.Length; i++)
+                    Assembly asm = Assembly.GetExecutingAssembly();
+                    stream = asm.GetManifestResourceStream(FireTextureResource);
+                    if (stream == null)
                     {
-                        if (names[i].EndsWith("FireTexture.png", StringComparison.OrdinalIgnoreCase))
+                        string[] names = asm.GetManifestResourceNames();
+                        for (int i = 0; i < names.Length; i++)
                         {
-                            stream = asm.GetManifestResourceStream(names[i]);
-                            break;
+                            if (names[i].EndsWith("FireTexture.png", StringComparison.OrdinalIgnoreCase))
+                            {
+                                stream = asm.GetManifestResourceStream(names[i]);
+                                break;
+                            }
                         }
                     }
                 }
@@ -339,17 +358,11 @@ namespace OpenCodeCheats
                 byte[] data;
                 using (stream)
                 {
-                    data = new byte[stream.Length];
-                    int read = 0;
-                    while (read < data.Length)
-                    {
-                        int chunk = stream.Read(data, read, data.Length - read);
-                        if (chunk <= 0)
-                        {
-                            break;
-                        }
-                        read += chunk;
-                    }
+                    MemoryStream ms = new MemoryStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = stream.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                    data = ms.ToArray();
                 }
 
                 Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -1133,17 +1146,21 @@ namespace OpenCodeCheats
         {
             try
             {
-                Assembly asm = Assembly.GetExecutingAssembly();
-                Stream stream = asm.GetManifestResourceStream(ResourceName);
+                Stream stream = TryOpenDiskResource("FireAlarm.wav");
                 if (stream == null)
                 {
-                    string[] names = asm.GetManifestResourceNames();
-                    for (int i = 0; i < names.Length; i++)
+                    Assembly asm = Assembly.GetExecutingAssembly();
+                    stream = asm.GetManifestResourceStream(ResourceName);
+                    if (stream == null)
                     {
-                        if (names[i].EndsWith("FireAlarm.wav", StringComparison.OrdinalIgnoreCase))
+                        string[] names = asm.GetManifestResourceNames();
+                        for (int i = 0; i < names.Length; i++)
                         {
-                            stream = asm.GetManifestResourceStream(names[i]);
-                            break;
+                            if (names[i].EndsWith("FireAlarm.wav", StringComparison.OrdinalIgnoreCase))
+                            {
+                                stream = asm.GetManifestResourceStream(names[i]);
+                                break;
+                            }
                         }
                     }
                 }
@@ -1155,17 +1172,11 @@ namespace OpenCodeCheats
                 byte[] data;
                 using (stream)
                 {
-                    data = new byte[stream.Length];
-                    int read = 0;
-                    while (read < data.Length)
-                    {
-                        int chunk = stream.Read(data, read, data.Length - read);
-                        if (chunk <= 0)
-                        {
-                            break;
-                        }
-                        read += chunk;
-                    }
+                    MemoryStream ms = new MemoryStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = stream.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                    data = ms.ToArray();
                 }
 
                 if (data.Length > 2 && data[0] == 0x1f && data[1] == 0x8b)

@@ -1,4 +1,4 @@
-﻿#pragma warning disable 0169
+#pragma warning disable 0169
 using System.Collections.Generic;
 
 namespace OpenCodeCheats
@@ -1470,6 +1470,62 @@ namespace OpenCodeCheats
             d["Текущая папка: "] = "Current folder: ";
             d["Трек загружен: "] = "Track loaded: ";
             d["Трек играет после вступления и повторяется. WAV, OGG или MP3."] = "The track plays after the intro and repeats. WAV, OGG or MP3.";
+            d["ИИ"] = "AI";
+            d["Нейросеть играет сама, камера и режимы просмотра"] = "Neural network plays by itself, camera and view modes";
+            d["МОДЕЛЬ"] = "MODEL";
+            d["Выбери локальную GGUF-модель и запусти локальный llama-server. Можно вставить полный путь к .gguf вручную."] = "Select a local GGUF model and start local llama-server. You can also paste a full .gguf path manually.";
+            d["Путь к .gguf модели"] = "Path to .gguf model";
+            d["Сканировать модели"] = "Scan models";
+            d["Применить путь"] = "Apply path";
+            d["Модели .gguf не найдены. Положи их в BepInEx/plugins/FunCheat/ai/models/ или выбери путь вручную."] = "No .gguf models found. Put them in BepInEx/plugins/FunCheat/ai/models/ or choose a path manually.";
+            d["Runtime: "] = "Runtime: ";
+            d["llama-server.exe не найден (ожидается BepInEx/plugins/FunCheat/ai/llama-server.exe)"] = "llama-server.exe not found (expected at BepInEx/plugins/FunCheat/ai/llama-server.exe)";
+            d["УПРАВЛЕНИЕ ИИ"] = "AI CONTROL";
+            d["Статус сервера"] = "Server status";
+            d["Порт"] = "Port";
+            d["Модель"] = "Model";
+            d["(не выбрана)"] = "(not selected)";
+            d["Сервер готов"] = "Server ready";
+            d["Запустить сервер"] = "Start server";
+            d["Остановить сервер"] = "Stop server";
+            d["Заселить ИИ в игру"] = "Insert AI into game";
+            d["Остановить ИИ"] = "Stop AI";
+            d["Следующий этаж"] = "Next floor";
+            d["КАМЕРА"] = "CAMERA";
+            d["Режим"] = "Mode";
+            d["POV ИИ"] = "AI POV";
+            d["Сверху"] = "Above";
+            d["Свободный полёт"] = "Free fly";
+            d["В игре (меню закрыто): V переключает вид. В свободном полёте: WASD движение, мышь обзор, E/Q вверх/вниз, Shift быстрее, Ctrl медленнее. F3 открывает меню."] = "In game (menu closed): V switches view. In free fly: WASD move, mouse look, E/Q up/down, Shift faster, Ctrl slower. F3 opens menu.";
+            d["СТАТУС ИИ"] = "AI STATUS";
+            d["Активен"] = "Active";
+            d["Действие"] = "Action";
+            d["Статус"] = "Status";
+            d["Причина: "] = "Reason: ";
+            d["Кнопка \"Следующий этаж\" нажимается на экране лифта/питстопа автоматически после запроса, либо переводит на следующий этаж."] = "The \"Next floor\" button is pressed automatically on elevator/pitstop screen after request, or moves to the next floor.";
+            d["Запуск llama-server..."] = "Starting llama-server...";
+            d["Сервер остановлен"] = "Server stopped";
+            d["ИИ выключен"] = "AI disabled";
+            d["ИИ заселён в игру. Закрой меню (F3), чтобы он начал играть."] = "AI inserted into the game. Close the menu (F3) so it can start playing.";
+            d["Путь модели сохранён"] = "Model path saved";
+            d["Моделей найдено: "] = "Models found: ";
+            d["Модель: "] = "Model: ";
+            d["Остановлен"] = "Stopped";
+            d["Готов"] = "Ready";
+            d["ИИ выключен"] = "AI disabled";
+            d["ИИ активен"] = "AI active";
+            d["ИИ активен и начинает проходить этаж"] = "AI is active and starts playing the floor";
+            d["ИИ думает..."] = "AI thinking...";
+            d["Иду к тетради"] = "Going to notebook";
+            d["Иду к лифту выхода"] = "Going to exit elevator";
+            d["Этаж пройден. Нажми \"Следующий этаж\"."] = "Floor completed. Press \"Next floor\".";
+            d["Питстоп. Нажми \"Следующий этаж\"."] = "Pitstop. Press \"Next floor\".";
+            d["Переход на следующий этаж..."] = "Moving to next floor...";
+            d["Запуск следующего этажа..."] = "Starting next floor...";
+            d["Выход не найден"] = "Exit not found";
+            d["Тетради не найдены, ищу выход..."] = "No notebooks found, looking for exit...";
+            d["Застрял, перестраиваю путь..."] = "Stuck, rebuilding path...";
+            d["Нет игрока. Зайди на этаж."] = "No player. Enter a floor.";
             d["Файл не выбран"] = "No file selected";
             d["Файл не найден"] = "File not found";
             d["Формат не поддерживается"] = "Format not supported";

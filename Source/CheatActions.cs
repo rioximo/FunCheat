@@ -1166,6 +1166,53 @@ namespace OpenCodeCheats
             CheatUI.Notify("Телепорт к: " + ItemName(nearest.item), CheatUI.Success);
         }
 
+        private static List<Door> CollectAllDoors(EnvironmentController ec)
+        {
+            HashSet<Door> set = new HashSet<Door>();
+            List<Door> list = new List<Door>();
+            Action<Door> add = delegate(Door d)
+            {
+                if (d != null && set.Add(d)) list.Add(d);
+            };
+            try
+            {
+                if (ec.standardDoors != null)
+                {
+                    for (int i = 0; i < ec.standardDoors.Count; i++) add(ec.standardDoors[i]);
+                }
+            }
+            catch { }
+            try
+            {
+                if (ec.cells != null)
+                {
+                    int w = ec.levelSize.x;
+                    int h = ec.levelSize.z;
+                    for (int x = 0; x < w; x++)
+                    {
+                        for (int z = 0; z < h; z++)
+                        {
+                            Cell c = null;
+                            try { c = ec.cells[x, z]; } catch { }
+                            if (c == null || c.doors == null) continue;
+                            for (int k = 0; k < c.doors.Count; k++) add(c.doors[k]);
+                        }
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                Door[] all = UnityEngine.Object.FindObjectsOfType<Door>();
+                if (all != null)
+                {
+                    for (int i = 0; i < all.Length; i++) add(all[i]);
+                }
+            }
+            catch { }
+            return list;
+        }
+
         public static void OpenAllDoors()
         {
             EnvironmentController ec = CheatState.Ec;
@@ -1174,9 +1221,10 @@ namespace OpenCodeCheats
                 return;
             }
             int count = 0;
-            for (int i = 0; i < ec.standardDoors.Count; i++)
+            List<Door> allDoors = CollectAllDoors(ec);
+            for (int i = 0; i < allDoors.Count; i++)
             {
-                Door door = ec.standardDoors[i];
+                Door door = allDoors[i];
                 if (door != null)
                 {
                     door.Unlock();
@@ -1195,9 +1243,10 @@ namespace OpenCodeCheats
                 return;
             }
             int count = 0;
-            for (int i = 0; i < ec.standardDoors.Count; i++)
+            List<Door> allDoors = CollectAllDoors(ec);
+            for (int i = 0; i < allDoors.Count; i++)
             {
-                Door door = ec.standardDoors[i];
+                Door door = allDoors[i];
                 if (door != null)
                 {
                     door.Shut();
@@ -1215,9 +1264,10 @@ namespace OpenCodeCheats
                 return;
             }
             int count = 0;
-            for (int i = 0; i < ec.standardDoors.Count; i++)
+            List<Door> allDoors = CollectAllDoors(ec);
+            for (int i = 0; i < allDoors.Count; i++)
             {
-                Door door = ec.standardDoors[i];
+                Door door = allDoors[i];
                 if (door != null)
                 {
                     door.Shut();
@@ -1236,9 +1286,10 @@ namespace OpenCodeCheats
                 return;
             }
             int count = 0;
-            for (int i = 0; i < ec.standardDoors.Count; i++)
+            List<Door> allDoors = CollectAllDoors(ec);
+            for (int i = 0; i < allDoors.Count; i++)
             {
-                Door door = ec.standardDoors[i];
+                Door door = allDoors[i];
                 if (door != null)
                 {
                     door.Unlock();

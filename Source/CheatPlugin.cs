@@ -108,7 +108,7 @@ namespace OpenCodeCheats
                     Time.timeScale = 0f;
                 }
 
-                CheatAi.Update();
+                CheatMinimap.Update();
                 CheatActions.Apply();
                 CheatActions.LateApply();
                 CheatFloors.Update();
@@ -156,7 +156,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawMarkers();
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
-                CheatAi.OnGUI();
+                CheatMinimap.Draw();
             }
             catch (Exception ex)
             {
@@ -323,8 +323,7 @@ namespace OpenCodeCheats
             CheatFloors.Cleanup();
             CheatNpcDrag.Cancel();
             CheatMusic.Cleanup();
-            CheatAi.Deactivate();
-            CheatAiServer.Stop();
+            CheatMinimap.Cleanup();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

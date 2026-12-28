@@ -9,7 +9,7 @@ namespace OpenCodeCheats
     {
         public const string Guid = "com.opencode.baldicheat";
         public const string Name = "FunCheat";
-        public const string Version = "2.9.4";
+        public const string Version = "2.9.5";
 
         public static bool MenuOpen;
         public static bool CloseRequested;
@@ -184,16 +184,15 @@ namespace OpenCodeCheats
         public static List<ItemObject> ItemCache = new List<ItemObject>();
         public static bool ItemCacheBuilt;
 
-        // AI runtime
-        public static bool AiLive;
-        public static bool AiGameControl;
-        public static bool AiInputControl;
-        public static bool AiTexturesAllowed;
-        public static bool AiInternet;
-        public static bool AiInputPassthrough;
-        public static bool AiBusy;
-        public static int AiPort = 8799;
-        public static string AiStatus = "ИИ выключен";
+        // Minimap / radar runtime
+        public static bool MinimapEnabled;
+        public static bool MinimapNpcs = true;
+        public static bool MinimapNotebooks = true;
+        public static bool MinimapItems;
+        public static bool MinimapElevators = true;
+        public static float MinimapSize = 240f;
+        public static float MinimapOpacity = 0.92f;
+        public static int MinimapCorner;
 
         // Timers
         public static float LifeTimer;
@@ -251,7 +250,7 @@ namespace OpenCodeCheats
                    NoFog || FreezeNpcs || FreezePlayer || Invisible || BlockRandomEvents ||
                    NpcDragEnabled ||
                    (MarkersEnabled && (NpcMarkers || ItemMarkers || NotebookMarkers)) ||
-                   NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f || AiLive;
+                   NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f || MinimapEnabled;
         }
 
         public static int ActiveCheatCount()
@@ -277,7 +276,7 @@ namespace OpenCodeCheats
             if (MarkersEnabled && ItemMarkers) n++;
             if (MarkersEnabled && NotebookMarkers) n++;
             if (NpcMapMarkers || Mathf.Abs(TimeScale - 1f) > 0.001f) n++;
-            if (AiLive) n++;
+            if (MinimapEnabled) n++;
             return n;
         }
     }

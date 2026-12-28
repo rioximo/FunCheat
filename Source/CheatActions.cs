@@ -2429,6 +2429,14 @@ namespace OpenCodeCheats
             CheatState.ItemMarkers = false;
             CheatState.NotebookMarkers = false;
             CheatState.MarkerRange = 80f;
+            CheatState.MinimapEnabled = false;
+            CheatState.MinimapNpcs = true;
+            CheatState.MinimapNotebooks = true;
+            CheatState.MinimapItems = false;
+            CheatState.MinimapElevators = true;
+            CheatState.MinimapSize = 240f;
+            CheatState.MinimapOpacity = 0.92f;
+            CheatState.MinimapCorner = 0;
             CheatState.HasWindowPosition = false;
             CheatState.WindowX = 0f;
             CheatState.WindowY = 0f;
@@ -2498,6 +2506,11 @@ namespace OpenCodeCheats
             CheatState.LightIntensity = Mathf.Clamp(CheatState.LightIntensity, 0.2f, 8f);
             CheatState.SpawnCount = Mathf.Clamp(CheatState.SpawnCount, 1, 12);
             CheatState.MarkerRange = Mathf.Clamp(CheatState.MarkerRange, 10f, 150f);
+            if (float.IsNaN(CheatState.MinimapSize) || float.IsInfinity(CheatState.MinimapSize)) CheatState.MinimapSize = 240f;
+            if (float.IsNaN(CheatState.MinimapOpacity) || float.IsInfinity(CheatState.MinimapOpacity)) CheatState.MinimapOpacity = 0.92f;
+            CheatState.MinimapSize = Mathf.Clamp(CheatState.MinimapSize, 140f, 420f);
+            CheatState.MinimapOpacity = Mathf.Clamp(CheatState.MinimapOpacity, 0.30f, 1f);
+            CheatState.MinimapCorner = Mathf.Clamp(CheatState.MinimapCorner, 0, 3);
             if (float.IsNaN(CheatState.CustomMusicVolume) || float.IsInfinity(CheatState.CustomMusicVolume))
             {
                 CheatState.CustomMusicVolume = 0.5f;
@@ -2519,6 +2532,7 @@ namespace OpenCodeCheats
                 "oc_time", "oc_noclip", "oc_noclip_inv", "oc_jump", "oc_look", "oc_light",
                 "oc_fog", "oc_freeze", "oc_block", "oc_npcdrag", "oc_invis", "oc_plfreeze", "oc_sort", "oc_evfilter",
                 "oc_mark_on", "oc_mark_npc", "oc_mark_item", "oc_mark_nb", "oc_mark_r", "oc_map_npc",
+                "oc_mm_on", "oc_mm_size", "oc_mm_op", "oc_mm_corner", "oc_mm_npc", "oc_mm_nb", "oc_mm_item", "oc_mm_elev",
                 "oc_win", "oc_win_x", "oc_win_y",
                 "oc_light_i", "oc_spawn_n", "oc_stamina_max", "oc_walk", "oc_run",
                 "oc_height", "oc_jump_h", "oc_reach", "oc_noclip_s", "oc_timescale", "oc_fov",
@@ -2628,6 +2642,7 @@ namespace OpenCodeCheats
             CheatState.ItemMarkers = false;
             CheatState.NotebookMarkers = false;
             CheatState.NpcMapMarkers = false;
+            CheatState.MinimapEnabled = false;
             ClearNpcMapIcons();
             ResetTimeScale();
             ResetTimeModifiers();
@@ -2736,6 +2751,14 @@ namespace OpenCodeCheats
             AppendPair(sb, "mark", CheatState.ShowWatermark ? "1" : "0");
             AppendPair(sb, "music", CheatState.CustomMusicEnabled ? "1" : "0");
             AppendPair(sb, "music_vol", F(CheatState.CustomMusicVolume));
+            AppendPair(sb, "mm_on", CheatState.MinimapEnabled ? "1" : "0");
+            AppendPair(sb, "mm_size", F(CheatState.MinimapSize));
+            AppendPair(sb, "mm_op", F(CheatState.MinimapOpacity));
+            AppendPair(sb, "mm_corner", CheatState.MinimapCorner.ToString(CultureInfo.InvariantCulture));
+            AppendPair(sb, "mm_npc", CheatState.MinimapNpcs ? "1" : "0");
+            AppendPair(sb, "mm_nb", CheatState.MinimapNotebooks ? "1" : "0");
+            AppendPair(sb, "mm_item", CheatState.MinimapItems ? "1" : "0");
+            AppendPair(sb, "mm_elev", CheatState.MinimapElevators ? "1" : "0");
             return sb.ToString();
         }
 
@@ -2796,6 +2819,14 @@ namespace OpenCodeCheats
             CheatState.ShowWatermark = B(values, "mark", true);
             CheatState.CustomMusicEnabled = B(values, "music", false);
             CheatState.CustomMusicVolume = N(values, "music_vol", 0.5f);
+            CheatState.MinimapEnabled = B(values, "mm_on", false);
+            CheatState.MinimapSize = N(values, "mm_size", 240f);
+            CheatState.MinimapOpacity = N(values, "mm_op", 0.92f);
+            CheatState.MinimapCorner = (int)N(values, "mm_corner", 0f);
+            CheatState.MinimapNpcs = B(values, "mm_npc", true);
+            CheatState.MinimapNotebooks = B(values, "mm_nb", true);
+            CheatState.MinimapItems = B(values, "mm_item", false);
+            CheatState.MinimapElevators = B(values, "mm_elev", true);
             ClampSettings();
             ResetTimeModifiers();
         }
@@ -3170,6 +3201,14 @@ namespace OpenCodeCheats
             CheatState.CustomMusicEnabled = PlayerPrefs.GetInt("oc_music_on", 0) == 1;
             CheatState.CustomMusicPath = PlayerPrefs.GetString("oc_music_path", "");
             CheatState.CustomMusicVolume = PlayerPrefs.GetFloat("oc_music_vol", 0.5f);
+            CheatState.MinimapEnabled = PlayerPrefs.GetInt("oc_mm_on", 0) == 1;
+            CheatState.MinimapSize = PlayerPrefs.GetFloat("oc_mm_size", 240f);
+            CheatState.MinimapOpacity = PlayerPrefs.GetFloat("oc_mm_op", 0.92f);
+            CheatState.MinimapCorner = PlayerPrefs.GetInt("oc_mm_corner", 0);
+            CheatState.MinimapNpcs = PlayerPrefs.GetInt("oc_mm_npc", 1) == 1;
+            CheatState.MinimapNotebooks = PlayerPrefs.GetInt("oc_mm_nb", 1) == 1;
+            CheatState.MinimapItems = PlayerPrefs.GetInt("oc_mm_item", 0) == 1;
+            CheatState.MinimapElevators = PlayerPrefs.GetInt("oc_mm_elev", 1) == 1;
             // v2: 0 — авто по языку системы. Старые настройки 0/1 означали
             // русский/английский, поэтому переносим их без потери выбора.
             int language;
@@ -3256,6 +3295,14 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_music_on", CheatState.CustomMusicEnabled ? 1 : 0);
             PlayerPrefs.SetString("oc_music_path", CheatState.CustomMusicPath ?? "");
             PlayerPrefs.SetFloat("oc_music_vol", CheatState.CustomMusicVolume);
+            PlayerPrefs.SetInt("oc_mm_on", CheatState.MinimapEnabled ? 1 : 0);
+            PlayerPrefs.SetFloat("oc_mm_size", CheatState.MinimapSize);
+            PlayerPrefs.SetFloat("oc_mm_op", CheatState.MinimapOpacity);
+            PlayerPrefs.SetInt("oc_mm_corner", CheatState.MinimapCorner);
+            PlayerPrefs.SetInt("oc_mm_npc", CheatState.MinimapNpcs ? 1 : 0);
+            PlayerPrefs.SetInt("oc_mm_nb", CheatState.MinimapNotebooks ? 1 : 0);
+            PlayerPrefs.SetInt("oc_mm_item", CheatState.MinimapItems ? 1 : 0);
+            PlayerPrefs.SetInt("oc_mm_elev", CheatState.MinimapElevators ? 1 : 0);
             if (CheatState.HasWindowPosition)
             {
                 PlayerPrefs.SetInt("oc_win", 1);

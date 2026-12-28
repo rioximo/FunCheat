@@ -58,7 +58,7 @@ namespace OpenCodeCheats
 
         public static readonly string[] TabNames = new string[]
         {
-            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "ИИ", "Настройки"
+            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Радар", "Настройки"
         };
 
         private static readonly string[] TabDescriptions = new string[]
@@ -70,7 +70,7 @@ namespace OpenCodeCheats
             "Жизни, таймер, тетради и статус уровня",
             "Случайные события и управление ими",
             "Переходы между этажами F1-F5 через лифт",
-            "Нейросеть играет сама, камера и режимы просмотра",
+            "Живая мини-карта этажа с метками и настройками",
             "Язык, оформление и пресеты"
         };
 
@@ -840,7 +840,7 @@ namespace OpenCodeCheats
             float descH = descBottom - descY;
             if (descH > 28f)
             {
-                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, ИИ и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «ИИ» можно запустить локальную нейросеть, заселить её в игру и смотреть от её лица, сверху или в свободном полёте. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
+                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
                 string shown = FitParagraph(desc, infoParagraphStyle, textW, descH);
                 GUI.Label(new Rect(left, descY, textW, descH), shown, infoParagraphStyle);
             }
@@ -980,7 +980,7 @@ namespace OpenCodeCheats
                 case 4: DrawGameTab(); break;
                 case 5: DrawEventsTab(); break;
                 case 6: DrawFloorsTab(); break;
-                case 7: DrawAiTab(); break;
+                case 7: DrawRadarTab(); break;
                 case 8: DrawSettingsTab(); break;
                 default: DrawPlayerTab(); break;
             }
@@ -1691,84 +1691,45 @@ namespace OpenCodeCheats
             }
         }
 
-        private static string aiModelInput = "";
-        private static readonly List<string> aiModelChoices = new List<string>();
-        private static float aiModelScanTime;
-
-        private static void RefreshAiModelChoices()
+        private static void DrawRadarTab()
         {
-            aiModelChoices.Clear();
-            List<string> models = CheatAiServer.ListModels();
-            for (int i = 0; i < models.Count; i++) aiModelChoices.Add(models[i]);
-            aiModelScanTime = Time.unscaledTime;
-            if (string.IsNullOrEmpty(aiModelInput)) aiModelInput = CheatAiServer.ModelPath;
-        }
+            Section("МИНИ-КАРТА");
+            Toggle("Показывать мини-карту", ref CheatState.MinimapEnabled,
+                "Живая карта этажа поверх игры: комнаты, стены, двери, лифты и метки. Скрывается в меню и при открытой игровой карте.", null);
+            Small("Радар показывает весь этаж сверху: цвет пола зависит от комнаты, стены светлые, двери жёлтые (открытые — зелёные, запертые — красные). Стрелка — игрок, красные точки — NPC, золотые — тетради, голубые — предметы, фиолетовые квадраты — лифты.");
 
-        private static void DrawAiTab()
-        {
-            if (aiModelChoices.Count == 0 && Time.unscaledTime - aiModelScanTime > 2f)
-                RefreshAiModelChoices();
-
-            Section("МОДЕЛЬ");
-            Small("Выбери локальную GGUF-модель и запусти локальный llama-server. Можно вставить полный путь к .gguf вручную.");
-            if (string.IsNullOrEmpty(aiModelInput)) aiModelInput = CheatAiServer.ModelPath;
-            string nextModel = WideField(aiModelInput, 0xA1001);
-            if (nextModel != aiModelInput)
+            Section("ПРЕВЬЮ");
+            Rect preview = GUILayoutUtility.GetRect(cw, 240f, GUILayout.Width(cw), GUILayout.Height(240f));
+            if (Event.current.type == EventType.Repaint)
             {
-                aiModelInput = nextModel;
-                CheatAiServer.SetModelPath(aiModelInput);
+                Rect box = new Rect(preview.x + Inset, preview.y + 2f, preview.width - Inset * 2f, preview.height - 6f);
+                CheatMinimap.DrawPreview(box);
             }
-            Row2("Сканировать модели", "Применить путь", false, false,
-                delegate() { RefreshAiModelChoices(); CheatUI.Notify("Моделей найдено: " + aiModelChoices.Count); },
-                delegate() { CheatAiServer.SetModelPath(aiModelInput); CheatUI.Notify("Путь модели сохранён"); });
 
-            int show = Mathf.Min(aiModelChoices.Count, 8);
-            for (int i = 0; i < show; i++)
+            Section("ВИД");
+            Slider("Размер", ref CheatState.MinimapSize, 140f, 420f, "0");
+            Slider("Прозрачность", ref CheatState.MinimapOpacity, 0.30f, 1f, "0.00");
+            Small("Угол экрана");
+            Rect cornerRow = GUILayoutUtility.GetRect(cw, BtnH + 6f, GUILayout.Width(cw), GUILayout.Height(BtnH + 6f));
+            float cLeft = cornerRow.x + Inset;
+            float cRight = cornerRow.xMax - Inset;
+            float cGap = 8f;
+            float cW = (cRight - cLeft - cGap * 3f) / 4f;
+            string[] corners = new string[] { "Сверху справа", "Сверху слева", "Снизу справа", "Снизу слева" };
+            for (int i = 0; i < 4; i++)
             {
-                string m = aiModelChoices[i];
-                string name = System.IO.Path.GetFileName(m);
-                bool selected = string.Equals(CheatAiServer.ModelPath, m, StringComparison.OrdinalIgnoreCase) || string.Equals(aiModelInput, m, StringComparison.OrdinalIgnoreCase);
-                if (WideBtn((selected ? "> " : "") + name, false, false))
+                if (ButtonRect(new Rect(cLeft + (cW + cGap) * i, cornerRow.y, cW, BtnH), corners[i], false, CheatState.MinimapCorner == i))
                 {
-                    aiModelInput = m;
-                    CheatAiServer.SetModelPath(m);
-                    CheatUI.Notify("Модель: " + name);
+                    CheatState.MinimapCorner = i;
                 }
             }
-            if (aiModelChoices.Count == 0)
-                Small("Модели .gguf не найдены. Положи их в BepInEx/plugins/FunCheat/ai/models/ или выбери путь вручную.");
-            Small("Runtime: " + (CheatAiServer.HasRuntime ? CheatAiServer.RuntimeExe : "llama-server.exe не найден (ожидается BepInEx/plugins/FunCheat/ai/llama-server.exe)"));
 
-            Section("УПРАВЛЕНИЕ ИИ");
-            Stat("Статус сервера", CheatAiServer.Status);
-            Stat("Порт", CheatAiServer.Port.ToString());
-            Stat("Модель", string.IsNullOrEmpty(CheatAiServer.ModelPath) ? "(не выбрана)" : System.IO.Path.GetFileName(CheatAiServer.ModelPath));
-            Row2(CheatAiServer.Ready ? "Сервер готов" : "Запустить сервер", "Остановить сервер", false, !CheatAiServer.Ready,
-                delegate() { CheatAiServer.SetModelPath(aiModelInput); CheatAiServer.Start(); CheatUI.Notify("Запуск llama-server..."); },
-                delegate() { CheatAiServer.Stop(); CheatUI.Notify("Сервер остановлен"); });
-            Row2(CheatAi.Active ? "Остановить ИИ" : "Заселить ИИ в игру", "Следующий этаж", !CheatAi.Active, false,
-                delegate() { if (CheatAi.Active) { CheatAi.Deactivate(); Notify("ИИ выключен"); } else { if (!CheatAiServer.Ready) { CheatAiServer.SetModelPath(aiModelInput); CheatAiServer.Start(); } CheatAi.Activate(); Notify("ИИ заселён в игру. Закрой меню (F3), чтобы он начал играть."); CheatState.CloseRequested = true; } },
-                delegate() { CheatAi.NextFloor(); });
-
-            Section("КАМЕРА");
-            Stat("Режим", CheatAi.ViewModeName());
-            Row3("POV ИИ", "Сверху", "Свободный полёт",
-                CheatAi.ViewMode == CheatAi.ViewModeKind.Pov,
-                CheatAi.ViewMode == CheatAi.ViewModeKind.Above,
-                CheatAi.ViewMode == CheatAi.ViewModeKind.FreeFly,
-                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.Pov); },
-                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.Above); },
-                delegate() { CheatAi.SetViewMode(CheatAi.ViewModeKind.FreeFly); });
-            Small("В игре (меню закрыто): V переключает вид. В свободном полёте: WASD движение, мышь обзор, E/Q вверх/вниз, Shift быстрее, Ctrl медленнее. F3 открывает меню.");
-
-            Section("СТАТУС ИИ");
-            Stat("Активен", CheatAi.Active ? "да" : "нет");
-            Stat("Этаж", CheatFloors.CurrentFloor().ToString());
-            Stat("Действие", CheatAi.LastAction);
-            Stat("Статус", CheatAi.StatusText);
-            if (!string.IsNullOrEmpty(CheatAi.LastReason))
-                Small("Причина: " + CheatAi.LastReason);
-            Small("Кнопка \"Следующий этаж\" нажимается на экране лифта/питстопа автоматически после запроса, либо переводит на следующий этаж.");
+            Section("МЕТКИ");
+            Toggle("NPC", ref CheatState.MinimapNpcs);
+            Toggle("Тетради", ref CheatState.MinimapNotebooks);
+            Toggle("Предметы", ref CheatState.MinimapItems);
+            Toggle("Лифты", ref CheatState.MinimapElevators);
+            Small("Мини-карта не перекрывает игровую карту и автоматически скрывается, когда открыто меню FunCheat. Настройки сохраняются между запусками.");
         }
         private static void DrawSettingsTab()
         {
@@ -1879,7 +1840,7 @@ namespace OpenCodeCheats
             }
 
             Section("СПРАВКА И ФУНКЦИИ");
-            Small("Управление: F3 открывает и закрывает меню, клавиши 1-8 переключают вкладки, колесо мыши и полоса прокрутки листают содержимое.");
+            Small("Управление: F3 открывает и закрывает меню, клавиши 1-9 переключают вкладки, колесо мыши и полоса прокрутки листают содержимое.");
             Small("Игрок: бессмертие от Балди, бесконечная выносливость и её лимит, скорость ходьбы и бега, восстановление выносливости и сброс скоростей.");
             Small("Движение: noclip и скрытый полёт с настройкой скорости, прыжок в любом месте, высота прыжка, рост игрока, дальность взаимодействия, обзор мышью, заморозка игрока.");
             Small("Телепорт: к курсору, вперёд на 12 метров, к Baldi, к лифту, в случайную комнату, по координатам X, Y и Z, быстрые точки с сохранением и возвратом, копирование и вставка позиции.");
@@ -1891,6 +1852,7 @@ namespace OpenCodeCheats
             Small("Игра: бесконечные жизни, таймер и YTP, масштаб времени ползунком и кнопками 0.5x, 1x, 2x и 4x, жизни +1, +5 и 99, время +1 и +5 минут, собрать все тетради, завершить или перезапустить уровень, статус уровня с позицией, жизнями и таймером.");
             Small("События: список всех событий с запуском любого по кнопке в строке, случайное событие, следующее событие, остановить все, блокировка случайных событий, фильтр «только доступные».");
             Small("Этажи: кнопки F1-F5. Переход идёт через лифт, игрок окажется в кабине нужного этажа.");
+            Small("Радар: живая мини-карта этажа поверх игры. Видны комнаты по цветам, стены, двери (жёлтые — закрыты, зелёные — открыты, красные — заперты), лифты, NPC, тетради и предметы. Настраиваются размер, прозрачность, угол экрана и набор меток; есть превью во вкладке.");
             Small("Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить её.");
             Small("Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню.");
             Small("Требования: Baldi's Basics Plus 0.14 и новее, BepInEx 5.4.23.6 и новее. Установка: распаковать архив в папку игры, чтобы появился файл BepInEx/plugins/FunCheat/FunCheat.dll, затем запустить игру и нажать F3.");
@@ -2815,7 +2777,7 @@ namespace OpenCodeCheats
                 case 4: return IcGame;
                 case 5: return IcEvents;
                 case 6: return IcLevel;
-                case 7: return IcAi;
+                case 7: return IcMap;
                 case 8: return IcGear;
                 default: return IcStyle;
             }
@@ -2855,15 +2817,10 @@ namespace OpenCodeCheats
                 case "СПРАВКА И ФУНКЦИИ": return IcHelp;
                 case "ДИАГНОСТИКА": return IcDiag;
                 case "СИД УРОВНЯ": return IcNote;
-                case "ИИ": return IcAi;
-                case "МОДЕЛЬ": return IcPlugin;
-                case "УПРАВЛЕНИЕ ИИ": return IcAi;
-                case "КАМЕРА": return IcMove;
-                case "СТАТУС ИИ": return IcStatus;
-                case "BALDI AI": return IcAi;
-                case "ЧАТ": return IcActive;
-                case "ПРАВА": return IcStatus;
-                case "ТЕКСТУРЫ": return IcStyle;
+                case "РАДАР": return IcMap;
+                case "ПРЕВЬЮ": return IcMap;
+                case "МЕТКИ": return IcMark;
+                case "ВИД": return IcStyle;
                 default: return IcList;
             }
         }

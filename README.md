@@ -1,4 +1,4 @@
-# FunCheat
+﻿# FunCheat
 
 FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, gameplay tweaks, floor tools, a full built-in function guide, and a live floor minimap (Radar).
 
@@ -13,7 +13,6 @@ FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, 
   - Shows rooms colored by room color, walls, doors (yellow - closed, green - open, red - locked), elevators, a rotated player arrow, NPCs, notebooks and items.
   - Settings: show/hide, size (140-420), opacity, screen corner (4 corners), and marker toggles for NPCs, notebooks, items and elevators. Includes a live preview in the tab and is saved between launches.
   - Hidden automatically while the FunCheat menu or the in-game map is open.
-- **Removed the AI player mode completely**: the AI tab, camera modes, `ai_api.txt`, the `ai\` runtime folder and all AI settings/patch hooks are gone. FunCheat no longer uses any external API or local llama-server.
 - Kept everything from 2.9.4: dependency on **BaldiDevAPI** and the lightweight DLL (~1.8 MB, resources are loaded from the plugin folder instead of being embedded).
 - Kept everything from 2.9.3: the PineDebug-style fullscreen menu, the custom music player (WAV, OGG, MP3, M4A) with intro/elevator/Johnny's Store handling, the "Freeze player" save fix, and the 31 interface languages.
 

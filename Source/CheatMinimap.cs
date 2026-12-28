@@ -133,6 +133,23 @@ namespace OpenCodeCheats
                         Door door = null;
                         bool hasDoor = false;
                         try { hasDoor = cell.DoorInDirection(dir, out door); } catch { }
+                        if (!hasDoor)
+                        {
+                            try
+                            {
+                                if (cell.doorHere && cell.doorDirs != null)
+                                {
+                                    for (int k = 0; k < cell.doorDirs.Count; k++)
+                                    {
+                                        if (cell.doorDirs[k] != dir) continue;
+                                        hasDoor = true;
+                                        if (cell.doors != null && k < cell.doors.Count) door = cell.doors[k];
+                                        break;
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
                         if (hasDoor)
                         {
                             Color32 dc = door == null ? doorClosed :

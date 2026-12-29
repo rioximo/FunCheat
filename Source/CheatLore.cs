@@ -5,22 +5,23 @@ using UnityEngine.SceneManagement;
 
 namespace OpenCodeCheats
 {
-    // «Школьное радио» — скрытые объявления по громкоговорителю, дополняющие
+    // «Школьное радио» — жуткие объявления по громкоговорителю, дополняющие
     // лор школы №19. Записи открываются по мере игры и использования чита,
-    // показываются плашкой поверх экрана со звонком и хранятся в архиве
-    // (вкладка «Настройки» -> «Архив радиоузла»). Звук синтезируется в памяти,
+    // показываются пугающей плашкой поверх экрана со скрежещущим звонком и
+    // хранятся в архиве (вкладка «Настройки» -> «Архив радиоузла»).
+    // Радио можно выключить или стереть архив. Звук синтезируется в памяти,
     // поэтому внешние файлы не нужны.
     public static class CheatLore
     {
         public const int Count = 8;
         private const string PrefPrefix = "oc_lore_";
 
-        private const float BannerSustain = 7.4f;
-        private const float TypeDelay = 0.25f;
-        private const float TypeSpeed = 0.022f;
-        private const float FadeIn = 0.35f;
-        private const float FadeOut = 0.6f;
-        private const float BannerGap = 1.2f;
+        private const float BannerSustain = 9.0f;
+        private const float TypeDelay = 0.42f;
+        private const float TypeSpeed = 0.020f;
+        private const float FadeIn = 0.22f;
+        private const float FadeOut = 0.65f;
+        private const float BannerGap = 1.5f;
 
         // 1. Первый чит в забеге       2. Бессмертие          3. Noclip
         // 4. Заморозка NPC             5. Свет выключен       6. Все тетради
@@ -36,14 +37,14 @@ namespace OpenCodeCheats
 
         private static readonly string[] Texts = new string[]
         {
-            "Внимание! Ученик использует постороннее программное обеспечение. Администрация уже в курсе.",
-            "Балди больше не может тебя поймать. Но он всё ещё помнит твоё имя.",
-            "Ученик прошёл сквозь стену. Просьба к учителям не подавать виду, что стен здесь нет.",
-            "Учителя замерли. Перемена длится дольше, чем кажется.",
-            "Свет в школе погас. Пожарной тревоги не будет: сегодня в школе №19 тихий час.",
-            "Девятнадцатая тетрадь найдена. Внутри только одна запись: «не выключай свет».",
-            "Пятый этаж — последний в расписании. Но в старом плане школы есть ещё один.",
-            "Ты прошёл все пять этажей. Шестой не закрыт — он просто вычеркнут из расписания. Кабинет 19 ждёт."
+            "Внимание! Ученик использует постороннее программное обеспечение. Мы видим тебя. Мы всегда видели тебя в этой школе.",
+            "Балди больше не может тебя поймать. Поэтому школа позвала кого-то пострашнее. Он уже идёт по коридору.",
+            "Ученик прошёл сквозь стену. Учителям приказано не смотреть, как ты проходишь сквозь них. Но они смотрят.",
+            "Учителя замерли. Перемена не кончится, пока ты не отвернёшься. Не проверяй, двигаются ли они, когда ты не смотришь.",
+            "Свет в школе погас. Пожарной тревоги не будет. В темноте школа №19 снимает маску — и ты слышишь, как она дышит.",
+            "Девятнадцатая тетрадь найдена. Внутри — твой почерк: «не выключай свет». Ты не помнишь, как писал это.",
+            "Пятый этаж — последний в расписании. Но лифт всё ещё показывает шестой. Не выходи, когда двери откроются сами.",
+            "Ты прошёл все пять этажей. Шестой не закрыт — он просто вычеркнут из расписания. Кабинет 19 уже открыт. Он ждёт только тебя. Оглянись."
         };
 
         private static readonly bool[] unlocked = new bool[Count];
@@ -55,8 +56,18 @@ namespace OpenCodeCheats
         private static float scanTimer;
         private static bool runUsedCheat;
 
-        private static AudioSource chimeSource;
-        private static AudioClip chimeClip;
+        // Состояния триггеров на прошлом скане: запись открывается только в момент
+        // включения условия. После стирания архива активные сейчас читы не открывают
+        // те же записи заново, пока их не выключат и не включат снова.
+        private static bool prevAnyCheat;
+        private static bool prevGod;
+        private static bool prevNoclip;
+        private static bool prevFreeze;
+        private static bool prevLights;
+        private static bool prevFloor5;
+
+        private static AudioSource scareSource;
+        private static AudioClip scareClip;
 
         private static GUIStyle headerStyle;
         private static GUIStyle textStyle;
@@ -64,8 +75,14 @@ namespace OpenCodeCheats
 
         public static void Init()
         {
+            current = -1;
+            bannerTime = 0f;
+            bannerGap = 0f;
+            pending.Clear();
+            SyncTriggers();
             for (int i = 0; i < Count; i++)
             {
+                queued[i] = false;
                 bool on = false;
                 try
                 {
@@ -104,10 +121,70 @@ namespace OpenCodeCheats
             get { return current >= 0; }
         }
 
+        // Переключатель «Школьное радио» из настроек.
+        public static void OnEnabledChanged(bool enabled)
+        {
+            if (!enabled)
+            {
+                StopAll();
+            }
+            else
+            {
+                scanTimer = 0f;
+            }
+        }
+
+        // Кнопка «Стереть архив»: удаляет все найденные записи и прогресс радио.
+        public static void EraseArchive()
+        {
+            StopAll();
+            for (int i = 0; i < Count; i++)
+            {
+                unlocked[i] = false;
+                try
+                {
+                    PlayerPrefs.DeleteKey(PrefPrefix + i);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            try
+            {
+                PlayerPrefs.Save();
+            }
+            catch (Exception)
+            {
+            }
+            runUsedCheat = false;
+            scanTimer = 0f;
+            SyncTriggers();
+            CheatUI.Notify("Архив радиоузла стёрт", CheatUI.Success);
+        }
+
+        // Запоминает текущее состояние триггеров без открытия записей.
+        private static void SyncTriggers()
+        {
+            prevAnyCheat = CheatState.AnyCheatActive();
+            prevGod = CheatState.GodMode;
+            prevNoclip = CheatState.Noclip;
+            prevFreeze = CheatState.FreezeNpcs;
+            EnvironmentController ec = CheatState.Ec;
+            prevLights = ec != null && IsSchoolLightsOut(ec);
+            prevFloor5 = false;
+            try
+            {
+                prevFloor5 = CheatFloors.CurrentFloor() >= 5;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         // Вызывается хуком после завершения этажа (Harmony-патч BaseGameManager.FinishLevel).
         public static void OnLevelFinished(BaseGameManager manager)
         {
-            if (manager == null)
+            if (manager == null || !CheatState.LoreEnabled)
             {
                 return;
             }
@@ -154,11 +231,24 @@ namespace OpenCodeCheats
 
         public static void NotifyNotebooksCollected()
         {
+            if (!CheatState.LoreEnabled)
+            {
+                return;
+            }
             TryUnlock(IdxNotebooks);
         }
 
         public static void Update()
         {
+            if (!CheatState.LoreEnabled)
+            {
+                if (current >= 0 || pending.Count > 0)
+                {
+                    StopAll();
+                }
+                return;
+            }
+
             UpdateBanner(Time.unscaledDeltaTime);
 
             EnvironmentController ec = CheatState.Ec;
@@ -169,6 +259,12 @@ namespace OpenCodeCheats
                 {
                     runUsedCheat = false;
                 }
+                prevAnyCheat = false;
+                prevGod = false;
+                prevNoclip = false;
+                prevFreeze = false;
+                prevLights = false;
+                prevFloor5 = false;
                 return;
             }
 
@@ -179,37 +275,55 @@ namespace OpenCodeCheats
             }
             scanTimer = 0.25f;
 
-            if (CheatState.AnyCheatActive())
-            {
-                runUsedCheat = true;
-                TryUnlock(IdxCall);
-            }
-            if (CheatState.GodMode)
-            {
-                TryUnlock(IdxGod);
-            }
-            if (CheatState.Noclip)
-            {
-                TryUnlock(IdxNoclip);
-            }
-            if (CheatState.FreezeNpcs)
-            {
-                TryUnlock(IdxFreeze);
-            }
-            if (IsSchoolLightsOut(ec))
-            {
-                TryUnlock(IdxLights);
-            }
+            bool any = CheatState.AnyCheatActive();
+            bool god = CheatState.GodMode;
+            bool noclip = CheatState.Noclip;
+            bool freeze = CheatState.FreezeNpcs;
+            bool lights = IsSchoolLightsOut(ec);
+            bool floor5 = false;
             try
             {
-                if (CheatFloors.CurrentFloor() >= 5)
-                {
-                    TryUnlock(IdxFloor5);
-                }
+                floor5 = CheatFloors.CurrentFloor() >= 5;
             }
             catch (Exception)
             {
             }
+
+            if (any)
+            {
+                runUsedCheat = true;
+                if (!prevAnyCheat)
+                {
+                    TryUnlock(IdxCall);
+                }
+            }
+            if (god && !prevGod)
+            {
+                TryUnlock(IdxGod);
+            }
+            if (noclip && !prevNoclip)
+            {
+                TryUnlock(IdxNoclip);
+            }
+            if (freeze && !prevFreeze)
+            {
+                TryUnlock(IdxFreeze);
+            }
+            if (lights && !prevLights)
+            {
+                TryUnlock(IdxLights);
+            }
+            if (floor5 && !prevFloor5)
+            {
+                TryUnlock(IdxFloor5);
+            }
+
+            prevAnyCheat = any;
+            prevGod = god;
+            prevNoclip = noclip;
+            prevFreeze = freeze;
+            prevLights = lights;
+            prevFloor5 = floor5;
         }
 
         private static bool IsMainMenu()
@@ -258,7 +372,7 @@ namespace OpenCodeCheats
 
         private static void TryUnlock(int index)
         {
-            if (index < 0 || index >= Count || unlocked[index])
+            if (!CheatState.LoreEnabled || index < 0 || index >= Count || unlocked[index])
             {
                 return;
             }
@@ -301,7 +415,7 @@ namespace OpenCodeCheats
                 current = pending.Dequeue();
                 queued[current] = false;
                 bannerTime = 0f;
-                PlayChime();
+                PlayScare();
             }
             bannerTime += dt;
             if (bannerTime >= BannerSustain)
@@ -311,53 +425,122 @@ namespace OpenCodeCheats
             }
         }
 
+        private static void StopAll()
+        {
+            current = -1;
+            bannerTime = 0f;
+            bannerGap = 0f;
+            pending.Clear();
+            for (int i = 0; i < Count; i++)
+            {
+                queued[i] = false;
+            }
+            StopAudio();
+        }
+
+        private static void StopAudio()
+        {
+            if (scareSource != null)
+            {
+                try
+                {
+                    scareSource.Stop();
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ sound
 
-        private static void PlayChime()
+        private static void PlayScare()
         {
             try
             {
-                if (chimeClip == null)
+                if (scareClip == null)
                 {
-                    chimeClip = BuildChimeClip();
+                    scareClip = BuildScareClip();
                 }
-                if (chimeClip == null)
+                if (scareClip == null)
                 {
                     return;
                 }
-                if (chimeSource == null)
+                if (scareSource == null)
                 {
-                    GameObject go = new GameObject("OpenCodeCheats_RadioChime");
+                    GameObject go = new GameObject("OpenCodeCheats_RadioScare");
                     UnityEngine.Object.DontDestroyOnLoad(go);
-                    chimeSource = go.AddComponent<AudioSource>();
-                    chimeSource.playOnAwake = false;
-                    chimeSource.loop = false;
-                    chimeSource.spatialBlend = 0f;
-                    chimeSource.volume = 0.42f;
-                    chimeSource.ignoreListenerPause = true;
-                    chimeSource.bypassEffects = true;
-                    chimeSource.bypassListenerEffects = true;
-                    chimeSource.bypassReverbZones = true;
-                    chimeSource.priority = 0;
+                    scareSource = go.AddComponent<AudioSource>();
+                    scareSource.playOnAwake = false;
+                    scareSource.loop = false;
+                    scareSource.spatialBlend = 0f;
+                    scareSource.volume = 0.55f;
+                    scareSource.ignoreListenerPause = true;
+                    scareSource.bypassEffects = true;
+                    scareSource.bypassListenerEffects = true;
+                    scareSource.bypassReverbZones = true;
+                    scareSource.priority = 0;
                 }
-                chimeSource.Stop();
-                chimeSource.clip = chimeClip;
-                chimeSource.Play();
+                scareSource.Stop();
+                scareSource.clip = scareClip;
+                scareSource.Play();
             }
             catch (Exception)
             {
             }
         }
 
-        // Школьный звонок «дин-дон» (E5 -> C5) с щелчком громкоговорителя.
-        private static AudioClip BuildChimeClip()
+        // Жуткий радиосигнал: треск помех, низкий гул, расстроенный звонок
+        // (малые секунды) и глухой удар в конце. Полностью синтезируется в памяти.
+        private static AudioClip BuildScareClip()
         {
             const int rate = 44100;
-            float[] notes = new float[] { 659.25f, 523.25f };
-            float[] starts = new float[] { 0f, 0.42f };
-            float[] lens = new float[] { 0.55f, 0.80f };
-            int total = (int)(rate * 1.3f);
+            const float length = 2.9f;
+            int total = (int)(rate * length);
             float[] data = new float[total];
+
+            // 1) Низкий «дышащий» гул (две расстроенные низкие волны).
+            for (int i = 0; i < total; i++)
+            {
+                float t = (float)i / rate;
+                float env = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((length - t) / 0.6f);
+                float breath = 0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * 0.83f * t - 1.1f);
+                float drone = Mathf.Sin(2f * Mathf.PI * 55f * t) * 0.55f +
+                              Mathf.Sin(2f * Mathf.PI * 58.4f * t + 0.7f) * 0.38f +
+                              Mathf.Sin(2f * Mathf.PI * 110.6f * t) * 0.16f;
+                data[i] += drone * env * breath * 0.16f;
+            }
+
+            // 2) Радиопомехи в начале и короткий треск ближе к концу.
+            uint seed = 987654321u;
+            float[] bStart = new float[] { 0f, 2.18f };
+            float[] bLen = new float[] { 0.34f, 0.26f };
+            for (int b = 0; b < bStart.Length; b++)
+            {
+                int start = (int)(bStart[b] * rate);
+                int len = (int)(bLen[b] * rate);
+                float prev = 0f;
+                for (int i = 0; i < len && start + i < total; i++)
+                {
+                    seed = seed * 1664525u + 1013904223u;
+                    float white = ((seed >> 8) & 0xFFFF) / 32768f - 1f;
+                    float lp = prev * 0.55f + white * 0.45f;
+                    prev = lp;
+                    float hp = white - lp;
+                    float w = (float)i / len;
+                    float env = b == 0
+                        ? Mathf.Sin(Mathf.PI * Mathf.Min(1f, w * 1.15f))
+                        : Mathf.Sin(Mathf.PI * w);
+                    float crackle = 0.65f + 0.35f * Mathf.Sin(2f * Mathf.PI * 43f * i / rate + b);
+                    data[start + i] += (lp * 0.42f + hp * 0.58f) * env * crackle * 0.20f;
+                }
+            }
+
+            // 3) Расстроенный звонок: E5 против D#5, затем C5 против B4.
+            float[] notes = new float[] { 659.25f, 622.25f, 523.25f, 493.88f };
+            float[] starts = new float[] { 0.26f, 0.34f, 0.95f, 1.03f };
+            float[] lens = new float[] { 1.5f, 1.6f, 1.7f, 1.85f };
+            float[] gains = new float[] { 0.30f, 0.20f, 0.32f, 0.22f };
             for (int n = 0; n < notes.Length; n++)
             {
                 int start = (int)(starts[n] * rate);
@@ -365,51 +548,61 @@ namespace OpenCodeCheats
                 for (int i = 0; i < len && start + i < total; i++)
                 {
                     float t = (float)i / rate;
-                    float attack = Mathf.Clamp01(t / 0.012f);
-                    float decay = Mathf.Exp(-4.2f * t / lens[n]);
-                    float vibrato = 1f + 0.0015f * Mathf.Sin(2f * Mathf.PI * 4.5f * t);
-                    float phase = 2f * Mathf.PI * notes[n] * vibrato * t;
-                    float s = Mathf.Sin(phase) + 0.28f * Mathf.Sin(phase * 2f) + 0.10f * Mathf.Sin(phase * 3f);
-                    data[start + i] += s * attack * decay * 0.42f;
+                    float attack = Mathf.Clamp01(t / 0.018f);
+                    float decay = Mathf.Exp(-2.1f * t / lens[n]);
+                    float droop = 1f - 0.035f * t / lens[n];
+                    float vibrato = 1f + 0.004f * Mathf.Sin(2f * Mathf.PI * 3.1f * t);
+                    float phase = 2f * Mathf.PI * notes[n] * droop * vibrato * t;
+                    float s = Mathf.Sin(phase) * 0.72f +
+                              Mathf.Sin(phase * 2.0f + 0.4f) * 0.22f +
+                              Mathf.Sin(phase * 2.76f) * 0.10f +
+                              Mathf.Sin(phase * 5.40f) * 0.05f;
+                    data[start + i] += s * attack * decay * gains[n];
                 }
             }
-            int click = (int)(rate * 0.045f);
-            uint seed = 12345u;
-            for (int i = 0; i < click && i < total; i++)
+
+            // 4) Глухой низкий удар в конце.
+            int thudStart = (int)(2.30f * rate);
+            int thudLen = (int)(0.5f * rate);
+            for (int i = 0; i < thudLen && thudStart + i < total; i++)
             {
-                seed = seed * 1664525u + 1013904223u;
-                float noise = ((seed >> 8) & 0xFFFF) / 32768f - 1f;
-                float env = 1f - (float)i / click;
-                data[i] += noise * env * env * 0.16f;
+                float t = (float)i / rate;
+                float env = Mathf.Clamp01(t / 0.01f) * Mathf.Exp(-9f * t);
+                data[thudStart + i] += Mathf.Sin(2f * Mathf.PI * (48f - 22f * t) * t) * env * 0.30f;
             }
-            AudioClip clip = AudioClip.Create("FunCheatRadioChime", total, 1, rate, false);
+
+            for (int i = 0; i < total; i++)
+            {
+                data[i] = Mathf.Clamp(data[i], -0.92f, 0.92f);
+            }
+            AudioClip clip = AudioClip.Create("FunCheatSchoolRadioScare", total, 1, rate, false);
             clip.SetData(data, 0);
             return clip;
         }
 
         public static void Cleanup()
         {
-            if (chimeSource != null)
+            if (scareSource != null)
             {
                 try
                 {
-                    UnityEngine.Object.Destroy(chimeSource.gameObject);
+                    UnityEngine.Object.Destroy(scareSource.gameObject);
                 }
                 catch (Exception)
                 {
                 }
-                chimeSource = null;
+                scareSource = null;
             }
-            if (chimeClip != null)
+            if (scareClip != null)
             {
                 try
                 {
-                    UnityEngine.Object.Destroy(chimeClip);
+                    UnityEngine.Object.Destroy(scareClip);
                 }
                 catch (Exception)
                 {
                 }
-                chimeClip = null;
+                scareClip = null;
             }
         }
 
@@ -428,7 +621,7 @@ namespace OpenCodeCheats
             headerStyle.font = font;
             headerStyle.fontSize = 12;
             headerStyle.fontStyle = FontStyle.Bold;
-            headerStyle.normal.textColor = CheatUI.Warning;
+            headerStyle.normal.textColor = new Color(1f, 0.45f, 0.42f, 1f);
             headerStyle.alignment = TextAnchor.MiddleLeft;
             headerStyle.wordWrap = false;
             headerStyle.clipping = TextClipping.Clip;
@@ -437,9 +630,9 @@ namespace OpenCodeCheats
 
             textStyle = new GUIStyle();
             textStyle.font = font;
-            textStyle.fontSize = 15;
+            textStyle.fontSize = 16;
             textStyle.fontStyle = FontStyle.Normal;
-            textStyle.normal.textColor = CheatUI.Ink;
+            textStyle.normal.textColor = new Color(0.95f, 0.92f, 0.90f, 1f);
             textStyle.alignment = TextAnchor.UpperLeft;
             textStyle.wordWrap = true;
             textStyle.clipping = TextClipping.Clip;
@@ -447,9 +640,32 @@ namespace OpenCodeCheats
             textStyle.margin = new RectOffset(0, 0, 0, 0);
         }
 
+        private static string ScrambleOrType(string full, float t)
+        {
+            if (string.IsNullOrEmpty(full))
+            {
+                return "";
+            }
+            if (t < 0.45f)
+            {
+                const string glyphs = "#@%&?!/\\*+=<>";
+                int n = Mathf.Min(full.Length, 6 + Mathf.FloorToInt(t * 46f));
+                int tick = Mathf.FloorToInt(t * 28f);
+                char[] buf = new char[n];
+                for (int i = 0; i < n; i++)
+                {
+                    int h = Mathf.Abs((current + 1) * 7919 + i * 104729 + tick * 97);
+                    buf[i] = glyphs[h % glyphs.Length];
+                }
+                return new string(buf);
+            }
+            int chars = Mathf.Clamp(Mathf.FloorToInt((t - TypeDelay) / TypeSpeed), 0, full.Length);
+            return chars >= full.Length ? full : full.Substring(0, chars);
+        }
+
         public static void Draw()
         {
-            if (current < 0 || CheatState.MenuOpen)
+            if (current < 0 || CheatState.MenuOpen || !CheatState.LoreEnabled)
             {
                 return;
             }
@@ -466,29 +682,99 @@ namespace OpenCodeCheats
             {
                 return;
             }
-            string full = CheatLoc.T(Texts[current]);
-            int chars = Mathf.Clamp(Mathf.FloorToInt((t - TypeDelay) / TypeSpeed), 0, full.Length);
-            string shown = chars >= full.Length ? full : full.Substring(0, Mathf.Max(0, chars));
 
-            float w = Mathf.Min(Screen.width - 48f, 720f);
-            float h = 88f;
-            Rect r = new Rect((Screen.width - w) * 0.5f, 20f, w, h);
             Color old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, alpha);
 
-            CheatUI.RoundRect(new Rect(r.x + 1f, r.y + 4f, r.width, r.height), 16f, new Color(0f, 0f, 0f, 0.34f));
-            CheatUI.RoundRect(r, 16f, new Color(CheatUI.Surface.r, CheatUI.Surface.g, CheatUI.Surface.b, 0.95f));
-            CheatUI.RoundRectOutline(r, 16f,
-                new Color(CheatUI.Warning.r, CheatUI.Warning.g, CheatUI.Warning.b, 0.55f), 1f);
+            bool finale = current == IdxFinal;
+            float severity = finale ? 1.35f : 1f;
 
-            float pulse = 0.55f + 0.45f * Mathf.Sin(t * 6f);
-            CheatUI.Circle(new Rect(r.x + 18f, r.y + 17f, 8f, 8f),
-                new Color(CheatUI.Warning.r, CheatUI.Warning.g, CheatUI.Warning.b, 0.4f + 0.6f * pulse));
+            // Мерцание и кровавая вспышка в начале записи.
+            float flicker = 0.5f + 0.5f * Mathf.Sin(t * 29f) * Mathf.Sin(t * 11.3f + 0.8f);
+            float flash = Mathf.Clamp01(1f - t / 0.55f);
+            float strobe = 0.5f + 0.5f * Mathf.Sin(t * 62f);
+
+            // 1) Затемнение экрана и красная вспышка.
+            float dim = (0.14f + 0.10f * flicker + 0.12f * flash * strobe) * severity;
+            CheatUI.Fill(new Rect(0f, 0f, Screen.width, Screen.height),
+                new Color(0.02f, 0f, 0f, Mathf.Clamp01(dim)));
+            if (flash > 0f)
+            {
+                CheatUI.Fill(new Rect(0f, 0f, Screen.width, Screen.height),
+                    new Color(0.55f, 0.02f, 0.02f, 0.20f * flash * strobe));
+            }
+
+            // 2) Тёмно-красная виньетка по краям экрана.
+            int bands = 8;
+            float edgeV = Mathf.Min(150f, Screen.height * 0.17f);
+            float edgeH = Mathf.Min(220f, Screen.width * 0.15f);
+            float vBase = (0.22f + 0.10f * flicker) * severity;
+            for (int i = 0; i < bands; i++)
+            {
+                float k = 1f - (float)i / bands;
+                float a = vBase * k * k;
+                float th = edgeV / bands;
+                float tw = edgeH / bands;
+                Color c = new Color(0.30f, 0.01f, 0.02f, a);
+                CheatUI.Fill(new Rect(0f, i * th, Screen.width, th + 0.5f), c);
+                CheatUI.Fill(new Rect(0f, Screen.height - (i + 1) * th, Screen.width, th + 0.5f), c);
+                CheatUI.Fill(new Rect(i * tw, 0f, tw + 0.5f, Screen.height), c);
+                CheatUI.Fill(new Rect(Screen.width - (i + 1) * tw, 0f, tw + 0.5f, Screen.height), c);
+            }
+
+            // 3) Плашка с дрожанием и глитч-полосами.
+            float jitter = 0f;
+            if (t < 0.8f)
+            {
+                jitter = Mathf.Sin(t * 91f) * 4.5f * (1f - t / 0.8f);
+            }
+            else if (Mathf.Sin(t * 23f) > 0.9f)
+            {
+                jitter = Mathf.Sin(t * 173f) * 2.5f;
+            }
+            float w = Mathf.Min(Screen.width - 48f, 760f);
+            float h = 104f;
+            Rect r = new Rect((Screen.width - w) * 0.5f + jitter, 20f, w, h);
+            float bannerAlpha = 0.90f + 0.10f * flicker;
+
+            CheatUI.RoundRect(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), 14f,
+                new Color(0f, 0f, 0f, 0.55f * bannerAlpha));
+            CheatUI.RoundRect(r, 14f, new Color(0.050f, 0.007f, 0.010f, 0.96f * bannerAlpha));
+            CheatUI.RoundRectOutline(r, 14f, new Color(0.78f, 0.05f, 0.07f, 0.90f * bannerAlpha), 1.5f);
+            CheatUI.Fill(new Rect(r.x + 14f, r.y + 1f, r.width - 28f, 1.5f),
+                new Color(0.90f, 0.08f, 0.10f, 0.65f * bannerAlpha * (0.5f + 0.5f * strobe)));
+
+            if (t < 1.2f || Mathf.Sin(t * 19f) > 0.72f)
+            {
+                float gy = r.y + 12f + Mathf.Abs(Mathf.Sin(t * 53f + 1.3f)) * (h - 26f);
+                CheatUI.Fill(new Rect(r.x + 8f, gy, r.width - 16f, 2f),
+                    new Color(0.95f, 0.12f, 0.14f, 0.40f * bannerAlpha));
+                float gx = r.x + 10f + Mathf.Abs(Mathf.Sin(t * 71f)) * (r.width - 130f);
+                CheatUI.Fill(new Rect(gx, r.y + 4f, 60f, 2f),
+                    new Color(1f, 0.85f, 0.85f, 0.25f * bannerAlpha));
+            }
+
+            // Мигающая красная точка «в эфире».
+            float pulse = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(t * 5.5f));
+            CheatUI.Circle(new Rect(r.x + 17f, r.y + 15f, 11f, 11f),
+                new Color(0.92f, 0.06f, 0.08f, 0.22f * bannerAlpha));
+            CheatUI.Circle(new Rect(r.x + 20f, r.y + 18f, 5f, 5f),
+                new Color(0.95f, 0.10f, 0.12f, (0.45f + 0.55f * pulse) * bannerAlpha));
 
             string header = CheatLoc.T("ШКОЛЬНОЕ РАДИО") + " · " + CheatLoc.T("ЗАПИСЬ") + " " +
-                (current + 1) + "/" + Count;
+                (current + 1) + "/" + Count + " · " + CheatLoc.T("В ЭФИРЕ");
+            GUI.color = new Color(0.85f, 0.06f, 0.08f, alpha * bannerAlpha * 0.65f);
+            GUI.Label(new Rect(r.x + 35f, r.y + 11f, r.width - 50f, 20f), header, headerStyle);
+            GUI.color = new Color(1f, 1f, 1f, alpha * bannerAlpha);
             GUI.Label(new Rect(r.x + 34f, r.y + 10f, r.width - 50f, 20f), header, headerStyle);
-            GUI.Label(new Rect(r.x + 20f, r.y + 32f, r.width - 40f, h - 40f), shown, textStyle);
+
+            string full = CheatLoc.T(Texts[current]);
+            string shown = ScrambleOrType(full, t);
+            float glitchX = Mathf.Sin(t * 47f) > 0.8f ? 2.5f : 0f;
+            GUI.color = new Color(0.85f, 0.06f, 0.08f, alpha * bannerAlpha * (0.35f + 0.35f * flicker));
+            GUI.Label(new Rect(r.x + 21.5f + glitchX, r.y + 35f, r.width - 40f, h - 42f), shown, textStyle);
+            GUI.color = new Color(1f, 1f, 1f, alpha * bannerAlpha);
+            GUI.Label(new Rect(r.x + 20f, r.y + 33f, r.width - 40f, h - 42f), shown, textStyle);
             GUI.color = old;
         }
     }

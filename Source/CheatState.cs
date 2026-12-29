@@ -39,6 +39,7 @@ namespace OpenCodeCheats
         public static float MarkerRange = 80f;
         public static bool ShowTooltips = true;
         public static bool ShowWatermark = true;
+        public static bool LoreEnabled = true;
 
         // Своя фоновая музыка пользователя.
         public static bool CustomMusicEnabled;

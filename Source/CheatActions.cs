@@ -2519,6 +2519,7 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = 0;
             CheatState.ShowTooltips = true;
             CheatState.ShowWatermark = true;
+            CheatState.LoreEnabled = true;
             CheatState.CustomMusicEnabled = false;
             CheatState.CustomMusicPath = "";
             CheatState.CustomMusicVolume = 0.5f;
@@ -2811,6 +2812,7 @@ namespace OpenCodeCheats
             AppendPair(sb, "mm_nb", CheatState.MinimapNotebooks ? "1" : "0");
             AppendPair(sb, "mm_item", CheatState.MinimapItems ? "1" : "0");
             AppendPair(sb, "mm_elev", CheatState.MinimapElevators ? "1" : "0");
+            AppendPair(sb, "lore", CheatState.LoreEnabled ? "1" : "0");
             return sb.ToString();
         }
 
@@ -2879,6 +2881,7 @@ namespace OpenCodeCheats
             CheatState.MinimapNotebooks = B(values, "mm_nb", true);
             CheatState.MinimapItems = B(values, "mm_item", false);
             CheatState.MinimapElevators = B(values, "mm_elev", true);
+            CheatState.LoreEnabled = B(values, "lore", true);
             ClampSettings();
             ResetTimeModifiers();
         }
@@ -3250,6 +3253,7 @@ namespace OpenCodeCheats
             CheatState.AccentIndex = PlayerPrefs.GetInt("oc_accent", 0);
             CheatState.ShowTooltips = PlayerPrefs.GetInt("oc_tips", 1) == 1;
             CheatState.ShowWatermark = PlayerPrefs.GetInt("oc_mark", 1) == 1;
+            CheatState.LoreEnabled = PlayerPrefs.GetInt("oc_lore_on", 1) == 1;
             CheatState.CustomMusicEnabled = PlayerPrefs.GetInt("oc_music_on", 0) == 1;
             CheatState.CustomMusicPath = PlayerPrefs.GetString("oc_music_path", "");
             CheatState.CustomMusicVolume = PlayerPrefs.GetFloat("oc_music_vol", 0.5f);
@@ -3344,6 +3348,7 @@ namespace OpenCodeCheats
             PlayerPrefs.SetInt("oc_accent", CheatState.AccentIndex);
             PlayerPrefs.SetInt("oc_tips", CheatState.ShowTooltips ? 1 : 0);
             PlayerPrefs.SetInt("oc_mark", CheatState.ShowWatermark ? 1 : 0);
+            PlayerPrefs.SetInt("oc_lore_on", CheatState.LoreEnabled ? 1 : 0);
             PlayerPrefs.SetInt("oc_music_on", CheatState.CustomMusicEnabled ? 1 : 0);
             PlayerPrefs.SetString("oc_music_path", CheatState.CustomMusicPath ?? "");
             PlayerPrefs.SetFloat("oc_music_vol", CheatState.CustomMusicVolume);

@@ -23,6 +23,7 @@ namespace OpenCodeCheats
         {
             CheatUI.Init();
             CheatActions.LoadPrefs();
+            CheatLore.Init();
 
             harmony = new Harmony(CheatState.Guid);
             try
@@ -45,13 +46,7 @@ namespace OpenCodeCheats
         {
             try
             {
-                CheatCredits.Update();
                 CheatMusic.Update();
-                if (CheatCredits.Active)
-                {
-                    Time.timeScale = 0f;
-                    return;
-                }
                 if (CheatState.CloseRequested)
                 {
                     CheatState.CloseRequested = false;
@@ -88,7 +83,7 @@ namespace OpenCodeCheats
                 bool f3Down = NativeInput.IsDown(0x72) || NativeInput.LegacyKey(KeyCode.F3);
                 if (Application.isFocused)
                 {
-                    if (f3Down && !f3WasDown && !CheatCredits.Active)
+                    if (f3Down && !f3WasDown)
                     {
                         ToggleMenu();
                     }
@@ -116,7 +111,7 @@ namespace OpenCodeCheats
                 // постеры и кнопочные текстуры не трогаем, озвучку не меняем.
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
-                CheatFireAlarm.Update();
+                CheatLore.Update();
                 CheatUI.UpdateToasts();
             }
             catch (Exception ex)
@@ -129,10 +124,6 @@ namespace OpenCodeCheats
         {
             try
             {
-                if (CheatCredits.Active)
-                {
-                    return;
-                }
                 CheatFloors.LateUpdate();
             }
             catch (Exception)
@@ -144,11 +135,6 @@ namespace OpenCodeCheats
         {
             try
             {
-                if (CheatCredits.Active)
-                {
-                    CheatCredits.Draw();
-                    return;
-                }
                 if (CheatState.MenuOpen)
                 {
                     CheatUI.Draw();
@@ -156,6 +142,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawMarkers();
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
+                CheatLore.Draw();
                 CheatMinimap.Draw();
             }
             catch (Exception ex)
@@ -324,6 +311,7 @@ namespace OpenCodeCheats
             CheatNpcDrag.Cancel();
             CheatMusic.Cleanup();
             CheatMinimap.Cleanup();
+            CheatLore.Cleanup();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

@@ -840,7 +840,7 @@ namespace OpenCodeCheats
             float descH = descBottom - descY;
             if (descH > 28f)
             {
-                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
+                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. По мере игры по громкоговорителю звучат скрытые объявления школьного радио, дополняющие лор школы №19. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
                 string shown = FitParagraph(desc, infoParagraphStyle, textW, descH);
                 GUI.Label(new Rect(left, descY, textW, descH), shown, infoParagraphStyle);
             }
@@ -1853,10 +1853,18 @@ namespace OpenCodeCheats
             Small("События: список всех событий с запуском любого по кнопке в строке, случайное событие, следующее событие, остановить все, блокировка случайных событий, фильтр «только доступные».");
             Small("Этажи: кнопки F1-F5. Переход идёт через лифт, игрок окажется в кабине нужного этажа.");
             Small("Радар: живая мини-карта этажа поверх игры. Видны комнаты по цветам, стены, двери (жёлтые — закрыты, зелёные — открыты, красные — заперты), лифты, NPC, тетради и предметы. Настраиваются размер, прозрачность, угол экрана и набор меток; есть превью во вкладке.");
-            Small("Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить её.");
-            Small("Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню.");
+            Small("Школьное радио: по мере игры по громкоговорителю звучат скрытые объявления, дополняющие лор школы №19. Найденные записи хранятся в архиве ниже.");
             Small("Требования: Baldi's Basics Plus 0.14 и новее, BepInEx 5.4.23.6 и новее. Установка: распаковать архив в папку игры, чтобы появился файл BepInEx/plugins/FunCheat/FunCheat.dll, затем запустить игру и нажать F3.");
             Small("Автор: rioximo. Код и релизы: github.com/rioximo/FunCheat.");
+            Section("АРХИВ РАДИОУЗЛА");
+            Stat("Найдено записей", CheatLore.UnlockedCount() + " / " + CheatLore.Count);
+            for (int li = 0; li < CheatLore.Count; li++)
+            {
+                string line = (li + 1) + ". " + (CheatLore.IsUnlocked(li)
+                    ? CheatLoc.T(CheatLore.TextAt(li))
+                    : CheatLoc.T("Запись не найдена"));
+                Paragraph(line, false);
+            }
             Section("ДИАГНОСТИКА");
             string[] missing = Compat.GetUnavailable();
             Stat("Патчи", missing.Length == 0 ? "все доступны" :
@@ -2523,7 +2531,6 @@ namespace OpenCodeCheats
         // переводится только заранее подготовленный текст.
         public static void NotifyRaw(string text, Color color)
         {
-            CheatCredits.MarkCheatUsed();
             Toast t = new Toast();
             t.Text = text;
             t.Time = 2.6f;
@@ -2816,6 +2823,7 @@ namespace OpenCodeCheats
                 case "ЯЗЫК": return IcLanguage;
                 case "СПРАВКА И ФУНКЦИИ": return IcHelp;
                 case "ДИАГНОСТИКА": return IcDiag;
+                case "АРХИВ РАДИОУЗЛА": return IcAudio;
                 case "СИД УРОВНЯ": return IcNote;
                 case "РАДАР": return IcMap;
                 case "ПРЕВЬЮ": return IcMap;
@@ -2872,7 +2880,7 @@ namespace OpenCodeCheats
             return tex;
         }
 
-        private static void Circle(Rect r, Color color)
+        public static void Circle(Rect r, Color color)
         {
             if (r.width <= 0f || r.height <= 0f) return;
             if (circleTex == null) circleTex = CreateCircleTexture(32);
@@ -2920,7 +2928,7 @@ namespace OpenCodeCheats
 
         // Девятисрезовый прямоугольник со скруглёнными углами. Одна текстура
         // на радиус кэшируется, поэтому разные элементы не пересоздают её.
-        private static void RoundRect(Rect r, float radius, Color color)
+        public static void RoundRect(Rect r, float radius, Color color)
         {
             if (r.width <= 0f || r.height <= 0f) return;
             int rad = Mathf.Clamp(Mathf.RoundToInt(radius), 2, 24);
@@ -2948,7 +2956,7 @@ namespace OpenCodeCheats
             GUI.color = old;
         }
 
-        private static void RoundRectOutline(Rect r, float radius, Color color, float thickness)
+        public static void RoundRectOutline(Rect r, float radius, Color color, float thickness)
         {
             int steps = Mathf.Max(1, Mathf.RoundToInt(thickness));
             for (int i = 0; i < steps; i++)

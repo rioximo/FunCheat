@@ -37,7 +37,7 @@ namespace OpenCodeCheats
             d["Entity NPC не найдена"] = "Entity NPC not found";
             d["F3 — МЕНЮ"] = "F3 - MENU";
             d["F3 — МЕНЮ   •   1–8 — ВКЛАДКИ"] = "F3 - MENU • 1–8 - TABS";
-            d["FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."] = "FunCheat - cheats and settings for Baldi's Basics Plus. Nine tabs: Player, Items, NPC, World, Game, Events, Floors, Radar and Settings. Press F3 to open the menu, use keys 1-9 to switch tabs, and changes apply immediately. The Floors tab moves between F1 and F5 through the elevator. The Radar tab enables a live floor minimap with rooms, doors, notebooks, items, NPCs and elevators. If the lights are off across the whole school, a fire alarm starts. Language changes only the cheat interface: game texts, posters and voice acting stay as they are in the game. The full guide for every function is in Settings, Help and functions.";
+            d["FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. По мере игры по громкоговорителю звучат скрытые объявления школьного радио, дополняющие лор школы №19. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."] = "FunCheat - cheats and settings for Baldi's Basics Plus. Nine tabs: Player, Items, NPC, World, Game, Events, Floors, Radar and Settings. Press F3 to open the menu, use keys 1-9 to switch tabs, and changes apply immediately. The Floors tab moves between F1 and F5 through the elevator. The Radar tab enables a live floor minimap with rooms, doors, notebooks, items, NPCs and elevators. Hidden school radio announcements play over the PA as you go, expanding the lore of School No. 19. Language changes only the cheat interface: game texts, posters and voice acting stay as they are in the game. The full guide for every function is in Settings, Help and functions.";
             d["NPC взят: "] = "NPC taken: ";
             d["NPC отпущен: "] = "NPC released: ";
             d["NPC у игрока: "] = "Player NPC: ";
@@ -287,8 +287,6 @@ namespace OpenCodeCheats
             d["Плейтайм"] = "Playtime";
             d["По типу"] = "By type";
             d["Поддержка"] = "Support";
-            d["Пожарная тревога включена"] = "Fire alarm activated";
-            d["Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить её."] = "Fire alarm: if the lights are off across the whole school, an alarm and fire start. Turn the lights back on to stop it.";
             d["Позиции вне комнаты"] = "Positions outside the room";
             d["Позиция Baldi недоступна"] = "Baldi position is unavailable";
             d["Позиция вне комнаты"] = "Position outside the room";
@@ -399,7 +397,6 @@ namespace OpenCodeCheats
             d["Телепортёр"] = "Teleporter";
             d["Тест"] = "Test";
             d["Тетрадь · "] = "Notebook · ";
-            d["Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню."] = "Credits: after clearing all five floors with at least one cheat enabled, custom credits with music play and return you to the main menu.";
             d["Точка "] = "point ";
             d["Требования: Baldi's Basics Plus 0.14 и новее, BepInEx 5.4.23.6 и новее. Установка: распаковать архив в папку игры, чтобы появился файл BepInEx/plugins/FunCheat/FunCheat.dll, затем запустить игру и нажать F3."] = "Requirements: Baldi's Basics Plus 0.14 or newer, BepInEx 5.4.23.6 or newer. Installation: extract the archive into the game folder so that BepInEx/plugins/FunCheat/FunCheat.dll appears, then launch the game and press F3.";
             d["Треугольный ключ"] = "Triangular key";
@@ -1497,6 +1494,20 @@ namespace OpenCodeCheats
             d["Папки"] = "Folders";
             d["Аудиофайлы"] = "Audio files";
             d["Файл: "] = "File: ";
+            d["АРХИВ РАДИОУЗЛА"] = "RADIO ROOM ARCHIVE";
+            d["Найдено записей"] = "Records found";
+            d["Запись не найдена"] = "Record not found";
+            d["ШКОЛЬНОЕ РАДИО"] = "SCHOOL RADIO";
+            d["ЗАПИСЬ"] = "RECORD";
+            d["Школьное радио: по мере игры по громкоговорителю звучат скрытые объявления, дополняющие лор школы №19. Найденные записи хранятся в архиве ниже."] = "School radio: hidden announcements play over the PA as you play, expanding the lore of School No. 19. Found records are kept in the archive below.";
+            d["Внимание! Ученик использует постороннее программное обеспечение. Администрация уже в курсе."] = "Attention! A student is using unauthorized software. The administration is already aware.";
+            d["Балди больше не может тебя поймать. Но он всё ещё помнит твоё имя."] = "Baldi can no longer catch you. But he still remembers your name.";
+            d["Ученик прошёл сквозь стену. Просьба к учителям не подавать виду, что стен здесь нет."] = "A student walked through a wall. Teachers are asked not to act as if the walls were never there.";
+            d["Учителя замерли. Перемена длится дольше, чем кажется."] = "The teachers have frozen. Recess is lasting longer than it seems.";
+            d["Свет в школе погас. Пожарной тревоги не будет: сегодня в школе №19 тихий час."] = "The lights are out. There will be no fire alarm: it is quiet hour at School No. 19 today.";
+            d["Девятнадцатая тетрадь найдена. Внутри только одна запись: «не выключай свет»."] = "Notebook nineteen found. Inside there is only one note: 'don't turn off the lights'.";
+            d["Пятый этаж — последний в расписании. Но в старом плане школы есть ещё один."] = "Floor five is the last one on the schedule. But the old school blueprint has one more.";
+            d["Ты прошёл все пять этажей. Шестой не закрыт — он просто вычеркнут из расписания. Кабинет 19 ждёт."] = "You have cleared all five floors. The sixth is not closed — it was simply crossed out of the schedule. Classroom 19 is waiting.";
             return d;
         }
     }

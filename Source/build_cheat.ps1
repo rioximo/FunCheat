@@ -38,11 +38,6 @@ $refs = @(
 )
 foreach ($r in $refs) { if (-not (Test-Path $r)) { throw "Missing reference: $r" } }
 
-$creditsMusic = Join-Path $Src 'CreditsMusic.wav'
-$fireAlarm = Join-Path $Src 'FireAlarm.wav'
-$creditsBackground = Join-Path $Src 'CreditsBackground.png'
-$fireTexture = Join-Path $Src 'FireTexture.png'
-
 $files = @(Get-ChildItem -Path $Src -Filter '*.cs' | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "No C# sources in $Src" }
 

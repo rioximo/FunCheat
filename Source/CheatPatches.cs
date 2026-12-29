@@ -109,19 +109,9 @@ namespace OpenCodeCheats
             CheatEvents.RegisterTimer(__0, __result);
         }
 
-        public static void PostfixSchoolPower(RoomController __instance, bool __0)
-        {
-            CheatFireAlarm.RequestRefresh();
-        }
-
-        public static void PostfixAllLights(EnvironmentController __instance, bool __0)
-        {
-            CheatFireAlarm.RequestRefresh();
-        }
-
         public static void PostfixFinishLevel(BaseGameManager __instance)
         {
-            CheatCredits.OnLevelFinished(__instance);
+            CheatLore.OnLevelFinished(__instance);
         }
 
         // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:

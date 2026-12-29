@@ -229,12 +229,6 @@ namespace OpenCodeCheats
                 Unavailable.Add("EnvironmentController.EventTimer");
             }
 
-            if (environment != null)
-            {
-                TryPatch(harmony, environment, "SetAllLights", null, "PostfixAllLights",
-                    new Type[] { typeof(bool) }, "EnvironmentController.SetAllLights");
-            }
-
             TryPatch(harmony, typeof(BaseGameManager), "FinishLevel", null, "PostfixFinishLevel",
                 NoArgs, "BaseGameManager.FinishLevel");
 
@@ -243,13 +237,6 @@ namespace OpenCodeCheats
             {
                 TryPatch(harmony, elevatorScreen, "UpdateLives", "PrefixUpdateLives", null,
                     NoArgs, "ElevatorScreen.UpdateLives");
-            }
-
-            Type roomController = ResolveType("RoomController");
-            if (roomController != null)
-            {
-                TryPatch(harmony, roomController, "SetPower", null, "PostfixSchoolPower",
-                    new Type[] { typeof(bool) }, "RoomController.SetPower");
             }
 
         }

@@ -25,7 +25,6 @@ namespace OpenCodeCheats
         private static string attemptedPath = "";
         private static string error = "";
         private static bool started;
-        private static bool pausedForCredits;
         private static float lastVolume = -1f;
         private static string lastScene = "";
 
@@ -93,36 +92,6 @@ namespace OpenCodeCheats
                 Stop();
             }
             lastScene = scene;
-
-            if (CheatCredits.Active)
-            {
-                if (source != null && !pausedForCredits && source.isPlaying)
-                {
-                    try
-                    {
-                        source.Pause();
-                    }
-                    catch (Exception)
-                    {
-                    }
-                    pausedForCredits = true;
-                }
-                return;
-            }
-            if (pausedForCredits)
-            {
-                pausedForCredits = false;
-                if (started && source != null && clip != null)
-                {
-                    try
-                    {
-                        source.UnPause();
-                    }
-                    catch (Exception)
-                    {
-                    }
-                }
-            }
 
             if (!CheatState.CustomMusicEnabled)
             {
@@ -505,7 +474,6 @@ namespace OpenCodeCheats
         public static void Stop()
         {
             started = false;
-            pausedForCredits = false;
             if (source != null)
             {
                 try
@@ -534,7 +502,6 @@ namespace OpenCodeCheats
                 source = null;
             }
             started = false;
-            pausedForCredits = false;
             lastScene = "";
         }
 

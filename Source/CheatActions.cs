@@ -2401,6 +2401,7 @@ namespace OpenCodeCheats
                 return;
             }
             CheatUI.Notify("Собрано тетрадей: " + count, CheatUI.Success);
+            CheatLore.NotifyNotebooksCollected();
         }
 
         public static void FinishLevel()

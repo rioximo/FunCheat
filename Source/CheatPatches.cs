@@ -69,7 +69,7 @@ namespace OpenCodeCheats
         public static bool PrefixSkipMenu()
         {
             bool menuBlocks = CheatState.MenuOpen;
-            return !menuBlocks && !CheatState.FreezePlayer;
+            return !menuBlocks && !(CheatState.FreezePlayer && !CheatHunt.NoProtection);
         }
 
         // Предметы должны продолжать работать при FreezePlayer: замораживается игрок, а не мир.
@@ -81,7 +81,7 @@ namespace OpenCodeCheats
         // При открытом меню клики в мир блокируются.
         public static bool PrefixSkipClick()
         {
-            return !CheatState.MenuOpen && !CheatState.FreezePlayer;
+            return !CheatState.MenuOpen && !(CheatState.FreezePlayer && !CheatHunt.NoProtection);
         }
 
         public static bool PrefixInfiniteItems()
@@ -91,6 +91,12 @@ namespace OpenCodeCheats
 
         public static bool PrefixGodMode()
         {
+            // Во время охоты защиты отключены: поимка проходит штатно.
+            if (CheatHunt.NoProtection)
+            {
+                CheatHunt.OnCaught();
+                return true;
+            }
             return !CheatState.GodMode;
         }
 

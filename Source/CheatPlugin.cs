@@ -24,6 +24,7 @@ namespace OpenCodeCheats
             CheatUI.Init();
             CheatActions.LoadPrefs();
             CheatLore.Init();
+            CheatHunt.Init();
 
             harmony = new Harmony(CheatState.Guid);
             try
@@ -112,6 +113,7 @@ namespace OpenCodeCheats
                 CheatNpcDrag.Update();
                 CheatActions.UpdateNpcMapIcons();
                 CheatLore.Update();
+                CheatHunt.Update();
                 CheatUI.UpdateToasts();
             }
             catch (Exception ex)
@@ -125,6 +127,7 @@ namespace OpenCodeCheats
             try
             {
                 CheatFloors.LateUpdate();
+                CheatHunt.LateUpdate();
             }
             catch (Exception)
             {
@@ -143,6 +146,7 @@ namespace OpenCodeCheats
                 CheatUI.DrawToasts();
                 CheatUI.DrawWatermark();
                 CheatLore.Draw();
+                CheatHunt.Draw();
                 CheatMinimap.Draw();
             }
             catch (Exception ex)
@@ -312,6 +316,7 @@ namespace OpenCodeCheats
             CheatMusic.Cleanup();
             CheatMinimap.Cleanup();
             CheatLore.Cleanup();
+            CheatHunt.Cleanup();
             CheatActions.ResetTimeModifiers();
             if (CheatState.MenuOpen)
             {

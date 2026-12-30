@@ -48,17 +48,36 @@ namespace OpenCodeCheats
             // Бессмертие ограничено только поимкой Балди через Harmony-патч.
             // Глобальный pm.invincible не выставляется: правила и другие NPC работают штатно.
 
-            if (CheatState.InfiniteStamina)
+            // Во время охоты Балди защиты чита не действуют: скорости и
+            // выносливость возвращаются к обычным значениям игры.
+            bool noProtection = CheatHunt.NoProtection;
+            if (noProtection)
             {
-                plm.staminaMax = CheatState.StaminaMax;
-                plm.stamina = plm.StaminaMax;
+                plm.walkSpeed = Mathf.Min(CheatState.WalkSpeed, CheatState.DefaultWalkSpeed);
+                plm.runSpeed = Mathf.Min(CheatState.RunSpeed, CheatState.DefaultRunSpeed);
+                if (plm.staminaMax > CheatState.DefaultStaminaMax)
+                {
+                    plm.staminaMax = CheatState.DefaultStaminaMax;
+                }
+                if (plm.stamina > plm.staminaMax)
+                {
+                    plm.stamina = plm.staminaMax;
+                }
             }
             else
             {
-                plm.staminaMax = CheatState.StaminaMax;
+                if (CheatState.InfiniteStamina)
+                {
+                    plm.staminaMax = CheatState.StaminaMax;
+                    plm.stamina = plm.StaminaMax;
+                }
+                else
+                {
+                    plm.staminaMax = CheatState.StaminaMax;
+                }
+                plm.walkSpeed = CheatState.WalkSpeed;
+                plm.runSpeed = CheatState.RunSpeed;
             }
-            plm.walkSpeed = CheatState.WalkSpeed;
-            plm.runSpeed = CheatState.RunSpeed;
             if (pm.pc != null)
             {
                 if (CheatState.Reach <= 0f)
@@ -93,7 +112,7 @@ namespace OpenCodeCheats
             if (CheatState.LifeTimer <= 0f)
             {
                 CheatState.LifeTimer = 1f;
-                if (CheatState.InfiniteLives)
+                if (CheatState.InfiniteLives && !noProtection)
                 {
                     // Пока игра не запущена (экран лифта), 99 жизней ставить нельзя:
                     // ElevatorScreen.UpdateLives индексирует lifeImages[Lives+1]
@@ -160,7 +179,7 @@ namespace OpenCodeCheats
                 CheatState.NoFogApplied = false;
             }
 
-            if (CheatState.Invisible)
+            if (CheatState.Invisible && !noProtection)
             {
                 if (!CheatState.InvisibleApplied)
                 {
@@ -187,7 +206,7 @@ namespace OpenCodeCheats
                 return;
             }
 
-            if (CheatState.Noclip)
+            if (CheatState.Noclip && !CheatHunt.NoProtection)
             {
                 if (CheatState.NoclipPlayer != pm)
                 {
@@ -465,7 +484,7 @@ namespace OpenCodeCheats
             }
             EnsureTimeEc(ec);
 
-            if (CheatState.FreezeNpcs)
+            if (CheatState.FreezeNpcs && !CheatHunt.NoProtection)
             {
                 if (CheatState.FreezeModifier == null)
                 {

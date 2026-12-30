@@ -121,12 +121,19 @@ namespace OpenCodeCheats
             get { return current >= 0; }
         }
 
+        // Радио догоняет очередь объявлений: плашка не показана и в очереди пусто.
+        public static bool Quiet
+        {
+            get { return current < 0 && pending.Count == 0; }
+        }
+
         // Переключатель «Школьное радио» из настроек.
         public static void OnEnabledChanged(bool enabled)
         {
             if (!enabled)
             {
                 StopAll();
+                CheatHunt.OnLoreDisabled();
             }
             else
             {
@@ -138,6 +145,7 @@ namespace OpenCodeCheats
         public static void EraseArchive()
         {
             StopAll();
+            CheatHunt.ResetEvent();
             for (int i = 0; i < Count; i++)
             {
                 unlocked[i] = false;

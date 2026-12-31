@@ -294,20 +294,67 @@ namespace OpenCodeCheats
             LogLines.Add(CheatLoc.T("> FunCheat готов к работе"));
         }
 
+        // Выбирает первый реально установленный шрифт из списка предпочтений.
+        // На Windows это Segoe UI/Georgia, на macOS — Helvetica/...Apple...,
+        // на Linux — DejaVu/Liberation/Ubuntu/Noto. Если перечисление имён
+        // недоступно (старый Unity), отдаём Unity весь список — он сам сделает
+        // фолбэк через динамический шрифт.
+        private static Font PickFont(string[] preferred, int size)
+        {
+            try
+            {
+                string[] installed = Font.GetOSInstalledFontNames();
+                if (installed != null && installed.Length > 0)
+                {
+                    for (int i = 0; i < preferred.Length; i++)
+                    {
+                        for (int j = 0; j < installed.Length; j++)
+                        {
+                            if (string.Equals(installed[j], preferred[i],
+                                StringComparison.OrdinalIgnoreCase))
+                            {
+                                Font found = Font.CreateDynamicFontFromOSFont(installed[j], size);
+                                if (found != null) return found;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // GetOSInstalledFontNames отсутствует или упал — используем список как есть.
+            }
+            try
+            {
+                return Font.CreateDynamicFontFromOSFont(preferred, size);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static Font CreateBrandFont(int size)
         {
-            Font font = Font.CreateDynamicFontFromOSFont("Georgia", size);
-            if (font == null)
+            return PickFont(new string[]
             {
-                font = Font.CreateDynamicFontFromOSFont(new string[] { "Cambria", "Times New Roman" }, size);
-            }
-            return font;
+                "Georgia", "Cambria", "Times New Roman", "Times",
+                "Liberation Serif", "DejaVu Serif", "Noto Serif",
+                "Helvetica Neue", "Helvetica"
+            }, size);
         }
 
         private static Font CreateIconFont(int size)
         {
-            return Font.CreateDynamicFontFromOSFont(
-                new string[] { "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol" }, size);
+            // Иконки чита используют PUA-символы Segoe; на Linux/macOS их нет,
+            // поэтому добавляем символные шрифты этих ОС. Если ни одного нет,
+            // Unity покажет квадратики только на иконках — текстовые подписи целы.
+            return PickFont(new string[]
+            {
+                "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol",
+                "Apple Symbols", "Noto Sans Symbols 2", "Noto Sans Symbols",
+                "Symbols Nerd Font", "DejaVu Sans"
+            }, size);
         }
 
         public static void RebuildFonts()
@@ -361,30 +408,64 @@ namespace OpenCodeCheats
                 string code = CheatLoc.Current.Code;
                 if (code == "ja")
                 {
-                    names = new string[] { "Yu Gothic UI", "Meiryo UI", "MS Gothic",
-                        "Arial Unicode MS", "Segoe UI", "Arial" };
+                    names = new string[]
+                    {
+                        // Windows
+                        "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic",
+                        // macOS
+                        "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+                        // Linux
+                        "Noto Sans CJK JP", "Noto Sans JP", "TakaoPGothic", "IPAGothic", "VL Gothic",
+                        // общие
+                        "Arial Unicode MS", "Segoe UI", "Arial", "DejaVu Sans"
+                    };
                 }
                 else if (code == "ko")
                 {
-                    names = new string[] { "Malgun Gothic", "Gulim",
-                        "Arial Unicode MS", "Segoe UI", "Arial" };
+                    names = new string[]
+                    {
+                        // Windows
+                        "Malgun Gothic", "Gulim",
+                        // macOS
+                        "Apple SD Gothic Neo", "AppleGothic",
+                        // Linux
+                        "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", "Baekmuk Gulim",
+                        // общие
+                        "Arial Unicode MS", "Segoe UI", "Arial", "DejaVu Sans"
+                    };
                 }
                 else
                 {
-                    names = new string[] { "Microsoft YaHei UI", "Microsoft YaHei",
-                        "SimHei", "Arial Unicode MS", "Segoe UI", "Arial" };
+                    names = new string[]
+                    {
+                        // Windows
+                        "Microsoft YaHei UI", "Microsoft YaHei", "SimHei",
+                        // macOS
+                        "PingFang SC", "Heiti SC",
+                        // Linux
+                        "Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei",
+                        "WenQuanYi Zen Hei", "Droid Sans Fallback",
+                        // общие
+                        "Arial Unicode MS", "Segoe UI", "Arial", "DejaVu Sans"
+                    };
                 }
             }
             else
             {
-                names = new string[] { "Segoe UI", "Arial", "Tahoma", "Arial Unicode MS" };
+                names = new string[]
+                {
+                    // Windows
+                    "Segoe UI", "Tahoma", "Arial",
+                    // Linux (GNOME/Ubuntu/Fedora)
+                    "Ubuntu", "Cantarell", "DejaVu Sans", "Liberation Sans",
+                    "Noto Sans", "Noto Sans UI",
+                    // macOS
+                    ".SF NS Text", "Helvetica Neue", "Helvetica",
+                    // общий юникод
+                    "Arial Unicode MS"
+                };
             }
-            for (int i = 0; i < names.Length; i++)
-            {
-                Font font = Font.CreateDynamicFontFromOSFont(names[i], size);
-                if (font != null) return font;
-            }
-            return null;
+            return PickFont(names, size);
         }
 
         public static void ClearInput()

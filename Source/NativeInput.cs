@@ -4,9 +4,26 @@ using UnityEngine;
 
 namespace OpenCodeCheats
 {
+    // Единая точка ввода чита.
+    //
+    // Кросс-платформенность:
+    //  * Windows (включая Proton/Wine) — быстрый глобальный опрос через user32.dll,
+    //    как в оригинальном трейнере, плюс Unity Input как запасной канал.
+    //  * Нативные Linux/macOS-сборки (BepInEx_linux / BepInEx_macos) — user32.dll
+    //    нет и быть не может, поэтому P/Invoke даже не вызывается; все клавиши и
+    //    мышь читаются через старый Unity Input (InputLegacyModule), который
+    //    работает на всех трёх ОС.
+    //  * Инжекция синтетических клавиш/мыши (AI-автоматизация) — Windows-only:
+    //    Unity не умеет синтезировать ОС-ввод. На других ОС методы безопасно
+    //    возвращают false, не роняя игру.
     internal static class NativeInput
     {
-        private static bool nativeAvailable = true;
+        // Платформу определяем по CLR: под Proton/Wine процесс остаётся Windows-
+        // процессом (Win32NT) и user32 доступен; на нативных Linux/macOS будет Unix.
+        private static readonly bool IsWindows =
+            Environment.OSVersion.Platform == PlatformID.Win32NT;
+
+        private static bool nativeAvailable = IsWindows;
         private static bool warningLogged;
 
         [DllImport("user32.dll")]
@@ -72,9 +89,81 @@ namespace OpenCodeCheats
             Debug.LogWarning("OpenCode input fallback: " + message);
         }
 
+        // ------------------------------------------------------------ VK -> KeyCode
+
+        // Полная таблица виртуальных клавиш Windows, которые могут использоваться
+        // читом, в Unity KeyCode. Нужна на Linux/macOS, где GetAsyncKeyState нет.
+        // На Windows тоже работает как второй, независимый канал опроса.
+        private static KeyCode? MapVirtualKey(int vk)
+        {
+            // Цифры ряда 0..9: VK 0x30..0x39 совпадают с KeyCode.Alpha0..Alpha9.
+            if (vk >= 0x30 && vk <= 0x39)
+            {
+                return (KeyCode)((int)KeyCode.Alpha0 + (vk - 0x30));
+            }
+            // Буквы A..Z: VK — это ASCII в верхнем регистре (0x41..0x5A),
+            // а KeyCode.A..Z идут с 97 (нижний регистр), поэтому сдвиг +32.
+            if (vk >= 0x41 && vk <= 0x5A)
+            {
+                return (KeyCode)((int)KeyCode.A + (vk - 0x41));
+            }
+            // Нумпад 0..9 (VK_NUMPAD0..9 = 0x60..0x69).
+            if (vk >= 0x60 && vk <= 0x69)
+            {
+                return (KeyCode)((int)KeyCode.Keypad0 + (vk - 0x60));
+            }
+            // F1..F12 (VK_F1..F12 = 0x70..0x7B).
+            if (vk >= 0x70 && vk <= 0x7B)
+            {
+                return (KeyCode)((int)KeyCode.F1 + (vk - 0x70));
+            }
+
+            switch (vk)
+            {
+                case 0x08: return KeyCode.Backspace;
+                case 0x09: return KeyCode.Tab;
+                case 0x0D: return KeyCode.Return;
+                case 0x10: return KeyCode.LeftShift;      // VK_SHIFT (общий)
+                case 0x11: return KeyCode.LeftControl;    // VK_CONTROL (общий)
+                case 0x12: return KeyCode.LeftAlt;        // VK_MENU (общий)
+                case 0x14: return KeyCode.CapsLock;
+                case 0x1B: return KeyCode.Escape;
+                case 0x20: return KeyCode.Space;
+                case 0x21: return KeyCode.PageUp;
+                case 0x22: return KeyCode.PageDown;
+                case 0x23: return KeyCode.End;
+                case 0x24: return KeyCode.Home;
+                case 0x25: return KeyCode.LeftArrow;
+                case 0x26: return KeyCode.UpArrow;
+                case 0x27: return KeyCode.RightArrow;
+                case 0x28: return KeyCode.DownArrow;
+                case 0x2D: return KeyCode.Insert;
+                case 0x2E: return KeyCode.Delete;
+                case 0x6A: return KeyCode.KeypadMultiply;
+                case 0x6B: return KeyCode.KeypadPlus;
+                case 0x6D: return KeyCode.KeypadMinus;
+                case 0x6E: return KeyCode.KeypadPeriod;
+                case 0x6F: return KeyCode.KeypadDivide;
+                // OEM-клавиши американской раскладки.
+                case 0xBA: return KeyCode.Semicolon;       // ;:
+                case 0xBB: return KeyCode.Equals;          // =+
+                case 0xBC: return KeyCode.Comma;           // ,<
+                case 0xBD: return KeyCode.Minus;           // -_
+                case 0xBE: return KeyCode.Period;          // .>
+                case 0xBF: return KeyCode.Slash;           // /?
+                case 0xC0: return KeyCode.BackQuote;       // `~
+                case 0xDB: return KeyCode.LeftBracket;    // [{
+                case 0xDC: return KeyCode.Backslash;       // \|
+                case 0xDD: return KeyCode.RightBracket;   // ]}
+                case 0xDE: return KeyCode.Quote;           // '"
+                default: return null;
+            }
+        }
+
         private static bool NativeDown(int vKey)
         {
-            if (!nativeAvailable) return false;
+            // На не-Windows user32 нет — даже не пробуем (без исключений в каждом кадре).
+            if (!IsWindows || !nativeAvailable) return false;
             try
             {
                 return (GetAsyncKeyState(vKey) & unchecked((short)0x8000)) != 0;
@@ -97,13 +186,14 @@ namespace OpenCodeCheats
 
         public static bool IsDown(int vKey)
         {
+            // 1) Windows-нативный опрос (глобальные хоткеи, точное состояние).
             if (NativeDown(vKey)) return true;
 
-            // 0x30–0x39 = цифры 0–9, 0x72 = F3; KeyCode совпадает с VK для них.
+            // 2) Кросс-платформенный Unity Input по таблице VK -> KeyCode.
             try
             {
-                if (vKey >= 0x30 && vKey <= 0x39) return Input.GetKey((KeyCode)vKey);
-                if (vKey == 0x72) return Input.GetKey(KeyCode.F3);
+                KeyCode? mapped = MapVirtualKey(vKey);
+                if (mapped.HasValue && Input.GetKey(mapped.Value)) return true;
             }
             catch (Exception ex)
             {
@@ -140,7 +230,7 @@ namespace OpenCodeCheats
 
         public static bool LeftDown()
         {
-            if (NativeDown(0x01)) return true;
+            if (NativeDown(0x01)) return true;   // VK_LBUTTON
             try
             {
                 return Input.GetMouseButton(0);
@@ -148,8 +238,8 @@ namespace OpenCodeCheats
             catch (Exception ex)
             {
                 Warn("Unity Input.GetMouseButton unavailable (" + ex.GetType().Name + ")");
+                return false;
             }
-            return false;
         }
 
         public static Vector2 MousePosition()
@@ -161,8 +251,8 @@ namespace OpenCodeCheats
             catch (Exception ex)
             {
                 Warn("Unity Input.mousePosition unavailable (" + ex.GetType().Name + ")");
+                return Vector2.zero;
             }
-            return Vector2.zero;
         }
 
         // При заблокированном курсоре mousePosition стоит в центре, поэтому
@@ -176,14 +266,26 @@ namespace OpenCodeCheats
             catch (Exception ex)
             {
                 Warn("Unity mouse axes unavailable (" + ex.GetType().Name + ")");
+                return Vector2.zero;
             }
-            return Vector2.zero;
         }
 
         // ------------------------------------------------------------ AI input
+        //
+        // Синтез ОС-ввода нужен только AI-автоматизации. На Linux/macOS для этого
+        // потребовались бы XTest/CGEvent отдельными реализациями; сейчас функции
+        // безопасно сообщают "не поддерживается", а остальной чит работает полностью.
+
+        private static bool InjectionUnsupported()
+        {
+            if (IsWindows) return false;
+            Warn("synthetic input injection is Windows-only; this AI action is skipped on this OS");
+            return true;
+        }
 
         public static bool KeyDown(int virtualKey)
         {
+            if (InjectionUnsupported()) return false;
             if (virtualKey <= 0 || virtualKey > 254) return false;
             try
             {
@@ -204,6 +306,7 @@ namespace OpenCodeCheats
 
         public static bool KeyUp(int virtualKey)
         {
+            if (InjectionUnsupported()) return false;
             if (virtualKey <= 0 || virtualKey > 254) return false;
             try
             {
@@ -226,6 +329,7 @@ namespace OpenCodeCheats
         // кириллицей, если игра читает Input.inputString или UI-поле.
         public static bool TypeText(string text)
         {
+            if (InjectionUnsupported()) return false;
             if (string.IsNullOrEmpty(text)) return false;
             try
             {
@@ -267,6 +371,7 @@ namespace OpenCodeCheats
 
         public static bool MouseMove(int dx, int dy)
         {
+            if (InjectionUnsupported()) return false;
             try
             {
                 mouse_event(FlagMouseMove, dx, dy, 0, UIntPtr.Zero);
@@ -281,6 +386,7 @@ namespace OpenCodeCheats
 
         public static bool MouseButton(string button, bool down)
         {
+            if (InjectionUnsupported()) return false;
             uint flag;
             string key = (button ?? "left").Trim().ToLowerInvariant();
             if (key == "right") flag = down ? MouseRightDown : MouseRightUp;

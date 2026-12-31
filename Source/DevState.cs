@@ -278,6 +278,48 @@ namespace OpenCodeCheats
             Colliders = UnityEngine.Object.FindObjectsOfType<Collider>();
         }
 
+        // Ищем BepInEx/LogOutput.log кросс-платформенно.
+        //  Windows/Linux: dataPath = <корень игры>/<Имя>_Data, родитель = корень.
+        //  macOS: dataPath лежит внутри <Игра>.app/Contents/..., а папка BepInEx
+        //  у macOS-сборки BepInEx располагается рядом с .app, поэтому поднимаемся
+        //  вверх по дереву до 6 уровней и проверяем каждый предок.
+        private static string FindBepInExLog()
+        {
+            const string rel = "BepInEx/LogOutput.log";
+            try
+            {
+                string dataPath = Application.dataPath;
+                DirectoryInfo dir = new DirectoryInfo(dataPath);
+                for (int up = 0; up < 7 && dir != null; up++)
+                {
+                    string candidate = System.IO.Path.Combine(dir.FullName,
+                        "BepInEx", "LogOutput.log");
+                    if (File.Exists(candidate)) return candidate;
+                    dir = dir.Parent;
+                }
+
+                // Запуск через run_bepinex.sh / из корня игры: текущая папка — корень.
+                string cwd = Directory.GetCurrentDirectory();
+                if (!string.IsNullOrEmpty(cwd))
+                {
+                    string candidate = System.IO.Path.Combine(cwd, "BepInEx", "LogOutput.log");
+                    if (File.Exists(candidate)) return candidate;
+                }
+            }
+            catch { }
+            // Возвращаем ожидаемый путь по старой схеме — в сообщении «не найден»
+            // будет хотя бы понятно, куда смотрел чит.
+            try
+            {
+                string root = System.IO.Path.GetDirectoryName(Application.dataPath);
+                return System.IO.Path.Combine(root, "BepInEx", "LogOutput.log");
+            }
+            catch
+            {
+                return rel;
+            }
+        }
+
         // Журнал BepInEx: читаем только когда вкладка «Лог» открыта и тумблер
         // включён, не чаще раза в 2 секунды (файл может быть большим).
         private static void RefreshBepLog()
@@ -295,9 +337,7 @@ namespace OpenCodeCheats
             {
                 if (bepPath == null)
                 {
-                    // .../Baldi's Basics Plus/BALDI_Data -> .../Baldi's Basics Plus/BepInEx
-                    string root = System.IO.Path.GetDirectoryName(Application.dataPath);
-                    bepPath = System.IO.Path.Combine(root, "BepInEx" + System.IO.Path.DirectorySeparatorChar + "LogOutput.log");
+                    bepPath = FindBepInExLog();
                 }
                 if (!File.Exists(bepPath))
                 {

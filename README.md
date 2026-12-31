@@ -3,10 +3,27 @@
 FunCheat is a BepInEx mod for Baldi's Basics Plus (0.14+) with an in-game menu, gameplay tweaks, floor tools, a full built-in function guide, a live floor minimap (Radar), the creepy School Radio lore archive with the Baldi manhunt finale, a 2-player co-op multiplayer mode, and a Dev Mode overlay (F4) with scene inspection tools.
 
 ## Install
-- Install BepInEx 5 (5.4.23.6 or newer).
-- Install **Baldi's Basics Plus Dev API (BaldiDevAPI / MTM101BaldAPI)** into the same game - FunCheat requires it.
+- Install BepInEx 5 (5.4.23.6 or newer) **for your operating system** and **Baldi's Basics Plus Dev API (BaldiDevAPI / MTM101BaldAPI)** into the same game - FunCheat requires it.
 - Put `FunCheat.dll` into `BepInEx/plugins/FunCheat/`. No extra resource files are needed.
-- Launch the game and press F3 to open the menu.
+- Launch the game and press F3 to open the menu (F4 for Dev Mode).
+
+FunCheat is cross-platform since 2.9.9: the same DLL runs on **Windows, macOS and Linux** native BepInEx 5 builds, and on Windows under Proton/Wine.
+
+- **Windows:** standard BepInEx 5 x64; extract the pack into the game folder.
+- **Linux (native):** use `BepInEx_linux_x64`, then launch with `./run_bepinex.sh` (Steam launch option `./run_bepinex.sh %command%`).
+- **macOS (native):** use `BepInEx_macos_x64` next to `Baldi's Basics Plus.app`, then launch with `./run_bepinex.sh`.
+- **Steam Deck / Proton:** use the normal Windows BepInEx inside the Proton prefix - no extra steps for FunCheat.
+
+See `INSTALL.txt` in the release for detailed step-by-step instructions.
+
+## What's new in 2.9.9
+- **Cross-platform support: Windows, macOS, Linux.** One DLL for all three.
+- Input no longer depends on `user32.dll` outside Windows: a full virtual-key to Unity `KeyCode` mapping drives F3/F4, tab digits, movement and mouse through Unity Input on Linux/macOS.
+- Multiplayer `wss://` connections enable TLS 1.2 and a compatible certificate callback for the old Unity Mono runtime on Linux/macOS.
+- The Dev Mode log tab locates `BepInEx/LogOutput.log` inside the macOS `.app` folder layout.
+- Cross-platform font fallbacks (DejaVu/Liberation/Ubuntu/Noto on Linux, Helvetica/PingFang/Hiragino on macOS, including CJK) and `$XDG_MUSIC_DIR`/`~/Music` support in the music browser.
+- Release ZIPs use standard forward-slash entry paths, so they extract into proper folders on every OS.
+- Windows-only AI input injection safely disables itself on other OSes; all regular features (menu, cheats, Dev Mode, multiplayer) work everywhere.
 
 ## What's new in 2.9.8
 - New **Multiplayer tab**: 2-player co-op over the network.

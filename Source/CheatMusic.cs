@@ -577,6 +577,31 @@ namespace OpenCodeCheats
                 {
                     return music;
                 }
+
+                // На Linux/macOS SpecialFolder.MyMusic часто пуст или указывает
+                // не туда; стандартная папка — ~/Music (XDG: $XDG_MUSIC_DIR).
+                string xdgMusic = Environment.GetEnvironmentVariable("XDG_MUSIC_DIR");
+                if (!string.IsNullOrEmpty(xdgMusic) && Directory.Exists(xdgMusic))
+                {
+                    return xdgMusic;
+                }
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (string.IsNullOrEmpty(home))
+                {
+                    home = Environment.GetEnvironmentVariable("HOME");
+                }
+                if (string.IsNullOrEmpty(home))
+                {
+                    home = Environment.GetEnvironmentVariable("USERPROFILE");
+                }
+                if (!string.IsNullOrEmpty(home))
+                {
+                    string homeMusic = Path.Combine(home, "Music");
+                    if (Directory.Exists(homeMusic))
+                    {
+                        return homeMusic;
+                    }
+                }
             }
             catch (Exception)
             {

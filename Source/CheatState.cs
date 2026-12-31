@@ -9,7 +9,7 @@ namespace OpenCodeCheats
     {
         public const string Guid = "com.opencode.baldicheat";
         public const string Name = "FunCheat";
-        public const string Version = "2.9.8";
+        public const string Version = "2.9.9";
 
         public static bool MenuOpen;
         public static bool CloseRequested;

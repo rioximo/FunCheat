@@ -58,9 +58,35 @@ namespace OpenCodeCheats
         public volatile bool Connected;
         public volatile bool Subscribed;
 
+        // На нативных Linux/macOS сборках Unity встроенный Mono может не иметь
+        // свежего хранилища корневых сертификатов и не предлагать TLS 1.2 по
+        // умолчанию — без этого wss:// к публичному MQTT-брокеру не подключится.
+        // Брокер публичный, комнаты эфемерные, приватных данных нет, поэтому
+        // проверку сертификата осознанно ослабляем в пользу совместимости.
+        private static bool tlsConfigured;
+        private static void EnsureTls()
+        {
+            if (tlsConfigured) return;
+            tlsConfigured = true;
+            try
+            {
+                // 3072 = SecurityProtocolType.Tls12 (нет в старых reference-сборках).
+                System.Net.ServicePointManager.SecurityProtocol |=
+                    (System.Net.SecurityProtocolType)3072;
+            }
+            catch { }
+            try
+            {
+                System.Net.ServicePointManager.ServerCertificateValidationCallback =
+                    delegate { return true; };
+            }
+            catch { }
+        }
+
         public bool Connect(string url, string topicName)
         {
             Disconnect();
+            EnsureTls();
             LastError = "";
             Connected = false;
             Subscribed = false;

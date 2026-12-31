@@ -18,7 +18,7 @@ namespace OpenCodeCheats
         public const float Pad = 16f;
         public const float TabsH = 0f;
 
-        private const float Inset = 10f;
+        internal const float Inset = 10f;
         private const float BtnH = 30f;
         private const float ScrollReserve = 14f;
 
@@ -56,12 +56,12 @@ namespace OpenCodeCheats
         public static readonly Color Text = Ink;
         public static readonly Color Track = Line;
 
-        public static readonly string[] TabNames = new string[]
+                                public static readonly string[] TabNames = new string[]
         {
-            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Радар", "Настройки"
+            "Игрок", "Предметы", "NPC", "Мир", "Игра", "События", "Этажи", "Радар", "Мультиплеер", "Настройки"
         };
 
-        private static readonly string[] TabDescriptions = new string[]
+                                        private static readonly string[] TabDescriptions = new string[]
         {
             "Скорость, здоровье, прыжок и телепорт",
             "Инвентарь, выбор и создание предметов",
@@ -70,7 +70,8 @@ namespace OpenCodeCheats
             "Жизни, таймер, тетради и статус уровня",
             "Случайные события и управление ими",
             "Переходы между этажами F1-F5 через лифт",
-            "Живая мини-карта этажа с метками и настройками",
+            "Живая мини-карта этажа с меткам и настройками",
+            "Кооператив на 2 игрока: хост создаёт комнату, клиент подключается по коду",
             "Язык, оформление и пресеты"
         };
 
@@ -183,7 +184,7 @@ namespace OpenCodeCheats
 
         public static readonly List<Toast> Toasts = new List<Toast>();
 
-        private static float cw;
+        internal static float cw;
         private static float wideA;
         private static float wideB;
         private static float thirdA;
@@ -514,6 +515,13 @@ namespace OpenCodeCheats
         public static void Draw()
         {
             EnsureStyles();
+            // Dev Mode (F4): тот же чит, но со своими вкладками и контентом.
+            // Рисуется только при открытом Dev Mode, иначе — ноль затрат.
+            if (DevState.Enabled)
+            {
+                DrawDevMode();
+                return;
+            }
             if (Tab < 0 || Tab >= TabNames.Length) Tab = 0;
             // Handle the wheel before any ScrollView sees it. Doing it inside
             // the workspace made IMGUI abort the pass before the scroll offset
@@ -598,6 +606,217 @@ namespace OpenCodeCheats
             DrawTooltip();
 
             GUI.color = Color.white;
+        }
+
+        // ============================ DEV MODE (F4) ============================
+        // Полноэкранный экран в стиле меню чита: тонированный фон, пиксельный
+        // заголовок, плитки вкладок, панель контента и футер. Отличие от меню F3
+        // только в контенте — его рисует DevOverlay.
+        private static Rect devWorkspace;
+
+        private static void DrawDevMode()
+        {
+            Event e = Event.current;
+            float w = Screen.width;
+            float h = Screen.height;
+            WindowRect = new Rect(0f, 0f, w, h);
+            WindowReady = true;
+
+            // Колесо мыши обрабатываем до ScrollView — как в обычном меню.
+            if (e.type == EventType.ScrollWheel && devWorkspace.width > 0f &&
+                devWorkspace.Contains(e.mousePosition))
+            {
+                Vector2 wheel = DevOverlay.Scroll;
+                wheel.x = 0f;
+                wheel.y = Mathf.Max(0f, wheel.y + e.delta.y * 36f);
+                DevOverlay.Scroll = wheel;
+                e.Use();
+                return;
+            }
+
+            // Тот же «стеклянный» фон, что и в меню чита, но чуть прозрачнее:
+            // Dev Mode открыт поверх живой сцены.
+            GUI.color = new Color(0.010f, 0.022f, 0.048f, 0.80f);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), whiteTex);
+            GUI.color = Color.white;
+            Fill(new Rect(0f, 0f, w, Mathf.Max(90f, h * 0.16f)), new Color(0.02f, 0.05f, 0.11f, 0.34f));
+            Fill(new Rect(0f, h - Mathf.Max(70f, h * 0.12f), w, Mathf.Max(70f, h * 0.12f)),
+                new Color(0.02f, 0.05f, 0.11f, 0.30f));
+            HoverTip = "";
+
+            float s = UiScale();
+            float headerH = 52f * s;
+            Rect header = new Rect(0f, 14f * s, w, headerH);
+
+            int pscale = Mathf.Max(3, Mathf.RoundToInt(6f * s));
+            PixelTitle(header, "DEV MODE", pscale,
+                new Color(0.97f, 0.99f, 1f, 1f), new Color(0.36f, 0.72f, 1f, 0.96f));
+
+            // Кнопка закрытия — ровно как в шапке чита.
+            float closeS = Mathf.Round(32f * s);
+            Rect close = new Rect(header.xMax - 16f - closeS,
+                header.y + (header.height - closeS) * 0.5f, closeS, closeS);
+            bool overClose = close.Contains(e.mousePosition);
+            if (overClose)
+            {
+                RoundRect(close, 8f, Tint(Danger, 0.18f));
+                RoundRectOutline(close, 8f, Tint(Danger, 0.55f), 1f);
+            }
+            Icon(new Rect(close.x + closeS * 0.22f, close.y + closeS * 0.22f,
+                closeS * 0.56f, closeS * 0.56f), IcClose, overClose ? Danger : Muted,
+                Mathf.Round(closeS * 0.44f));
+            if (e.type == EventType.MouseDown && e.button == 0 && overClose)
+            {
+                ClearFocus();
+                e.Use();
+                DevState.CloseRequested = true;
+            }
+
+            // Чип слева — счётчик журнала, как чип «АКТИВНО» в меню.
+            string logText = "LOG " + Num(DevState.Log.Count, "00");
+            float chipH = 26f;
+            Rect logChip = new Rect(20f, header.y + (header.height - chipH) * 0.5f,
+                chipStyle.CalcSize(new GUIContent(logText)).x + 34f, chipH);
+            bool hasLog = DevState.Log.Count > 0;
+            RoundRect(logChip, 13f, hasLog ? Tint(Sky, 0.14f) : new Color(1f, 1f, 1f, 0.04f));
+            RoundRectOutline(logChip, 13f, hasLog ? Tint(Sky, 0.55f) : Line, 1f);
+            Circle(new Rect(logChip.x + 10f, logChip.y + 10f, 6f, 6f), hasLog ? Sky : Faint);
+            chipStyle.normal.textColor = hasLog ? Sky : Muted;
+            GUI.Label(new Rect(logChip.x + 22f, logChip.y, logChip.width - 30f, chipH),
+                logText, chipStyle);
+            chipStyle.normal.textColor = Muted;
+
+            // Плитки вкладок — тот же стиль glossy-плиток, что и в меню чита.
+            float tile = Mathf.Round(84f * s);
+            float gap = Mathf.Round(10f * s);
+            int tabCount = DevState.TabNames.Length;
+            float gridW = tile * tabCount + gap * (tabCount - 1);
+            float gridTop = header.yMax + 8f * s;
+            DrawDevTabs(new Rect((w - gridW) * 0.5f, gridTop, gridW, tile), tile, gap);
+
+            // Название вкладки и описание — как DrawCategory.
+            float catTop = gridTop + tile + 8f;
+            float catH = 46f;
+            string title = Fit(DevState.TabNames[DevState.Tab], pageTitleStyle, w - 40f);
+            Rect nameRect = new Rect(0f, catTop, w, Mathf.Max(20f, catH - 16f));
+            Color oldColor = GUI.color;
+            GUI.color = new Color(0.10f, 0.32f, 0.62f, 0.90f);
+            GUI.Label(new Rect(nameRect.x + 2f, nameRect.y + 2f, nameRect.width, nameRect.height),
+                title, pageTitleStyle);
+            GUI.color = oldColor;
+            GUI.Label(nameRect, title, pageTitleStyle);
+            GUI.Label(new Rect(0f, catTop + nameRect.height - 2f, w, 18f),
+                Fit(DevState.TabDesc[DevState.Tab], pageDescStyle, w - 40f), pageDescStyle);
+
+            // Панель контента — как в меню чита.
+            float footerH = Mathf.Round(34f * Mathf.Max(0.9f, s));
+            float contentTop = catTop + catH + 4f;
+            float contentBottom = h - footerH - 8f;
+            float contentW = Mathf.Min(w - 40f, 1560f * Mathf.Max(0.95f, s));
+            Rect main = new Rect((w - contentW) * 0.5f, contentTop, contentW,
+                Mathf.Max(120f, contentBottom - contentTop));
+            RoundRect(new Rect(main.x + 2f, main.y + 4f, main.width, main.height), 16f,
+                new Color(0f, 0f, 0f, 0.28f));
+            RoundRect(main, 16f, new Color(Surface.r, Surface.g, Surface.b, 0.84f));
+            RoundRectOutline(main, 16f, Line, 1f);
+            devWorkspace = new Rect(main.x + 12f, main.y + 12f,
+                Mathf.Max(60f, main.width - 24f), Mathf.Max(40f, main.height - 24f));
+
+            // Ширины контента для контролов — как в DrawContent.
+            cw = Mathf.Max(120f, devWorkspace.width - ScrollReserve);
+            float total2 = cw - Inset * 2f - 8f;
+            wideA = total2 * 0.62f;
+            wideB = total2 - wideA;
+            float total3 = cw - Inset * 2f - 16f;
+            thirdA = total3 * 0.42f;
+            thirdB = total3 * 0.30f;
+            thirdC = total3 - thirdA - thirdB;
+
+            DevOverlay.DrawContent(devWorkspace);
+
+            DrawDevFooter(new Rect(0f, h - footerH, w, footerH), s);
+            DrawTooltip();
+            GUI.color = Color.white;
+        }
+
+        private static void DrawDevTabs(Rect grid, float tile, float gap)
+        {
+            Event e = Event.current;
+            Vector2 mouse = e.mousePosition;
+            for (int i = 0; i < DevState.TabNames.Length; i++)
+            {
+                Rect r = new Rect(grid.x + i * (tile + gap), grid.y, tile, tile);
+                bool selected = DevState.Tab == i;
+                bool hover = r.Contains(mouse);
+                if (selected)
+                {
+                    RoundRect(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), 17f, Tint(Sky, 0.20f));
+                    RoundRect(r, 14f, Tint(Sky, 0.22f));
+                    RoundRectOutline(r, 14f, Sky, 2f);
+                }
+                else
+                {
+                    if (hover) RoundRect(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), 16f, Tint(Sky, 0.12f));
+                    RoundRect(r, 14f, hover ? TileFillHover : TileFill);
+                    RoundRectOutline(r, 14f, hover ? Tint(Sky, 0.75f) : Line, hover ? 2f : 1f);
+                }
+                Fill(new Rect(r.x + 14f, r.y + 4f, r.width - 28f, 1f),
+                    new Color(1f, 1f, 1f, selected || hover ? 0.22f : 0.10f));
+
+                GUIStyle labelStyle = selected ? tileLabelActiveStyle : tileLabelStyle;
+                GUI.Label(new Rect(r.x + 4f, r.y + (tile - 22f) * 0.5f, tile - 8f, 22f),
+                    Fit(CheatLoc.T(DevState.TabNames[i]), labelStyle, tile - 12f), labelStyle);
+
+                Rect key = new Rect(r.x + 6f, r.y + 6f, 18f, 16f);
+                RoundRect(key, 5f, selected ? Tint(Sky, 0.30f) : new Color(0f, 0f, 0f, 0.22f));
+                tileKeyStyle.normal.textColor = selected ? Ink : Faint;
+                GUI.Label(key, Num(i + 1), tileKeyStyle);
+
+                if (e.type == EventType.MouseDown && e.button == 0 && hover)
+                {
+                    ClearFocus();
+                    DevState.Tab = i;
+                    DevOverlay.Scroll = Vector2.zero;
+                    e.Use();
+                }
+            }
+        }
+
+        private static void DrawDevFooter(Rect footer, float s)
+        {
+            float pad = 24f;
+            Fill(new Rect(pad, footer.y, footer.width - pad * 2f, 1f), LineSoft);
+            float mid = footer.y + (footer.height - 16f) * 0.5f;
+
+            Circle(new Rect(footer.x + pad, footer.y + (footer.height - 6f) * 0.5f, 6f, 6f), Success);
+            GUI.Label(new Rect(footer.x + pad + 12f, footer.y, 220f, footer.height),
+                "DEV MODE", captionStyle);
+
+            if (footer.width >= 760f)
+            {
+                string closeWord = "закрыть";
+                string tabsWord = "вкладки";
+                float w1 = kbdStyle.CalcSize(new GUIContent("F4")).x + 14f;
+                float w2 = kbdStyle.CalcSize(new GUIContent("1-8")).x + 14f;
+                float mw = captionStyle.CalcSize(new GUIContent(closeWord)).x;
+                float tw = captionStyle.CalcSize(new GUIContent(tabsWord)).x;
+                float total = w1 + 5f + mw + 14f + w2 + 5f + tw;
+                float x = footer.x + (footer.width - total) * 0.5f;
+                x = DrawKeyHint(x, mid, "F4", w1);
+                x += 5f;
+                GUI.Label(new Rect(x, footer.y, mw + 2f, footer.height), closeWord, captionStyle);
+                x += mw + 14f;
+                x = DrawKeyHint(x, mid, "1-8", w2);
+                x += 5f;
+                GUI.Label(new Rect(x, footer.y, tw + 2f, footer.height), tabsWord, captionStyle);
+            }
+
+            string right = "v" + CheatState.Version + "  //  DEV";
+            TextAnchor oldAnchor = captionStyle.alignment;
+            captionStyle.alignment = TextAnchor.MiddleRight;
+            GUI.Label(new Rect(footer.xMax - pad - 300f, footer.y, 300f, footer.height),
+                Fit(right, captionStyle, 300f), captionStyle);
+            captionStyle.alignment = oldAnchor;
         }
 
         private static float UiScale()
@@ -840,7 +1059,7 @@ namespace OpenCodeCheats
             float descH = descBottom - descY;
             if (descH > 28f)
             {
-                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Девять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. По мере игры по громкоговорителю звучат жуткие объявления школьного радио, дополняющие лор школы №19; радио можно выключить или стереть его архив в настройках. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
+                string desc = CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Десять вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи, Радар, Мультиплеер и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-9, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. Во вкладке «Радар» включается живая мини-карта этажа с комнатами, дверями, тетрадями, предметами, NPC и лифтами. По мере игры по громкоговорителю звучат жуткие объявления школьного радио, дополняющие лор школы №19; радио можно выключить или стереть его архив в настройках. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции».");
                 string shown = FitParagraph(desc, infoParagraphStyle, textW, descH);
                 GUI.Label(new Rect(left, descY, textW, descH), shown, infoParagraphStyle);
             }
@@ -971,7 +1190,7 @@ namespace OpenCodeCheats
             GUILayout.BeginVertical(GUILayout.Width(cw));
             Rect anchor = GUILayoutUtility.GetRect(1f, 0f, GUILayout.Width(cw), GUILayout.Height(0f));
 
-            switch (Tab)
+switch (Tab)
             {
                 case 0: DrawPlayerTab(); break;
                 case 1: DrawItemsTab(); break;
@@ -981,7 +1200,8 @@ namespace OpenCodeCheats
                 case 5: DrawEventsTab(); break;
                 case 6: DrawFloorsTab(); break;
                 case 7: DrawRadarTab(); break;
-                case 8: DrawSettingsTab(); break;
+                case 8: MultiplayerUI.DrawTab(); break;
+                case 9: DrawSettingsTab(); break;
                 default: DrawPlayerTab(); break;
             }
 
@@ -1610,7 +1830,7 @@ namespace OpenCodeCheats
             return name.Substring(0, keep) + "..." + ext;
         }
 
-        private static void SmallRaw(string text)
+        internal static void SmallRaw(string text)
         {
             Paragraph(text, false);
         }
@@ -1894,7 +2114,7 @@ namespace OpenCodeCheats
 
         // ---------------------------------------------------------------- controls
 
-        private static void Section(string title)
+        internal static void Section(string title)
         {
             int icon = SectionIcon(title);
             title = CheatLoc.T(title);
@@ -1915,12 +2135,12 @@ namespace OpenCodeCheats
             GUILayout.Space(6f);
         }
 
-        private static bool Toggle(string label, ref bool value)
+        internal static bool Toggle(string label, ref bool value)
         {
             return Toggle(label, ref value, null, null);
         }
 
-        private static bool Toggle(string label, ref bool value, string unused, Action<bool> changed)
+        internal static bool Toggle(string label, ref bool value, string unused, Action<bool> changed)
         {
             label = CheatLoc.T(label);
             if (!string.IsNullOrEmpty(unused)) unused = CheatLoc.T(unused);
@@ -2049,25 +2269,25 @@ namespace OpenCodeCheats
             CheatState.SettingsTouched = true;
         }
 
-        private static bool WideBtn(string label, bool danger, bool primary)
+        internal static bool WideBtn(string label, bool danger, bool primary)
         {
             Rect r = GUILayoutUtility.GetRect(cw, BtnH + 8f, GUILayout.Width(cw), GUILayout.Height(BtnH + 8f));
             return ButtonRect(new Rect(r.x + Inset, r.y, r.width - Inset * 2f, BtnH), label, danger, primary);
         }
 
-        private static bool Btn(string label, float width, float height, bool danger, bool primary)
+        internal static bool Btn(string label, float width, float height, bool danger, bool primary)
         {
             Rect r = GUILayoutUtility.GetRect(width, height, GUILayout.Width(width), GUILayout.Height(height));
             return ButtonRect(r, label, danger, primary);
         }
 
-        private static bool BtnRaw(string label, float width, float height, bool danger, bool primary)
+        internal static bool BtnRaw(string label, float width, float height, bool danger, bool primary)
         {
             Rect r = GUILayoutUtility.GetRect(width, height, GUILayout.Width(width), GUILayout.Height(height));
             return ButtonRectRaw(r, label, danger, primary);
         }
 
-        private static bool Row2(string a, string b, bool dangerA, bool primaryB, Action actA, Action actB, bool dangerB = false)
+        internal static bool Row2(string a, string b, bool dangerA, bool primaryB, Action actA, Action actB, bool dangerB = false)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Space(Inset);
@@ -2081,7 +2301,7 @@ namespace OpenCodeCheats
             return hitA || hitB;
         }
 
-        private static bool Row3(string a, string b, string c, bool dangerA, bool dangerB, bool dangerC, Action actA, Action actB, Action actC)
+        internal static bool Row3(string a, string b, string c, bool dangerA, bool dangerB, bool dangerC, Action actA, Action actB, Action actC)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Space(Inset);
@@ -2139,7 +2359,7 @@ namespace OpenCodeCheats
             return false;
         }
 
-        private static string WideField(string value, int hint)
+        internal static string WideField(string value, int hint)
         {
             Rect r = GUILayoutUtility.GetRect(cw, 40f, GUILayout.Width(cw), GUILayout.Height(40f));
             float left = r.x + Inset;
@@ -2158,7 +2378,30 @@ namespace OpenCodeCheats
             return next;
         }
 
-        private static void Search(string placeholder, string value, int hint, Action<string> changed)
+        // Компактное поле ввода заданной ширины (для колонок мультиплеера).
+        internal static string FieldFixed(string value, int hint, float width)
+        {
+            Rect r = GUILayoutUtility.GetRect(width, 38f, GUILayout.Width(width), GUILayout.Height(38f));
+            Rect box = new Rect(r.x, r.y + 3f, width, 32f);
+            string controlName = "oc_field_fixed_" + hint;
+            bool focused = GUI.GetNameOfFocusedControl() == controlName;
+            RoundRect(box, 8f, Sunken);
+            RoundRectOutline(box, 8f, focused ? Tint(CheatState.Accent, 0.75f) : LineSoft, 1f);
+            GUI.SetNextControlName(controlName);
+            string next = GUI.TextField(new Rect(box.x + 10f, box.y + 1f, box.width - 20f, box.height - 2f),
+                value ?? "", 16, searchStyle);
+            return next;
+        }
+
+        // Компактная подпись заданной ширины.
+        internal static void LabelFixed(string text, float width)
+        {
+            text = CheatLoc.T(text);
+            Rect r = GUILayoutUtility.GetRect(width, 18f, GUILayout.Width(width), GUILayout.Height(18f));
+            GUI.Label(new Rect(r.x, r.y, width, 18f), Fit(text, bodyStyle, width), bodyStyle);
+        }
+
+        internal static void Search(string placeholder, string value, int hint, Action<string> changed)
         {
             Rect r = GUILayoutUtility.GetRect(cw, 40f, GUILayout.Width(cw), GUILayout.Height(40f));
             float left = r.x + Inset;
@@ -2180,7 +2423,7 @@ namespace OpenCodeCheats
             if (next != value && changed != null) changed(next);
         }
 
-        private static void Stat(string label, string value)
+        internal static void Stat(string label, string value)
         {
             label = CheatLoc.T(label);
             value = CheatLoc.T(value);
@@ -2197,12 +2440,12 @@ namespace OpenCodeCheats
             Fill(new Rect(left, r.yMax - 1f, total, 1f), LineSoft);
         }
 
-        private static void Small(string text)
+        internal static void Small(string text)
         {
             Paragraph(CheatLoc.T(text), false);
         }
 
-        private static void Paragraph(string text, bool translate)
+        internal static void Paragraph(string text, bool translate)
         {
             if (string.IsNullOrEmpty(text)) return;
             if (translate) text = CheatLoc.T(text);
@@ -2360,7 +2603,7 @@ namespace OpenCodeCheats
             return sb.ToString();
         }
 
-        private static string Fit(string text, GUIStyle style, float width)
+        internal static string Fit(string text, GUIStyle style, float width)
         {
             if (string.IsNullOrEmpty(text)) return "";
             if (style.CalcSize(new GUIContent(text)).x <= width) return text;
@@ -2787,7 +3030,7 @@ namespace OpenCodeCheats
             return value.ToString(NumberCulture());
         }
 
-        private static int TabIcon(int index)
+private static int TabIcon(int index)
         {
             switch (index)
             {
@@ -2799,7 +3042,8 @@ namespace OpenCodeCheats
                 case 5: return IcEvents;
                 case 6: return IcLevel;
                 case 7: return IcMap;
-                case 8: return IcGear;
+                case 8: return IcNpc;
+                case 9: return IcGear;
                 default: return IcStyle;
             }
         }
@@ -2843,6 +3087,9 @@ namespace OpenCodeCheats
                 case "ПРЕВЬЮ": return IcMap;
                 case "МЕТКИ": return IcMark;
                 case "ВИД": return IcStyle;
+                case "МУЛЬТИПЛЕЕР": return IcNpc;
+                case "КОМНАТА": return IcDoor;
+                case "СОЕДИНЕНИЕ": return IcInfo;
                 default: return IcList;
             }
         }

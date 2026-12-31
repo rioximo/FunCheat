@@ -10,9 +10,11 @@ namespace OpenCodeCheats
     public class CheatPlugin : BaseUnityPlugin
     {
         private Harmony harmony;
+        private static Harmony devLogHarmony;
         private bool pausedByMenu;
         private float savedTimeScale = 1f;
         private bool f3WasDown;
+        private bool f4WasDown;
         private readonly bool[] digitWasDown = new bool[CheatUI.TabNames.Length];
         private bool savedDisablePause;
         private bool disablePauseSaved;
@@ -35,6 +37,27 @@ namespace OpenCodeCheats
             {
                 Logger.LogWarning("Compat patch warning: " + ex.Message);
             }
+            try
+            {
+                GameSyncPatches.Install(harmony);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("MP patch warning: " + ex.Message);
+            }
+
+            try
+            {
+                // Dev Mode Overlay (F4): ядро патчей (подмена сида) ставим сразу,
+                // а логгер событий ставится/снимается вместе с открытием оверлея.
+                DevState.Init();
+                DevPatches.InstallCore(harmony);
+                devLogHarmony = new Harmony(CheatState.Guid + ".devlog");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("Dev patch warning: " + ex.Message);
+            }
 
             if (!Compat.VersionSupported)
             {
@@ -48,6 +71,8 @@ namespace OpenCodeCheats
             try
             {
                 CheatMusic.Update();
+                NetworkManager.Update();
+                GameSync.Update();
                 if (CheatState.CloseRequested)
                 {
                     CheatState.CloseRequested = false;
@@ -62,16 +87,18 @@ namespace OpenCodeCheats
                     CheatUI.ClearFocus();
                 }
 
-                for (int i = 1; i <= CheatUI.TabNames.Length; i++)
+                for (int t = 0; t < CheatUI.TabNames.Length; t++)
                 {
-                    bool down = NativeInput.IsDown(0x30 + i);
-                    if (down && !digitWasDown[i - 1] && CheatState.MenuOpen && Application.isFocused &&
+                    // Клавиши 1..9 открывают вкладки 0..8; 10-ю вкладку — клавиша 0.
+                    int vk = (t == 9) ? 0x30 : (0x31 + t);
+                    bool down = NativeInput.IsDown(vk);
+                    if (down && !digitWasDown[t] && CheatState.MenuOpen && Application.isFocused &&
                         GUIUtility.keyboardControl == 0)
                     {
                         CheatUI.ClearInput();
-                        CheatUI.Tab = i - 1;
+                        CheatUI.Tab = t;
                     }
-                    digitWasDown[i - 1] = down;
+                    digitWasDown[t] = down;
                 }
 
                 // Игра может переблокировать курсор уже после открытия меню.
@@ -89,6 +116,18 @@ namespace OpenCodeCheats
                         ToggleMenu();
                     }
                     f3WasDown = f3Down;
+                }
+
+                // F4 — Dev Mode Overlay. При закрытом оверлее это ровно один опрос
+                // клавиши плюс одна проверка флага дальше по Update.
+                bool f4Down = NativeInput.IsDown(0x73) || NativeInput.LegacyKey(KeyCode.F4);
+                if (Application.isFocused)
+                {
+                    if (f4Down && !f4WasDown && GUIUtility.keyboardControl == 0)
+                    {
+                        ToggleDevOverlay();
+                    }
+                    f4WasDown = f4Down;
                 }
 
                 if (CheatState.MenuOpen && CheatState.Player != null)
@@ -115,6 +154,19 @@ namespace OpenCodeCheats
                 CheatLore.Update();
                 CheatHunt.Update();
                 CheatUI.UpdateToasts();
+
+                // Dev Mode: клавиши вкладок, кэш сцены, коллайдеры и масштаб времени.
+                // Стоит в конце Update, чтобы курсор и время Dev перебивали
+                // остальные читы (CheatNpcDrag заново лочит курсор в своём Update).
+                if (DevState.Enabled)
+                {
+                    DevOverlay.HandleKeys();
+                    DevState.Update();
+                    if (!CheatState.MenuOpen)
+                    {
+                        FreeDevCursor();
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -128,6 +180,14 @@ namespace OpenCodeCheats
             {
                 CheatFloors.LateUpdate();
                 CheatHunt.LateUpdate();
+                if (DevState.Enabled)
+                {
+                    DevState.LateStep();   // гасим время после «шага на кадр»
+                    if (!CheatState.MenuOpen)
+                    {
+                        FreeDevCursor();   // игра могла залочить курсор в LateUpdate
+                    }
+                }
             }
             catch (Exception)
             {
@@ -138,8 +198,10 @@ namespace OpenCodeCheats
         {
             try
             {
-                if (CheatState.MenuOpen)
+                if (CheatState.MenuOpen || DevState.Enabled)
                 {
+                    // Меню F3 и Dev Mode используют один и тот же рендер чита:
+                    // при открытом Dev рисуется dev-экран (ветка внутри Draw).
                     CheatUI.Draw();
                 }
                 CheatUI.DrawMarkers();
@@ -148,6 +210,11 @@ namespace OpenCodeCheats
                 CheatLore.Draw();
                 CheatHunt.Draw();
                 CheatMinimap.Draw();
+                if (DevState.Enabled && DevState.CloseRequested)
+                {
+                    DevState.CloseRequested = false;
+                    ToggleDevOverlay();
+                }
             }
             catch (Exception ex)
             {
@@ -176,6 +243,13 @@ namespace OpenCodeCheats
 
             if (CheatState.MenuOpen)
             {
+                // Меню F3 и Dev Mode (F4) не показываем одновременно:
+                // при открытии меню оверлей F4 закрывается.
+                if (DevState.Enabled)
+                {
+                    try { DevPatches.UninstallLog(); } catch (Exception) { }
+                    DevState.Close();
+                }
                 CheatUI.ResetAnim();
                 if (gameActive)
                 {
@@ -190,6 +264,43 @@ namespace OpenCodeCheats
             else
             {
                 CloseMenu();
+            }
+        }
+
+        // F4: открытие/закрытие Dev Mode.
+        private void ToggleDevOverlay()
+        {
+            if (!DevState.Enabled)
+            {
+                // Dev Mode и меню F3 взаимоисключающие.
+                if (CheatState.MenuOpen)
+                {
+                    CloseMenu();
+                }
+                DevState.Open();
+                // Курсор освобождаем: панель должна быть кликабельной.
+                if (!CheatState.MenuOpen)
+                {
+                    UnlockGameCursor();
+                }
+                try
+                {
+                    // Логгер событий ставим только на время открытого оверлея.
+                    DevPatches.InstallLog(devLogHarmony);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("Dev log patch warning: " + ex.Message);
+                }
+            }
+            else
+            {
+                try { DevPatches.UninstallLog(); } catch (Exception) { }
+                DevState.Close();
+                if (!CheatState.MenuOpen && CheatState.Player != null)
+                {
+                    LockGameCursor();
+                }
             }
         }
 
@@ -263,6 +374,19 @@ namespace OpenCodeCheats
             ApplyCursor(false);
         }
 
+        // Dev Mode: курсор обязан быть свободным, иначе клики по панели F4
+        // не доходят до IMGUI (захваченный курсор замирает в центре экрана).
+        // Вызывается в конце Update/LateUpdate, то есть после читов и игры.
+        internal static void FreeDevCursor()
+        {
+            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            {
+                // ApplyCursor(false) снимает захват и у CursorManager, и у Cursor:
+                // иначе игра считает курсор занятым и возвращает лок на следующем кадре.
+                ApplyCursor(false);
+            }
+        }
+
         public static void LockGameCursor()
         {
             ApplyCursor(true);
@@ -311,6 +435,14 @@ namespace OpenCodeCheats
 
         private void OnDestroy()
         {
+            // Dev Mode: снимаем логгер и возвращаем время/курсор.
+            try { DevPatches.UninstallLog(); } catch (Exception) { }
+            if (DevState.Enabled)
+            {
+                DevState.Close();
+            }
+            try { NetworkManager.Disconnect(true); } catch { }
+            try { GameSync.Reset(); } catch { }
             CheatFloors.Cleanup();
             CheatNpcDrag.Cancel();
             CheatMusic.Cleanup();
